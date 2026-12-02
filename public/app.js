@@ -40,7 +40,10 @@
       statusFilter: 'all',
       cityFilter: 'all',
       searchQuery: '',
-      snowEnabled: localStorage.getItem('reelstrip_snow') !== 'off'
+      snowEnabled: localStorage.getItem('reelstrip_snow') !== 'off',
+      simTimeEnabled: false,
+      simDate: '2026-12-22',
+      simTime: '10:15'
     },
     saving: false,
     lastLocalMutationTs: 0,
@@ -822,6 +825,371 @@
   }
 
   // =========================================================================
+  // Live Japan Clock & Current Time-Slot Focus Engine
+  // =========================================================================
+  const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+
+  function getWeekdayZh(isoDate) {
+    const [y, m, d] = String(isoDate || '').split('-').map(Number);
+    if (!y || !m || !d) return '';
+    return WEEKDAYS_ZH[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] || '';
+  }
+
+  function getEffectiveJapanNow() {
+    if (appState.ui.simTimeEnabled && appState.ui.simDate && appState.ui.simTime) {
+      const [year, month, day] = appState.ui.simDate.split('-').map(Number);
+      const [hour, minute] = appState.ui.simTime.split(':').map(Number);
+      return {
+        isSimulated: true,
+        year,
+        month,
+        day,
+        weekday: getWeekdayZh(appState.ui.simDate),
+        hour,
+        minute,
+        minutesOfDay: hour * 60 + minute,
+        hhmm: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+        isoDate: appState.ui.simDate,
+        displayLabel: `${month}月${day}日（週${getWeekdayZh(appState.ui.simDate)}）${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+      };
+    }
+
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(now);
+
+    const get = (type) => Number(parts.find((p) => p.type === type)?.value || 0);
+    const year = get('year');
+    const month = get('month');
+    const day = get('day');
+    const hour = get('hour') % 24;
+    const minute = get('minute');
+    const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const weekday = getWeekdayZh(isoDate);
+
+    return {
+      isSimulated: false,
+      year,
+      month,
+      day,
+      weekday,
+      hour,
+      minute,
+      minutesOfDay: hour * 60 + minute,
+      hhmm: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+      isoDate,
+      displayLabel: `${month}月${day}日（週${weekday}）${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+    };
+  }
+
+  function analyzeLiveTripMoment() {
+    const now = getEffectiveJapanNow();
+    const days = appState.days || [];
+    if (days.length === 0) return { now, phase: 'pre_trip', todayDay: null };
+
+    const firstDate = days[0].date;
+    const lastDate = days[days.length - 1].date;
+    const todayDay = days.find((d) => d.date === now.isoDate) || null;
+
+    if (!todayDay) {
+      if (now.isoDate < firstDate) {
+        const diffDays = Math.max(
+          1,
+          Math.round((Date.parse(`${firstDate}T00:00:00Z`) - Date.parse(`${now.isoDate}T00:00:00Z`)) / 86400000)
+        );
+        return { now, phase: 'pre_trip', diffDays, todayDay: null, firstDay: days[0] };
+      }
+      return { now, phase: 'post_trip', todayDay: null, lastDay: days[days.length - 1] };
+    }
+
+    const tl = computeDayTimeline(todayDay);
+    const entries = tl.entries;
+    const m = now.minutesOfDay;
+    const nextDay = days.find((d) => d.dayNum === todayDay.dayNum + 1) || null;
+
+    if (entries.length === 0) {
+      return { now, phase: 'free_day', todayDay, nextDay, entries, activeEntry: null, nextEntry: null };
+    }
+
+    const activeEntry = entries.find((e) => m >= e.startMin && m < e.endMin) || null;
+    if (activeEntry) {
+      const nextEntry = entries[activeEntry.index + 1] || null;
+      const elapsed = m - activeEntry.startMin;
+      const total = Math.max(1, activeEntry.endMin - activeEntry.startMin);
+      return {
+        now,
+        phase: 'in_spot',
+        todayDay,
+        nextDay,
+        entries,
+        activeEntry,
+        nextEntry,
+        remainingMin: activeEntry.endMin - m,
+        progressPct: Math.min(100, Math.max(4, Math.round((elapsed / total) * 100))),
+        focusSpotId: activeEntry.spot.id
+      };
+    }
+
+    const nextEntry = entries.find((e) => m < e.startMin) || null;
+    if (nextEntry) {
+      const prevEntry = nextEntry.index > 0 ? entries[nextEntry.index - 1] : null;
+      return {
+        now,
+        phase: prevEntry ? 'in_transit' : 'before_start',
+        todayDay,
+        nextDay,
+        entries,
+        prevEntry,
+        activeEntry: null,
+        nextEntry,
+        minsUntilNext: nextEntry.startMin - m,
+        dividerBeforeIndex: nextEntry.index,
+        focusSpotId: nextEntry.spot.id
+      };
+    }
+
+    return {
+      now,
+      phase: 'after_end',
+      todayDay,
+      nextDay,
+      entries,
+      activeEntry: null,
+      nextEntry: null,
+      focusSpotId: entries[entries.length - 1].spot.id
+    };
+  }
+
+  function renderLiveNowBanner() {
+    const clockEl = document.getElementById('liveNowClockText');
+    const modeBadge = document.getElementById('liveNowModeBadge');
+    const bodyEl = document.getElementById('liveNowBody');
+    const simSelect = document.getElementById('simDateSelect');
+    if (!clockEl || !bodyEl) return;
+
+    if (simSelect && simSelect.options.length === 0 && appState.days.length > 0) {
+      simSelect.innerHTML = appState.days
+        .map((d) => `<option value="${escapeHtml(d.date)}">D${d.dayNum} · ${escapeHtml(d.shortDate)}（週${getWeekdayZh(d.date)}）${escapeHtml(d.subLabel)}</option>`)
+        .join('');
+      simSelect.value = appState.ui.simDate;
+    }
+
+    const moment = analyzeLiveTripMoment();
+    const { now } = moment;
+    clockEl.textContent = `🕒 ${now.displayLabel}`;
+    if (modeBadge) {
+      modeBadge.textContent = now.isSimulated ? '模擬預覽中' : '日本時間 JST';
+      modeBadge.className = now.isSimulated
+        ? 'text-[10px] px-2 py-0.5 rounded-full bg-[#c59b4e] text-[#121a2a] font-black'
+        : 'text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold';
+    }
+
+    if (moment.phase === 'in_spot') {
+      const cur = moment.activeEntry;
+      const next = moment.nextEntry;
+      bodyEl.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">🟢 正在進行 · D${moment.todayDay.dayNum} 第 ${cur.index + 1} 站</span>
+                <span class="font-mono text-xs font-extrabold text-[#a87e34]">${cur.startLabel}–${cur.endLabel}</span>
+                <span class="text-xs font-bold text-slate-500">剩餘 ${moment.remainingMin} 分鐘</span>
+              </div>
+              <h3 class="text-base sm:text-lg font-black text-[#141c2b] mt-1 leading-snug">${escapeHtml(cur.spot.title)}</h3>
+              <p class="text-xs text-slate-600 mt-0.5">🚇 ${escapeHtml(cur.spot.transitTip || cur.spot.address || '')}</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 shrink-0">
+              <a href="${buildGoogleMapsSpotUrl(cur.spot)}" target="_blank" rel="noopener" class="btn-indigo px-3 py-2 rounded-xl text-xs">🗺️ 導航</a>
+              <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(cur.spot.id)}" class="btn-soft px-3 py-2 rounded-xl text-xs">🚕 司機卡</button>
+              <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(cur.spot.id)}" class="btn-soft px-3 py-2 rounded-xl text-xs">詳細攻略</button>
+            </div>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-[#1b7a5e] to-[#c59b4e] transition-all" style="width:${moment.progressPct}%"></div>
+          </div>
+
+          ${
+            next
+              ? `<div class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <span class="font-black text-[#a87e34]">⏭️ 下一站（${next.startLabel}）：</span>
+                    <span class="font-extrabold text-[#141c2b]">${escapeHtml(next.spot.title)}</span>
+                    ${next.transit ? `<span class="text-slate-500"> · ${escapeHtml(next.transit.label)}</span>` : ''}
+                  </div>
+                  <a href="${buildGoogleMapsLegUrl(cur.spot, next.spot)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[#162238] text-[#edd6a3] text-[11px] font-extrabold shrink-0">導航去下一站 ↗</a>
+                </div>`
+              : `<div class="text-xs text-slate-500 font-semibold">✨ 這站結束後就是今日最後一站，祝您旅途愉快！</div>`
+          }
+        </div>
+      `;
+      return;
+    }
+
+    if (moment.phase === 'in_transit' || moment.phase === 'before_start') {
+      const next = moment.nextEntry;
+      const prev = moment.prevEntry;
+      const navUrl = prev ? buildGoogleMapsLegUrl(prev.spot, next.spot) : buildGoogleMapsSpotUrl(next.spot);
+      bodyEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-black">${moment.phase === 'in_transit' ? '🚃 移動前往下一站' : '☀️ 準備出發'} · D${moment.todayDay.dayNum}</span>
+              <span class="text-xs font-black text-[#c94a3d]">還有 ${moment.minsUntilNext} 分鐘（${next.startLabel} 開始）</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-black text-[#141c2b] leading-snug">第 ${next.index + 1} 站：${escapeHtml(next.spot.title)}</h3>
+            <p class="text-xs text-slate-600">🚇 ${escapeHtml(next.spot.transitTip || next.spot.address || '')}</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 shrink-0">
+            <a href="${navUrl}" target="_blank" rel="noopener" class="btn-gold px-3.5 py-2 rounded-xl text-xs">🗺️ 立即導航 ↗</a>
+            <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(next.spot.id)}" class="btn-indigo px-3 py-2 rounded-xl text-xs">🚕 司機卡</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (moment.phase === 'after_end') {
+      const nxtDay = moment.nextDay;
+      const nxtFirst = nxtDay?.spots?.[0] || null;
+      bodyEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="text-xs font-black text-[#a87e34]">🌙 Day ${moment.todayDay.dayNum} 行程已圓滿結束！辛苦了</div>
+            <div class="text-xs sm:text-sm font-bold text-[#141c2b]">
+              ${
+                nxtDay
+                  ? `明日預告：D${nxtDay.dayNum}（${nxtDay.shortDate} ${escapeHtml(nxtDay.subLabel)}）${nxtDay.startTime} 出發${nxtFirst ? ` → 首站「${escapeHtml(nxtFirst.title)}」` : ''}`
+                  : '🎉 12 天冬日日本行程全部完成！快去「📖 旅行書」匯出專屬回憶手帖吧！'
+              }
+            </div>
+          </div>
+          ${
+            nxtDay
+              ? `<button type="button" data-action="open-single-day" data-day-id="${escapeHtml(nxtDay.id)}" class="btn-indigo px-3.5 py-2 rounded-xl text-xs shrink-0">預覽明日 D${nxtDay.dayNum} →</button>`
+              : `<button type="button" data-tab-jump="book" class="btn-gold px-3.5 py-2 rounded-xl text-xs shrink-0">📖 匯出旅行書</button>`
+          }
+        </div>
+      `;
+      return;
+    }
+
+    if (moment.phase === 'free_day') {
+      bodyEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <span class="px-2 py-0.5 rounded-full bg-[#fbf4e4] text-[#a87e34] font-black">📍 今天是 D${moment.todayDay.dayNum}（${escapeHtml(moment.todayDay.subLabel)}）</span>
+            <span class="font-bold text-[#141c2b] ml-1.5">目前還沒有排入景點，隨時可挑想去的靈感加入！</span>
+          </div>
+          <button type="button" id="btnLiveQuickAdd" class="btn-gold px-3 py-1.5 rounded-xl text-xs">＋ 挑今日景點</button>
+        </div>
+      `;
+      document.getElementById('btnLiveQuickAdd')?.addEventListener('click', openQuickAddSheet);
+      return;
+    }
+
+    if (moment.phase === 'pre_trip') {
+      const doneChk = (appState.checklist || []).filter((c) => c.checked).length;
+      const totalChk = (appState.checklist || []).length;
+      bodyEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full bg-[#fbf4e4] text-[#9a7228] text-[11px] font-black">✈️ 距離 12/22 東京出發還有 ${moment.diffDays} 天</span>
+              <span class="text-[11px] font-bold text-slate-500">行前打包：${doneChk}/${totalChk}</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              出發後系統會自動依<strong>日本當地日期與時間</strong>跳轉至當日該時段並高亮顯示！現在也可以點右上方「<strong>🎮 模擬時間</strong>」搶先體驗定位效果。
+            </p>
+          </div>
+          <button type="button" id="btnTrySimNow" class="btn-indigo px-3.5 py-2 rounded-xl text-xs shrink-0">🎮 模擬 D1 10:15 定位</button>
+        </div>
+      `;
+      document.getElementById('btnTrySimNow')?.addEventListener('click', () => {
+        appState.ui.simTimeEnabled = true;
+        appState.ui.simDate = appState.days[0]?.date || '2026-12-22';
+        appState.ui.simTime = '10:15';
+        const bar = document.getElementById('simTimeControlBar');
+        bar?.classList.remove('hidden');
+        const sel = document.getElementById('simDateSelect');
+        if (sel) sel.value = appState.ui.simDate;
+        const tIn = document.getElementById('simTimeInput');
+        if (tIn) tIn.value = appState.ui.simTime;
+        focusCurrentTimeSlot({ autoSwitchDay: true, scroll: true });
+      });
+      return;
+    }
+
+    // post_trip
+    const visitedCount = appState.days.reduce((a, d) => a + d.spots.filter((s) => s.visited).length, 0);
+    const totalCount = appState.days.reduce((a, d) => a + d.spots.length, 0);
+    bodyEl.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-[#141c2b]">🎌 2026 冬日日本 12 日旅程回憶手帖（已打卡 ${visitedCount} / ${totalCount} 站）</div>
+        <button type="button" data-tab-jump="book" class="btn-gold px-3 py-1.5 rounded-xl text-xs">📖 匯出回憶旅行書</button>
+      </div>
+    `;
+  }
+
+  function focusCurrentTimeSlot({ autoSwitchDay = true, scroll = true } = {}) {
+    const moment = analyzeLiveTripMoment();
+    if (moment.todayDay) {
+      if (autoSwitchDay) {
+        appState.ui.activeDayId = moment.todayDay.id;
+        if (appState.ui.plannerMode === 'overview') appState.ui.plannerMode = 'timeline';
+      }
+      renderAll();
+      applyPlannerModeUI();
+
+      // Scroll today's pill into horizontal center
+      setTimeout(() => {
+        const activePill = document.querySelector(`#daySelectorStrip [data-day-id="${moment.todayDay.id}"]`);
+        activePill?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+        if (scroll) {
+          const targetCard =
+            (moment.focusSpotId && document.querySelector(`#dayTimelineDropzone [data-spot-id="${moment.focusSpotId}"]`)) ||
+            document.getElementById('liveNowTimeDivider');
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      }, 90);
+      return true;
+    }
+
+    // Outside trip dates: focus on the nearest matching time slot of currently viewed day!
+    const activeDay = appState.days.find((d) => d.id === appState.ui.activeDayId) || appState.days[0];
+    if (!activeDay) return false;
+    const tl = computeDayTimeline(activeDay);
+    const nowMin = moment.now.minutesOfDay;
+    const matchEntry =
+      tl.entries.find((e) => nowMin >= e.startMin && nowMin < e.endMin) ||
+      tl.entries.find((e) => nowMin < e.startMin) ||
+      tl.entries[0];
+
+    renderAll();
+    if (scroll && matchEntry) {
+      setTimeout(() => {
+        const el = document.querySelector(`#dayTimelineDropzone [data-spot-id="${matchEntry.spot.id}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 90);
+      showToast(`🕒 目前為 ${moment.now.displayLabel}（尚未到 12/22 出發日），已為您定位至 D${activeDay.dayNum} 最接近時段：${matchEntry.spot.title}`);
+    } else {
+      showToast(`🕒 目前為 ${moment.now.displayLabel}（距離 12/22 出發還有 ${moment.diffDays || 0} 天），可點「🎮 模擬時間」體驗旅途中自動定位！`);
+    }
+    return false;
+  }
+
+  // =========================================================================
   // Tab 1: Mobile-First Planner
   // =========================================================================
   function getCategoryBadgeStyle(cat) {
@@ -837,20 +1205,26 @@
   function renderDaySelectorStrip() {
     const strip = document.getElementById('daySelectorStrip');
     if (!strip) return;
+    const nowInfo = getEffectiveJapanNow();
     strip.innerHTML = appState.days
       .map((day) => {
         const isActive = day.id === appState.ui.activeDayId;
+        const isToday = day.date === nowInfo.isoDate;
         const tl = computeDayTimeline(day);
         return `
           <button
             type="button"
             data-action="select-day"
             data-day-id="${escapeHtml(day.id)}"
-            class="day-pill ${isActive ? 'active' : ''} px-3 py-2 rounded-2xl text-left shrink-0 min-w-[104px] sm:min-w-[114px]"
+            class="day-pill ${isActive ? 'active' : ''} ${isToday && !isActive ? 'border-emerald-500 bg-emerald-50/40' : ''} px-3 py-2 rounded-2xl text-left shrink-0 min-w-[108px] sm:min-w-[118px]"
           >
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-xs font-black ${isActive ? 'text-[#edd6a3]' : 'text-[#a87e34]'}">D${day.dayNum}</span>
-              <span class="text-[10px] font-bold ${isActive ? 'text-slate-300' : 'text-slate-400'}">${escapeHtml(day.shortDate)}</span>
+              ${
+                isToday
+                  ? `<span class="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500 text-white font-black">TODAY</span>`
+                  : `<span class="text-[10px] font-bold ${isActive ? 'text-slate-300' : 'text-slate-400'}">${escapeHtml(day.shortDate)}</span>`
+              }
             </div>
             <div class="text-xs font-extrabold mt-0.5 truncate">${escapeHtml(day.subLabel)}</div>
             <div class="flex items-center justify-between mt-1 text-[10px] ${isActive ? 'text-slate-300' : 'text-slate-500'}">
@@ -985,12 +1359,25 @@
       return;
     }
 
+    const liveMoment = analyzeLiveTripMoment();
+    const isViewingToday = liveMoment.todayDay && liveMoment.todayDay.id === day.id;
+
     dropzone.innerHTML = tl.entries
       .map((entry, idx) => {
         const s = entry.spot;
         const prevSpot = idx > 0 ? tl.entries[idx - 1].spot : null;
         const isLocked = Boolean(s.customStartTime);
         const isVisited = Boolean(s.visited);
+        const isNowActive = isViewingToday && liveMoment.phase === 'in_spot' && liveMoment.activeEntry?.spot?.id === s.id;
+        const isNowNext =
+          isViewingToday &&
+          (liveMoment.phase === 'in_transit' || liveMoment.phase === 'before_start') &&
+          liveMoment.nextEntry?.spot?.id === s.id;
+        const showDividerBefore = isViewingToday && liveMoment.dividerBeforeIndex === idx;
+
+        const nowDividerHtml = showDividerBefore
+          ? `<div id="liveNowTimeDivider" class="now-time-divider"><span class="px-2.5 py-0.5 rounded-full bg-[#c94a3d] text-white text-[10px] font-black shadow-sm">🕒 現在時間 ${escapeHtml(liveMoment.now.hhmm)} · ${liveMoment.phase === 'in_transit' ? '前往下一站中' : '即將出發'}</span></div>`
+          : '';
 
         const transitHtml =
           entry.transit && prevSpot
@@ -1025,6 +1412,7 @@
 
         return `
           ${transitHtml}
+          ${nowDividerHtml}
           <article
             draggable="true"
             data-drag-type="timeline-spot"
@@ -1032,13 +1420,24 @@
             data-day-id="${escapeHtml(day.id)}"
             data-index="${idx}"
             class="draggable-card timeline-item rounded-2xl border ${
-              isVisited
-                ? 'border-emerald-300 bg-emerald-50/35'
-                : isLocked
-                  ? 'border-[#c59b4e] bg-[#fffdf8]'
-                  : 'border-slate-200/90 bg-white'
+              isNowActive
+                ? 'now-live-card'
+                : isNowNext
+                  ? 'now-next-card bg-white'
+                  : isVisited
+                    ? 'border-emerald-300 bg-emerald-50/35'
+                    : isLocked
+                      ? 'border-[#c59b4e] bg-[#fffdf8]'
+                      : 'border-slate-200/90 bg-white'
             } p-3.5 shadow-sm transition"
           >
+            ${
+              isNowActive
+                ? `<div class="mb-2 flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-black"><span>🟢 正在進行中（${liveMoment.now.hhmm}）</span><span>還剩 ${liveMoment.remainingMin} 分鐘</span></div>`
+                : isNowNext
+                  ? `<div class="mb-2 flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-blue-600 text-white text-[11px] font-black"><span>🔔 下一站即將開始</span><span>還有 ${liveMoment.minsUntilNext} 分鐘</span></div>`
+                  : ''
+            }
             <div class="flex items-start gap-2.5">
               <!-- Numbered Pin + Visit Check -->
               <div class="flex flex-col items-center gap-1.5 shrink-0">
@@ -2275,6 +2674,7 @@
   // =========================================================================
   function renderAll() {
     renderHeaderMeta();
+    renderLiveNowBanner();
     renderDaySelectorStrip();
     renderUnscheduledSidebar();
     renderActiveDayTimeline();
@@ -2585,6 +2985,29 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tabJump));
     });
     document.getElementById('btnOpenQuickExport')?.addEventListener('click', () => switchTab('book'));
+
+    // Live Now Radar & Time Simulation Controls
+    document.getElementById('btnFocusNowSlot')?.addEventListener('click', () => {
+      focusCurrentTimeSlot({ autoSwitchDay: true, scroll: true });
+    });
+    document.getElementById('btnToggleSimTime')?.addEventListener('click', () => {
+      document.getElementById('simTimeControlBar')?.classList.toggle('hidden');
+    });
+    document.getElementById('btnApplySimTime')?.addEventListener('click', () => {
+      const selDate = document.getElementById('simDateSelect')?.value || appState.days[0]?.date || '2026-12-22';
+      const selTime = document.getElementById('simTimeInput')?.value || '10:15';
+      appState.ui.simTimeEnabled = true;
+      appState.ui.simDate = selDate;
+      appState.ui.simTime = selTime;
+      focusCurrentTimeSlot({ autoSwitchDay: true, scroll: true });
+      showToast(`🎮 已切換模擬時間：${selDate} ${selTime}，自動定位至該時段！`);
+    });
+    document.getElementById('btnResetRealTime')?.addEventListener('click', () => {
+      appState.ui.simTimeEnabled = false;
+      document.getElementById('simTimeControlBar')?.classList.add('hidden');
+      renderAll();
+      showToast('⏱️ 已恢復真實日本時間（JST）');
+    });
 
     // Planner View Modes
     document.getElementById('btnModeTimeline')?.addEventListener('click', () => {
@@ -3130,10 +3553,24 @@
     initMusicBox();
 
     await fetchState({ silent: false });
-    applyPlannerModeUI();
+    // Auto-focus to today's day & current time slot if currently during the trip!
+    const initialMoment = analyzeLiveTripMoment();
+    if (initialMoment.todayDay) {
+      focusCurrentTimeSlot({ autoSwitchDay: true, scroll: true });
+    } else {
+      applyPlannerModeUI();
+    }
     updateCurrencyCalcFromJpy();
     fetchLiveWeather();
     fetchLiveExchangeRate();
+
+    // Refresh live JST clock & current-slot highlight every 30 seconds
+    setInterval(() => {
+      renderLiveNowBanner();
+      if (appState.ui.activeTab === 'planner' && appState.ui.plannerMode === 'timeline') {
+        renderActiveDayTimeline();
+      }
+    }, 30000);
 
     // Auto-poll every 8 seconds for incoming IG Webhook Reels
     setInterval(() => fetchState({ silent: true }), 8000);

@@ -92,6 +92,45 @@
 
     <!-- ==================== TAB 1: 排行程 (Mobile-First Default) ==================== -->
     <section id="tab-planner" class="space-y-3.5">
+      <!-- Live Now Radar Banner (Auto-Focus Current Date / Weekday / Time Slot) -->
+      <div id="liveNowBanner" class="washi-card overflow-hidden border-[#c59b4e]/45">
+        <div class="bg-gradient-to-r from-[#162238] via-[#1f3050] to-[#162238] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="live-dot-pulse shrink-0"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="liveNowClockText" class="text-xs sm:text-sm font-black tracking-wide text-[#edd6a3]">載入日本時間中...</span>
+                <span id="liveNowModeBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold">日本時間 JST</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnFocusNowSlot" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1">
+              <span>🎯</span><span>定位現在時段</span>
+            </button>
+            <button id="btnToggleSimTime" type="button" title="預覽旅途中任一日期時間的定位效果" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/12 hover:bg-white/20 text-slate-100 border border-white/15 transition">
+              🎮 模擬時間
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional Simulation Time Picker Bar (Collapsed by default) -->
+        <div id="simTimeControlBar" class="hidden bg-[#fbf4e4] border-b border-[#c59b4e]/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-black text-[#8c631c]">🎮 旅途中時間預覽：</span>
+            <select id="simDateSelect" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#c59b4e]/50 text-xs font-bold text-[#141c2b]"></select>
+            <input id="simTimeInput" type="time" value="10:15" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#c59b4e]/50 text-xs font-black text-[#141c2b]" />
+            <button id="btnApplySimTime" type="button" class="btn-indigo px-3 py-1.5 rounded-lg text-xs">套用並定位</button>
+          </div>
+          <button id="btnResetRealTime" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            ⏱️ 恢復真實時間
+          </button>
+        </div>
+
+        <!-- Dynamic Current-Slot Concierge Card Body -->
+        <div id="liveNowBody" class="p-3.5 sm:p-4 bg-white"></div>
+      </div>
+
       <!-- Sticky Horizontal D1–D12 Day Selector -->
       <div class="washi-card p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
