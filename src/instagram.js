@@ -121,6 +121,86 @@ function getGraphApiBase(token) {
     : 'https://graph.instagram.com/v21.0';
 }
 
+let cachedFbPageInfo = null;
+
+/**
+ * 解析 EAA... Token（相容 Facebook User Token 與 Page Access Token），
+ * 自動找出對應的粉專 ID、粉專 Access Token 與綁定的 IG 商業帳號
+ */
+async function resolveFacebookPageContext(token) {
+  const base = 'https://graph.facebook.com/v21.0';
+  if (cachedFbPageInfo && cachedFbPageInfo.sourceToken === token) {
+    return cachedFbPageInfo;
+  }
+
+  // 1. 先查 /me（User 與 Page 皆支援 id,name）
+  const meRes = await fetch(`${base}/me?fields=id,name&access_token=${encodeURIComponent(token)}`);
+  const meData = await meRes.json().catch(() => ({}));
+  if (!meRes.ok) {
+    return {
+      ok: false,
+      step: 'fb_fetch_me',
+      status: meRes.status,
+      error: meData?.error?.message || `查詢帳號失敗 (HTTP ${meRes.status})`,
+      raw: meData
+    };
+  }
+
+  // 2. 檢查是否為 User Token：嘗試讀取 /me/accounts 找粉專與綁定的 IG 商業帳號
+  const accRes = await fetch(
+    `${base}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(token)}`
+  );
+  const accData = await accRes.json().catch(() => ({}));
+
+  if (accRes.ok && Array.isArray(accData?.data) && accData.data.length > 0) {
+    const pages = accData.data;
+    const matched = pages.find((p) => p.instagram_business_account) || pages[0];
+    const resolved = {
+      ok: true,
+      sourceToken: token,
+      tokenType: 'user_token_resolved_to_page',
+      pageId: matched.id,
+      pageName: matched.name,
+      pageToken: matched.access_token || token,
+      igId: matched.instagram_business_account?.id || null,
+      igUsername: matched.instagram_business_account?.username
+        ? `@${matched.instagram_business_account.username}`
+        : null,
+      allPagesCount: pages.length
+    };
+    cachedFbPageInfo = resolved;
+    return resolved;
+  }
+
+  // 3. 若不是 User Token（或本身就是 Page Token），再查詢該 Page 的 instagram_business_account
+  let igId = null;
+  let igUsername = null;
+  const pageDetailRes = await fetch(
+    `${base}/${encodeURIComponent(meData.id)}?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(token)}`
+  );
+  const pageDetail = await pageDetailRes.json().catch(() => ({}));
+  if (pageDetailRes.ok && pageDetail?.instagram_business_account) {
+    igId = pageDetail.instagram_business_account.id;
+    igUsername = pageDetail.instagram_business_account.username
+      ? `@${pageDetail.instagram_business_account.username}`
+      : null;
+  }
+
+  const resolved = {
+    ok: true,
+    sourceToken: token,
+    tokenType: 'page_token',
+    pageId: meData.id,
+    pageName: meData.name || meData.id,
+    pageToken: token,
+    igId,
+    igUsername,
+    accountsError: !accRes.ok ? accData?.error?.message : null
+  };
+  cachedFbPageInfo = resolved;
+  return resolved;
+}
+
 /**
  * 呼叫 Meta Graph API 啟用此 Instagram 專業帳號（或所綁定粉專）的 messages Webhook 訂閱（/subscribed_apps）
  */
@@ -135,46 +215,16 @@ async function subscribeInstagramAccountWebhook() {
 
   try {
     if (isFacebookToken) {
-      // EAA... Token 走 graph.facebook.com
-      const meRes = await fetch(
-        `${base}/me?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(token)}`
-      );
-      const meData = await meRes.json().catch(() => ({}));
-      if (!meRes.ok) {
-        return {
-          ok: false,
-          step: 'fb_fetch_me',
-          status: meRes.status,
-          error: meData?.error?.message || `查詢粉專／IG 帳號失敗 (HTTP ${meRes.status})`,
-          raw: meData
-        };
-      }
+      cachedFbPageInfo = null; // 每次手動啟用都重新查詢最新狀態
+      const ctx = await resolveFacebookPageContext(token);
+      if (!ctx.ok) return ctx;
 
-      let targetId = meData.id;
-      let targetToken = token;
-      let displayLabel = meData.instagram_business_account?.username
-        ? `@${meData.instagram_business_account.username}（粉專：${meData.name}）`
-        : meData.name || meData.id;
-
-      // 若填入的是 User Token 而非 Page Token，嘗試從 /me/accounts 找出綁定 IG 的粉專
-      if (!meData.instagram_business_account) {
-        const accRes = await fetch(
-          `${base}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(token)}`
-        );
-        const accData = await accRes.json().catch(() => ({}));
-        const pages = Array.isArray(accData?.data) ? accData.data : [];
-        const matchedPage = pages.find((p) => p.instagram_business_account) || pages[0];
-        if (matchedPage && matchedPage.access_token) {
-          targetId = matchedPage.id;
-          targetToken = matchedPage.access_token;
-          displayLabel = matchedPage.instagram_business_account?.username
-            ? `@${matchedPage.instagram_business_account.username}（粉專：${matchedPage.name}）`
-            : matchedPage.name;
-        }
-      }
+      const displayLabel = ctx.igUsername
+        ? `${ctx.igUsername}（粉專：${ctx.pageName}）`
+        : `粉專：${ctx.pageName}`;
 
       const subRes = await fetch(
-        `${base}/${encodeURIComponent(targetId)}/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(targetToken)}`,
+        `${base}/${encodeURIComponent(ctx.pageId)}/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(ctx.pageToken)}`,
         { method: 'POST' }
       );
       const subData = await subRes.json().catch(() => ({}));
@@ -183,10 +233,14 @@ async function subscribeInstagramAccountWebhook() {
         return {
           ok: false,
           step: 'fb_subscribe_apps',
-          igAccountId: targetId,
+          tokenType: ctx.tokenType,
+          igAccountId: ctx.igId || ctx.pageId,
           username: displayLabel,
           status: subRes.status,
           error: subData?.error?.message || `粉專訂閱 Webhook 失敗 (HTTP ${subRes.status})`,
+          hint: ctx.tokenType === 'page_token' && !ctx.igId
+            ? '您的 Token 似乎是 Facebook 使用者權杖且沒有讀取粉專清單的權限，請改用 Meta 後台產生的「粉專存取權杖（Page Access Token）」或新版 IGAA 開頭的「Instagram 存取權杖」。'
+            : undefined,
           raw: subData
         };
       }
@@ -194,7 +248,8 @@ async function subscribeInstagramAccountWebhook() {
       return {
         ok: true,
         mode: 'facebook_graph_eaa',
-        igAccountId: targetId,
+        tokenType: ctx.tokenType,
+        igAccountId: ctx.igId || ctx.pageId,
         username: displayLabel,
         result: subData
       };
@@ -263,13 +318,21 @@ async function sendInstagramReply(recipientId, text) {
   }
 
   const base = getGraphApiBase(token);
+  let replyToken = token;
+
+  if (token.startsWith('EAA')) {
+    const ctx = await resolveFacebookPageContext(token);
+    if (ctx.ok && ctx.pageToken) {
+      replyToken = ctx.pageToken;
+    }
+  }
 
   try {
     const response = await fetch(`${base}/me/messages`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${replyToken}`
       },
       body: JSON.stringify({
         recipient: { id: recipientId },
