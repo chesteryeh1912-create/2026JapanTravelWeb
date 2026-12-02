@@ -417,9 +417,163 @@ async function analyzeSpotsWithGemini({ reelUrl = '', caption = '', userText = '
   };
 }
 
+function buildConciergeFallbackReply({ question = '', activeDay = null, days = [] }) {
+  const q = String(question || '');
+  const city = activeDay?.city || '東京';
+  const dayLabel = activeDay ? `Day ${activeDay.dayNum}（${activeDay.shortDate} ${activeDay.subLabel}）` : '12 天冬日日本行程';
+  const spotNames = (activeDay?.spots || []).map((s, i) => `${i + 1}. ${s.title}（${s.duration}h）`).join('\n');
+
+  if (/健檢|太趕|順路|時間|節奏/.test(q)) {
+    const count = activeDay?.spots?.length || 0;
+    const totalHours = (activeDay?.spots || []).reduce((acc, s) => acc + (Number(s.duration) || 1.5), 0);
+    return [
+      `🧭 **${dayLabel} 行程健檢報告**`,
+      count === 0
+        ? `目前這一天還沒有排入景點！建議先從靈感箱挑 2～3 個「${city}」景點，上午 1 站＋下午 1 站＋傍晚夜景或美食 1 站，節奏最舒服。`
+        : `目前共排入 **${count} 站**（純停留約 ${totalHours.toFixed(1)} 小時）：\n${spotNames}\n\n${
+            totalHours > 8
+              ? '⚠️ **提醒**：冬季日落早（約 16:15–16:35）且雪地步行速度較慢，這天稍微偏滿，建議點「🔄 順路重排」並將非必去點位改列備案。'
+              : '✅ **節奏評估**：鬆緊適中！建議保留 30 分鐘咖啡暖身與交通緩衝，並把戶外拍照點排在 15:30 前光線最好。'
+          }`
+    ].join('\n\n');
+  }
+
+  if (/穿|衣|冷|雪|天氣/.test(q)) {
+    const snowCity = /越後湯澤|札幌|函館|青森/.test(city);
+    return [
+      `🧥 **${city} 12 月冬日穿搭建議**`,
+      snowCity
+        ? `・**氣溫預估**：-6°C ～ 2°C（風雪體感更低），路面易結冰。\n・**洋蔥式三層**：發熱衣 ＋ 刷毛/針織中層 ＋ 防風防水羽絨長外套（進室內暖氣房好脫）。\n・**腳部關鍵**：務必穿防滑防水雪靴或加裝簡易冰爪，搭配厚羊毛襪。\n・**必備小物**：遮耳毛帽、防風手套、圍巾、貼式暖暖包、保濕護唇膏。`
+        : `・**氣溫預估**：3°C ～ 11°C，早晚偏冷、乾燥晴朗居多。\n・**建議穿法**：發熱衣 ＋ 毛衣/衛衣 ＋ 輕量防風羽絨或大衣。\n・**傍晚提醒**：去展望台或海邊點燈風大，建議隨身帶圍巾與手套。`
+    ].join('\n\n');
+  }
+
+  if (/備案|雨|大雪|室內/.test(q)) {
+    const backups = {
+      '東京': 'GINZA SIX（蔦屋書店＋甜點）、東京車站一番街地下街、澀谷 Scramble Square 室內商場、大宮鐵道博物館',
+      '越後湯澤': '越後湯澤站內 CoCoLo 清酒博物館（ぽんしゅ館）、爆彈飯糰、站內清酒溫泉泡湯',
+      '札幌': '札幌站 JR Tower / Stellar Place、大通地下步行空間（チ・カ・ホ）、狸小路全遮雨棚商店街、白色戀人公園室內館',
+      '函館': '金森紅磚倉庫室內連通館、函館朝市どんぶり橫丁市場、丸井今井百貨、元町復古咖啡館',
+      '青森': '睡魔之家 WA RASSE、A-FACTORY 蘋果工坊、青森縣觀光物產館 ASPAM（全都在車站旁步行 2–5 分鐘）'
+    };
+    return `❄️ **${city} 大雪／惡劣天氣室內備案**\n\n如果遇到暴風雪、纜車停駛或體感太冷，推薦直接轉進以下全室內動線：\n• ${backups[city] || backups['東京']}\n\n💡 小撇步：雪國行程建議每天把「室內逛街／美食」排在下午 14:00 後或備用，天氣一轉晴立刻衝戶外景點！`;
+  }
+
+  if (/吃|美食|餐廳|晚餐|宵夜|伴手禮/.test(q)) {
+    const foods = {
+      '東京': '必吃：壽喜燒、職人手沖咖啡、拉麵名店、銀座甜點；伴手禮：New York Perfect Cheese、Press Butter Sand、東京芭娜娜冬季限定',
+      '越後湯澤': '必吃：南魚沼越光米爆彈飯糰、新潟地酒 500 円試飲、へぎそば（海藻蕎麥麵）、越後牛',
+      '札幌': '必吃：Suage+ / GARAKU 湯咖哩、達摩成吉思汗烤羊肉、二條市場海鮮丼、雪夜收尾聖代（シメパフェ）；伴手禮：六花亭、北菓樓、LeTAO',
+      '函館': '必吃：幸運小丑漢堡中華雞腿堡、函館鹽味拉麵、朝市現釣活烏賊＆海膽丼；伴手禮：Pastry Snaffle’s 輕乳酪蛋糕',
+      '青森': '必吃：古川市場自助海鮮丼（のっけ丼）、帆立貝味噌燒、津輕蘋果派；伴手禮：A-FACTORY 蘋果氣泡酒、青森蘋果乾'
+    };
+    return `🍽️ **${city} 導遊私藏美食與伴手禮**\n\n${foods[city] || foods['東京']}\n\n⏰ 提醒：12/25 聖誕夜與 12/31–01/02 年末年初熱門餐廳極易客滿或公休，建議提前透過 Tabelog / Google Maps 預約或確認冬季特別營業時間。`;
+  }
+
+  return [
+    `🧭 **ReelsTrip AI 隨身導遊（${dayLabel}）**`,
+    `我已掌握您目前的 12 天冬日日本行程（涵蓋東京、越後湯澤、札幌、函館、青森，共 ${days.reduce((a, d) => a + (d.spots?.length || 0), 0)} 個已排景點）。`,
+    `您可以直接問我：\n• 「幫我健檢今天行程會不會太趕？」\n• 「${city} 下大雪有什麼室內備案？」\n• 「${city} 晚餐推薦什麼必吃美食與伴手禮？」\n• 「從這一站到下一站怎麼搭車最順？」\n• 「12 月底去 ${city} 要怎麼穿最保暖又不臃腫？」`
+  ].join('\n\n');
+}
+
+async function askConciergeWithGemini({ question = '', activeDay = null, days = [], items = [], history = [] }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+  const cleanQuestion = String(question || '').trim();
+
+  if (!cleanQuestion) {
+    return { ok: false, error: '請輸入想詢問導遊的問題' };
+  }
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return {
+      ok: true,
+      reply: buildConciergeFallbackReply({ question: cleanQuestion, activeDay, days }),
+      modelUsed: 'local-guide-fallback'
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const itineraryDigest = (Array.isArray(days) ? days : [])
+    .map((d) => {
+      const list = (d.spots || []).map((s, i) => `${i + 1}.${s.title}(${s.duration}h${s.customStartTime ? `@${s.customStartTime}` : ''})`).join(' → ');
+      return `D${d.dayNum} ${d.shortDate} ${d.subLabel}(${d.startTime}-${d.endTime}): ${list || '尚無排程'}`;
+    })
+    .join('\n');
+
+  const wantDigest = (Array.isArray(items) ? items : [])
+    .filter((i) => i.status === 'want')
+    .slice(0, 12)
+    .map((i) => `${i.title}（${i.city}/${i.category}/${i.bestTime}）`)
+    .join('、');
+
+  const recentHistory = (Array.isArray(history) ? history : [])
+    .slice(-6)
+    .map((m) => `${m.role === 'user' ? '旅客' : '導遊'}：${String(m.text || '').slice(0, 300)}`)
+    .join('\n');
+
+  const prompt = `你是「ReelsTrip AI（旅拾手帖）」的專屬日本冬日行動助理兼資深私人導遊，口吻親切、俐落、高度實用（適合手機閱讀，善用條列與重點粗體，每次回覆控制在 220～450 字以內，一律使用繁體中文）。
+
+【旅客目前正在檢視的日期】
+${activeDay ? `Day ${activeDay.dayNum} · ${activeDay.date}（${activeDay.subLabel}，城市：${activeDay.city}，設定時間 ${activeDay.startTime}–${activeDay.endTime}）` : '整體 12 天行程'}
+
+【完整 12 天行程摘要（2026/12/22–2027/01/02）】
+${itineraryDigest || '尚無排程'}
+
+【尚未排入的靈感小卡】
+${wantDigest || '無'}
+
+${recentHistory ? `【先前對話脈絡】\n${recentHistory}\n` : ''}
+【旅客現在的問題】
+${cleanQuestion}
+
+請直接給出具體、可落地的日本旅遊專業建議（包含車站出口、交通方式、冬日日落/防寒/年末年初 12/31–01/02 營業提醒、省時避坑技巧或具體店名）。`;
+
+  for (const model of models) {
+    let attempt = 0;
+    const maxRetriesFor503 = 2;
+    while (attempt <= maxRetriesFor503) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { temperature: 0.55 }
+        });
+        const reply = String(response?.text || '').trim();
+        if (reply) {
+          return { ok: true, reply, modelUsed: model };
+        }
+        break;
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= maxRetriesFor503) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    reply: buildConciergeFallbackReply({ question: cleanQuestion, activeDay, days }),
+    modelUsed: 'local-guide-fallback'
+  };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
   analyzeSpotsWithGemini,
-  buildHeuristicDemoSpots
+  buildHeuristicDemoSpots,
+  askConciergeWithGemini
 };

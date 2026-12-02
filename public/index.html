@@ -2,13 +2,16 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ReelsTrip AI（旅拾手帖）— IG 小飛機 Reels 自動匯入與智慧旅遊排程</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#162238" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ReelsTrip AI 旅拾手帖 — 2026 冬日日本隨身行動導遊與排程</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -20,582 +23,860 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body class="min-h-screen flex flex-col">
-  <!-- Fullscreen Subtle Snowfall Canvas -->
+  <!-- Subtle Snowfall Overlay -->
   <canvas id="snowCanvas"></canvas>
 
   <!-- Toast Container -->
   <div id="toastContainer"></div>
 
-  <!-- Top Obsidian Navigation Bar -->
-  <header class="bg-obsidian text-white border-b border-champagne sticky top-0 z-50 shadow-lg">
-    <div class="max-w-[1480px] mx-auto px-4 sm:px-6">
-      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
-        <!-- Brand -->
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#e5cfa0] via-[#c8a662] to-[#987634] flex items-center justify-center text-[#14161a] font-black text-lg shadow-md">
-            旅
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-bold tracking-wide text-white">ReelsTrip AI</h1>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-[#c8a662]/20 text-[#e5cfa0] border border-[#c8a662]/40 font-serif-luxury">旅拾手帖</span>
-            </div>
-            <p class="text-[11px] text-gray-400 tracking-wider">2026.12.22 — 2027.01.02 · 冬日日本 12 日精品行程</p>
-          </div>
+  <!-- ==================== TOP BAR (Mobile Compact + Desktop Full Nav) ==================== -->
+  <header class="glass-header text-white sticky top-0 z-50">
+    <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 h-14 lg:h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button type="button" data-tab-jump="planner" class="flex items-center gap-2.5 text-left min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-base shadow shrink-0 font-serif-editorial">
+          旅
         </div>
-
-        <!-- Three Primary Tabs -->
-        <nav class="flex items-center gap-1 bg-[#1b1e24] p-1 rounded-xl border border-white/10">
-          <button data-tab="inbox" class="nav-tab active px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5">
-            <span>🗂️</span>
-            <span>靈感收集箱</span>
-            <span id="badgeInboxCount" class="text-[11px] px-1.5 py-0.2 rounded-full bg-white/10 text-[#e5cfa0]">0</span>
-          </button>
-          <button data-tab="planner" class="nav-tab px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5">
-            <span>🗓️</span>
-            <span>排行程</span>
-            <span id="badgeScheduledCount" class="text-[11px] px-1.5 py-0.2 rounded-full bg-white/10 text-[#e5cfa0]">0</span>
-          </button>
-          <button data-tab="instagram" class="nav-tab px-3.5 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5">
-            <span>✈️</span>
-            <span>IG 小飛機收件</span>
-            <span id="badgePendingDot" class="hidden w-2 h-2 rounded-full bg-[#c8a662] animate-pulse"></span>
-          </button>
-        </nav>
-
-        <!-- Right Controls: Sync Status + Snow Toggle -->
-        <div class="flex items-center gap-2.5">
-          <div id="syncIndicator" class="hidden md:flex items-center gap-1.5 text-xs text-gray-300 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span id="syncText">已同步 · 每 8 秒自動更新</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[15px] sm:text-base font-extrabold tracking-wide text-white truncate">旅拾手帖</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#c59b4e]/25 text-[#edd6a3] border border-[#c59b4e]/40 font-bold">2026 冬</span>
           </div>
-          <button id="btnToggleSnow" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1e222a] text-[#e5cfa0] border border-[#c8a662]/45 hover:bg-[#272c36] transition">
-            ❄️ 飄雪：開
-          </button>
+          <p class="text-[10px] text-slate-300/90 truncate">12.22–01.02 · 東京→雪國 12 日</p>
         </div>
-      </div>
-    </div>
+      </button>
 
-    <!-- 3-Step Visual Guide Bar -->
-    <div class="bg-[#1b1e25] border-t border-white/10">
-      <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-2">
-        <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2 sm:gap-4 text-gray-200">
-            <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-[#c8a662] text-[#14161a] font-extrabold text-[11px]">Step 1</span>
-              <span class="font-medium">IG 小飛機傳 Reels 至 <strong id="headerIgHandle" class="text-[#e5cfa0]">@2026_jp_</strong></span>
-            </div>
-            <span class="text-[#c8a662] hidden sm:inline">→</span>
-            <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-[#c8a662] text-[#14161a] font-extrabold text-[11px]">Step 2</span>
-              <span class="font-medium">Gemini AI 自動拆出含地址、交通與攻略小卡</span>
-            </div>
-            <span class="text-[#c8a662] hidden sm:inline">→</span>
-            <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-[#c8a662] text-[#14161a] font-extrabold text-[11px]">Step 3</span>
-              <span class="font-medium">點 <strong class="text-[#e5cfa0]">+D1~D12</strong>、「✨ 推薦」或拖曳排程並檢視地圖路線</span>
-            </div>
-          </div>
-          <div class="text-[11px] text-gray-400 hidden lg:block">
-            暫存防漏單保護 · 429 立即切換備援模型
-          </div>
+      <!-- Desktop Primary Navigation (lg+) -->
+      <nav class="hidden lg:flex items-center gap-1 bg-white/5 p-1 rounded-2xl border border-white/10">
+        <button data-tab="planner" class="desktop-nav-tab active px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🗓️</span><span>排行程</span>
+          <span data-badge="scheduled" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0</span>
+        </button>
+        <button data-tab="inbox" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🗂️</span><span>靈感箱</span>
+          <span data-badge="inbox" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0</span>
+        </button>
+        <button data-tab="guide" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🧭</span><span>行動導遊</span>
+        </button>
+        <button data-tab="book" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>📖</span><span>匯出旅行書</span>
+        </button>
+        <button data-tab="instagram" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 relative">
+          <span>✈️</span><span>IG 小飛機</span>
+          <span data-badge="pending-dot" class="hidden w-2 h-2 rounded-full bg-[#e7ca8f] animate-pulse"></span>
+        </button>
+      </nav>
+
+      <!-- Right Compact Utility Buttons -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div id="syncIndicator" class="hidden md:flex items-center gap-1.5 text-[11px] text-slate-200 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="syncText">已同步</span>
         </div>
+        <button id="btnOpenQuickExport" type="button" title="一鍵匯出旅行書" class="hidden sm:inline-flex lg:hidden items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#c59b4e] text-[#121a2a]">
+          <span>📖</span><span>旅行書</span>
+        </button>
+        <button id="btnHeaderMusicToggle" type="button" title="開啟／收合音樂盒" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
+          <span id="headerMusicIcon">🎵</span>
+        </button>
+        <button id="btnToggleSnow" type="button" title="開關飄雪特效" class="h-9 px-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-[#edd6a3] border border-white/10 transition">
+          ❄️
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-[1480px] w-full mx-auto px-4 sm:px-6 py-5 pb-28">
-    <!-- ==================== TAB 1: 靈感收集箱 ==================== -->
-    <section id="tab-inbox" class="space-y-5">
-      <!-- Winter Woodblock Print Hero -->
-      <div class="winter-hero rounded-2xl border border-[#c8a662]/45 shadow-xl text-white p-6 sm:p-8">
-        <!-- Decorative Woodblock Print SVG Background -->
-        <svg class="absolute right-0 bottom-0 h-full w-full sm:w-[58%] opacity-30 pointer-events-none" viewBox="0 0 720 260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMax slice">
-          <!-- Gold Moon -->
-          <circle cx="585" cy="64" r="34" fill="#C8A662" fill-opacity="0.32" />
-          <circle cx="585" cy="64" r="24" fill="#E5CFA0" fill-opacity="0.5" />
-          <!-- Distant Snow Mountains (Woodblock layered silhouettes) -->
-          <path d="M180 260 L330 112 L425 190 L525 88 L685 260 Z" fill="#2A303D" />
-          <path d="M330 112 L302 146 L325 142 L342 154 L366 142 Z" fill="#F4F5F7" fill-opacity="0.72" />
-          <path d="M525 88 L492 128 L516 122 L538 136 L562 124 Z" fill="#F4F5F7" fill-opacity="0.82" />
-          <!-- Foreground Snowy Ridge -->
-          <path d="M90 260 Q280 175 460 220 T720 200 L720 260 Z" fill="#181C24" />
-          <!-- Minimalist Japanese Torii Gate Silhouette -->
-          <g stroke="#C8A662" stroke-width="4" stroke-linecap="round">
-            <path d="M608 158 Q640 152 672 158" />
-            <line x1="614" y1="169" x2="666" y2="169" />
-            <line x1="622" y1="158" x2="620" y2="215" />
-            <line x1="658" y1="158" x2="660" y2="215" />
-          </g>
-          <!-- Woodblock Snow Pine Trees -->
-          <g fill="#C8A662" fill-opacity="0.32">
-            <polygon points="462,226 474,190 486,226" />
-            <polygon points="484,230 494,200 504,230" />
-            <polygon points="540,224 553,182 566,224" />
-          </g>
-          <!-- Falling Print Dots -->
-          <g fill="#E5CFA0" fill-opacity="0.6">
-            <circle cx="260" cy="48" r="2" /><circle cx="315" cy="76" r="1.5" /><circle cx="408" cy="44" r="2.2" />
-            <circle cx="478" cy="68" r="1.8" /><circle cx="645" cy="112" r="2" /><circle cx="548" cy="40" r="1.5" />
-          </g>
-        </svg>
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 pb-24 lg:pb-12">
 
-        <div class="relative z-10 max-w-3xl space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#c8a662]/15 border border-[#c8a662]/45 text-[#e5cfa0] text-xs font-semibold tracking-wider">
-            <span>WINTER JAPAN EDITION</span>
-            <span>·</span>
-            <span>東京 × 越後湯澤 × 札幌 × 函館 × 青森</span>
+    <!-- ==================== TAB 1: 排行程 (Mobile-First Default) ==================== -->
+    <section id="tab-planner" class="space-y-3.5">
+      <!-- Sticky Horizontal D1–D12 Day Selector -->
+      <div class="washi-card p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-black tracking-wider uppercase text-[#a87e34]">12 DAYS</span>
+            <h2 class="text-sm sm:text-base font-extrabold text-[#141c2b] truncate">冬日日本行程排程</h2>
           </div>
+
+          <!-- View Switcher: Mobile (時間軸/地圖/總覽) & Desktop (單日/總覽) -->
+          <div class="inline-flex bg-[#f1efe8] p-1 rounded-xl border border-slate-200/80 shrink-0">
+            <button id="btnModeTimeline" type="button" class="seg-pill active px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold">
+              📋 <span class="hidden sm:inline">單日</span>時間軸
+            </button>
+            <button id="btnModeMap" type="button" class="lg:hidden seg-pill px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold">
+              🗺️ 地圖
+            </button>
+            <button id="btnModeOverview" type="button" class="seg-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold">
+              🗓️ 12天總覽
+            </button>
+          </div>
+        </div>
+
+        <!-- Swipeable D1-D12 Strip -->
+        <div id="daySelectorStrip" class="no-scrollbar flex items-center gap-2 overflow-x-auto snap-x pb-0.5"></div>
+      </div>
+
+      <!-- Single Day Workspace (Mobile stacked/switched; Desktop 3-col) -->
+      <div id="plannerSingleView" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Desktop Left Column: Unscheduled Want Cards (hidden on mobile; accessed via Bottom Sheet!) -->
+        <aside class="hidden lg:flex lg:col-span-3 washi-card p-4 flex-col max-h-[840px]">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 class="text-sm font-extrabold text-[#141c2b]">待排靈感小卡</h3>
+              <p id="unscheduledHint" class="text-[11px] text-slate-500 mt-0.5">已置頂同城景點 · 拖曳或點加入</p>
+            </div>
+            <span id="unscheduledCountBadge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#fbf4e4] text-[#a87e34] border border-[#c59b4e]/40">0</span>
+          </div>
+          <div id="unscheduledList" class="thin-scroll overflow-y-auto space-y-2.5 pt-3 pr-1 flex-1 min-h-[260px]"></div>
+        </aside>
+
+        <!-- Center Column: Active Day Concierge Header + Timeline -->
+        <div id="plannerTimelineColumn" class="lg:col-span-5 xl:col-span-5 space-y-3">
+          <div class="washi-card overflow-hidden">
+            <!-- Day Indigo Header Card -->
+            <div class="indigo-hero text-white p-4 sm:p-5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span id="activeDayTag" class="px-2 py-0.5 rounded-md bg-[#c59b4e] text-[#121a2a] text-xs font-black">D1</span>
+                    <h3 id="activeDayTitle" class="text-base sm:text-lg font-extrabold text-white truncate">12.22 東京・大宮</h3>
+                  </div>
+                  <p id="activeDayMeta" class="text-[11.5px] text-slate-200/90 mt-1.5 leading-relaxed"></p>
+                </div>
+                <!-- Live Weather + Sunset Mini Pill -->
+                <div id="activeDayWeatherPill" class="shrink-0 text-right bg-white/10 border border-white/15 rounded-xl px-2.5 py-1.5">
+                  <div class="text-xs font-extrabold text-[#edd6a3]">❄️ --°C</div>
+                  <div class="text-[10px] text-slate-300">🌇 16:30 日落</div>
+                </div>
+              </div>
+
+              <!-- Day Time Range & Stats -->
+              <div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <label class="flex items-center gap-1 bg-white/10 rounded-lg px-2 py-1">
+                    <span class="text-[11px] text-slate-300">出發</span>
+                    <input id="dayStartTimeInput" type="time" value="09:30" class="bg-transparent text-white font-extrabold text-xs focus:outline-none" />
+                  </label>
+                  <span class="text-slate-400">→</span>
+                  <label class="flex items-center gap-1 bg-white/10 rounded-lg px-2 py-1">
+                    <span class="text-[11px] text-slate-300">上限</span>
+                    <input id="dayEndTimeInput" type="time" value="21:00" class="bg-transparent text-white font-extrabold text-xs focus:outline-none" />
+                  </label>
+                </div>
+                <div id="dayScheduleSummary" class="text-[11px] text-[#edd6a3] font-bold"></div>
+              </div>
+
+              <!-- Mobile & Desktop Quick Action Buttons (Large Touch Targets) -->
+              <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button id="btnOpenQuickAddSheet" type="button" class="btn-gold py-2.5 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+                  <span>＋</span><span>挑景點排入</span>
+                </button>
+                <button id="btnOpenInterleave" type="button" class="bg-white/12 hover:bg-white/20 text-white border border-white/20 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
+                  <span>📌</span><span>穿插時段</span>
+                </button>
+                <button id="btnReorderRoute" type="button" class="bg-white/12 hover:bg-white/20 text-[#edd6a3] border border-[#c59b4e]/40 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
+                  <span>🔄</span><span>順路重排</span>
+                </button>
+                <button id="btnAskGuideForDay" type="button" class="bg-white/12 hover:bg-white/20 text-white border border-white/20 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
+                  <span>🧭</span><span>導遊健檢</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Overtime Alert -->
+            <div id="overtimeWarningBanner" class="hidden bg-red-50 border-b border-red-200 px-4 py-2.5 text-xs font-bold text-red-700 flex items-start gap-2">
+              <span class="shrink-0">⚠️</span>
+              <span id="overtimeWarningText"></span>
+            </div>
+
+            <!-- Timeline Dropzone -->
+            <div id="dayTimelineDropzone" class="p-3 sm:p-4 min-h-[340px] space-y-2 transition-colors"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Interactive Route Map (full-width on mobile when Map mode selected) -->
+        <div id="plannerMapColumn" class="hidden lg:block lg:col-span-4 xl:col-span-4 washi-card overflow-hidden lg:sticky lg:top-[80px]">
+          <div class="bg-[#162238] text-white px-4 py-3 flex items-center justify-between border-b border-[#c59b4e]/35">
+            <div>
+              <h4 class="text-sm font-extrabold flex items-center gap-1.5">
+                <span>🗺️</span><span>當日路線地圖</span>
+              </h4>
+              <p class="text-[11px] text-slate-300">點擊圖釘查看交通與一鍵導航</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnOpenGoogleDayRoute" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#c59b4e] text-[#121a2a]">
+                Google 路線 ↗
+              </button>
+              <button id="btnFitMapBounds" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 hover:bg-white/20 text-[#edd6a3]">
+                🎯 置中
+              </button>
+            </div>
+          </div>
+          <div id="dayMap" class="w-full h-[64vh] lg:h-[560px] bg-slate-100"></div>
+          <div class="px-4 py-2.5 bg-white border-t border-slate-100 text-xs text-slate-600 flex items-center justify-between">
+            <span>編號對應時間軸順序</span>
+            <span id="mapTotalDistance" class="font-extrabold text-[#141c2b]"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 12-Day Overview Grid -->
+      <div id="plannerOverviewView" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== TAB 2: 靈感收集箱 ==================== -->
+    <section id="tab-inbox" class="hidden space-y-4">
+      <!-- Compact Editorial Hero + AI Import Form -->
+      <div class="indigo-hero rounded-2xl border border-[#c59b4e]/40 shadow-lg text-white p-4 sm:p-6">
+        <div class="max-w-3xl space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#c59b4e]/20 border border-[#c59b4e]/45 text-[#edd6a3] text-[11px] font-bold">
+              <span>✨ AI 靈感收件與拆解</span>
+              <span>·</span>
+              <span id="headerIgHandle">@2026_jp_</span>
+            </span>
+            <button id="btnSmartAutoSchedule" type="button" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white/15 hover:bg-white/25 text-[#edd6a3] border border-[#c59b4e]/40 transition">
+              🪄 一鍵智慧全排入
+            </button>
+          </div>
+
           <div>
-            <h2 class="text-2xl sm:text-3xl font-bold font-serif-luxury tracking-wide text-white leading-snug">
-              把每一則心動的 IG Reels，收進您的精品冬日旅拾手帖
+            <h2 class="text-lg sm:text-2xl font-extrabold font-serif-editorial tracking-wide leading-snug">
+              貼上 IG Reels 連結或旅遊筆記，AI 幫你拆出攻略小卡
             </h2>
-            <p class="text-sm text-gray-300 mt-1.5 leading-relaxed">
-              貼上 Instagram Reels 連結或輸入想去的餐廳／景點筆記，Gemini AI 即刻拆解地址、交通、營業時間與避坑攻略，並由私人導遊為您配對 12 天順路行程。
+            <p class="text-xs text-slate-300 mt-1">
+              自動整理地址、營業時間、交通出口、避坑技巧，點一下即可排進 12 天行程。
             </p>
           </div>
 
-          <!-- URL / Prompt Input Bar -->
-          <form id="importForm" class="flex flex-col sm:flex-row gap-2.5 pt-1">
+          <form id="importForm" class="flex flex-col sm:flex-row gap-2">
             <input
               id="importInput"
               type="text"
-              placeholder="貼上 IG Reels 連結或旅遊筆記，例如：函館金森紅磚倉庫聖誕點燈＋幸運小丑漢堡攻略..."
-              class="flex-1 px-4 py-3 rounded-xl bg-white text-[#14161a] placeholder-gray-500 text-sm font-medium border border-[#c8a662]/50 focus:outline-none focus:ring-2 focus:ring-[#c8a662]"
+              placeholder="貼上 IG Reels 連結或輸入景點（例：函館朝市吃海膽丼＋金森紅磚倉庫）"
+              class="flex-1 px-4 py-3 rounded-xl bg-white text-[#141c2b] placeholder-slate-400 text-sm font-medium border border-[#c59b4e]/40 focus:outline-none focus:ring-2 focus:ring-[#c59b4e]"
             />
-            <button id="btnImportSubmit" type="submit" class="btn-champagne px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center gap-2">
-              <span>✨</span>
-              <span>AI 拆解景點小卡</span>
+            <button id="btnImportSubmit" type="submit" class="btn-gold px-5 py-3 rounded-xl text-sm whitespace-nowrap flex items-center justify-center gap-1.5">
+              <span>✨</span><span>AI 拆解小卡</span>
             </button>
           </form>
         </div>
       </div>
 
-      <!-- Filter, Search & Smart Auto-Schedule Toolbar -->
-      <div class="boutique-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- Status Filter -->
-          <div class="inline-flex bg-gray-100 p-1 rounded-xl border border-gray-200" id="statusFilterGroup">
-            <button data-status="all" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#14161a] text-white">全部</button>
-            <button data-status="want" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-700 hover:text-black">想去</button>
-            <button data-status="pending" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-700 hover:text-black">待辨認</button>
-            <button data-status="scheduled" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-gray-700 hover:text-black">已排入</button>
-          </div>
-
-          <!-- City Filter -->
-          <select id="cityFilterSelect" class="px-3 py-2 rounded-xl border border-gray-300 bg-white text-xs font-bold text-[#14161a] focus:outline-none focus:border-[#c8a662]">
-            <option value="all">全部城市</option>
-            <option value="東京">東京（D1–2, D9–12）</option>
-            <option value="越後湯澤">越後湯澤（D3）</option>
-            <option value="札幌">札幌（D4–5）</option>
-            <option value="函館">函館（D6–7）</option>
-            <option value="青森">青森（D8）</option>
-          </select>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5">
-          <div class="relative flex-1 sm:flex-none sm:w-64">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">🔍</span>
-            <input
-              id="inboxSearchInput"
-              type="text"
-              placeholder="搜尋景點、區域、交通或攻略..."
-              class="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-300 text-xs font-medium text-[#14161a] focus:outline-none focus:border-[#c8a662]"
-            />
-          </div>
-          <button id="btnSmartAutoSchedule" class="btn-obsidian px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-            <span class="text-[#e5cfa0]">✨</span>
-            <span>一鍵智慧排程</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Spot Cards Grid -->
-      <div id="inboxGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
-    </section>
-
-    <!-- ==================== TAB 2: 排行程 ==================== -->
-    <section id="tab-planner" class="hidden space-y-4">
-      <!-- Planner Top Control Bar: View Toggle + Day Strip -->
-      <div class="boutique-card p-3.5 space-y-3">
+      <!-- Mobile-Friendly Filter Bar -->
+      <div class="washi-card p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="text-base font-bold text-[#14161a]">12 天冬日行程排程</h2>
-            <span class="text-xs text-gray-500">2026.12.22 — 2027.01.02</span>
-          </div>
-          <div class="inline-flex bg-gray-100 p-1 rounded-xl border border-gray-200">
-            <button id="btnModeSingle" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#14161a] text-[#e5cfa0]">
-              📍 單日專注雙欄
-            </button>
-            <button id="btnModeOverview" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-700 hover:text-black">
-              🗓️ 12 天總覽
-            </button>
-          </div>
-        </div>
-
-        <!-- D1-D12 Horizontal Selector Strip -->
-        <div id="daySelectorStrip" class="day-strip flex items-center gap-2 overflow-x-auto pb-1"></div>
-      </div>
-
-      <!-- Single Day Focus View -->
-      <div id="plannerSingleView" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <!-- Left Column: Unscheduled Want Cards -->
-        <div class="lg:col-span-3 boutique-card p-4 flex flex-col max-h-[820px]">
-          <div class="flex items-center justify-between pb-3 border-b border-gray-200">
-            <div>
-              <h3 class="text-sm font-extrabold text-[#14161a]">待排小卡清單</h3>
-              <p id="unscheduledHint" class="text-[11px] text-gray-500 mt-0.5">拖曳至右側時間軸或點擊加入</p>
-            </div>
-            <span id="unscheduledCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-gray-100 text-[#14161a]">0</span>
-          </div>
-          <div id="unscheduledList" class="thin-scroll overflow-y-auto space-y-2.5 pt-3 pr-1 flex-1 min-h-[260px]"></div>
-        </div>
-
-        <!-- Right Side: Day Timeline Card + Leaflet ArcGIS Map Side-by-Side -->
-        <div class="lg:col-span-9 grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          <!-- Day Timeline Panel -->
-          <div class="xl:col-span-7 boutique-card overflow-hidden">
-            <!-- Obsidian Day Header -->
-            <div class="bg-obsidian text-white p-4 border-b border-champagne">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span id="activeDayTag" class="px-2 py-0.5 rounded bg-[#c8a662] text-[#14161a] text-xs font-extrabold">D1</span>
-                    <h3 id="activeDayTitle" class="text-base sm:text-lg font-bold text-white">12.22（二）東京・大宮</h3>
-                  </div>
-                  <p id="activeDayMeta" class="text-xs text-gray-300 mt-1"></p>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex flex-wrap items-center gap-2">
-                  <button id="btnReorderRoute" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#232730] text-[#e5cfa0] border border-[#c8a662]/50 hover:bg-[#2d323e] transition">
-                    🔄 順路重排
-                  </button>
-                  <button id="btnOpenInterleave" class="btn-champagne px-3 py-1.5 rounded-lg text-xs">
-                    ＋ 穿插時段
-                  </button>
-                </div>
-              </div>
-
-              <!-- Start / End Time Controls -->
-              <div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div class="flex flex-wrap items-center gap-3">
-                  <label class="flex items-center gap-1.5 text-gray-300">
-                    <span>出發</span>
-                    <input id="dayStartTimeInput" type="time" value="09:30" class="bg-[#232730] text-white border border-white/20 rounded-lg px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c8a662]" />
-                  </label>
-                  <label class="flex items-center gap-1.5 text-gray-300">
-                    <span>結束上限</span>
-                    <input id="dayEndTimeInput" type="time" value="21:00" class="bg-[#232730] text-white border border-white/20 rounded-lg px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c8a662]" />
-                  </label>
-                </div>
-                <div id="dayScheduleSummary" class="text-[#e5cfa0] font-semibold"></div>
-              </div>
-            </div>
-
-            <!-- Overtime Warning Banner -->
-            <div id="overtimeWarningBanner" class="hidden bg-red-50 border-b border-red-200 px-4 py-2.5 text-xs font-bold text-red-700 flex items-center gap-2">
-              <span>⚠️</span>
-              <span id="overtimeWarningText"></span>
-            </div>
-
-            <!-- Timeline Dropzone & List -->
-            <div id="dayTimelineDropzone" class="p-4 min-h-[420px] space-y-2 transition-colors"></div>
+          <!-- Status Filter Pills -->
+          <div id="statusFilterGroup" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+            <button data-status="all" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#162238] text-[#edd6a3] shrink-0">全部</button>
+            <button data-status="want" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#f4f3ee] text-slate-700 shrink-0">想去</button>
+            <button data-status="pending" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#f4f3ee] text-slate-700 shrink-0">待辨認</button>
+            <button data-status="scheduled" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#f4f3ee] text-slate-700 shrink-0">已排入</button>
           </div>
 
-          <!-- Leaflet + ArcGIS World Street Map Panel -->
-          <div class="xl:col-span-5 boutique-card overflow-hidden sticky top-[128px]">
-            <div class="bg-obsidian-soft text-white px-4 py-3 flex items-center justify-between border-b border-champagne">
-              <div>
-                <h4 class="text-sm font-bold text-white flex items-center gap-1.5">
-                  <span>🗺️</span>
-                  <span>當日路線地圖</span>
-                </h4>
-                <p class="text-[11px] text-gray-400">ArcGIS 街道圖 · 虛線動線與數字圖釘</p>
-              </div>
-              <button id="btnFitMapBounds" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-[#e5cfa0] transition">
-                🎯 置中路線
-              </button>
-            </div>
-            <div id="dayMap" class="w-full h-[540px] bg-gray-100"></div>
-            <div id="mapLegendBar" class="px-4 py-2.5 bg-white border-t border-gray-200 text-xs text-gray-600 flex items-center justify-between">
-              <span>點擊地圖圖釘可查看攻略與交通</span>
-              <span id="mapTotalDistance" class="font-bold text-[#14161a]"></span>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <select id="cityFilterSelect" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#141c2b] focus:outline-none focus:border-[#c59b4e]">
+              <option value="all">全部城市</option>
+              <option value="東京">東京</option>
+              <option value="越後湯澤">越後湯澤</option>
+              <option value="札幌">札幌</option>
+              <option value="函館">函館</option>
+              <option value="青森">青森</option>
+            </select>
+            <div class="relative flex-1 sm:w-56">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+              <input id="inboxSearchInput" type="text" placeholder="搜尋景點、美食、區域..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-[#141c2b] focus:outline-none focus:border-[#c59b4e]" />
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 12-Day Overview Grid View -->
-      <div id="plannerOverviewView" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      <!-- Cards Grid -->
+      <div id="inboxGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
     </section>
 
-    <!-- ==================== TAB 3: IG 小飛機收件 ==================== -->
-    <section id="tab-instagram" class="hidden space-y-5">
-      <!-- Status Dashboard -->
+    <!-- ==================== TAB 3: 行動助理兼私人導遊 ==================== -->
+    <section id="tab-guide" class="hidden space-y-4">
+      <!-- Guide Sub-Navigation Pills (Scrollable on Mobile) -->
+      <div class="washi-card p-2">
+        <div id="guideSubNav" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+          <button data-guide-panel="ai" class="seg-pill active px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🤖 AI 私人導遊</button>
+          <button data-guide-panel="weather" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">❄️ 天氣與穿搭</button>
+          <button data-guide-panel="money" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">💴 匯率／退稅／記帳</button>
+          <button data-guide-panel="phrases" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🗣️ 日語指指通</button>
+          <button data-guide-panel="vault" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🎒 票券／飯店／清單</button>
+          <button data-guide-panel="survival" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🆘 城市攻略＆緊急</button>
+        </div>
+      </div>
+
+      <!-- PANEL A: AI 私人導遊對話室 -->
+      <div id="guide-panel-ai" class="space-y-3.5">
+        <div class="washi-card overflow-hidden flex flex-col">
+          <div class="indigo-hero text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">GEMINI AI CONCIERGE</div>
+              <h3 class="text-base sm:text-lg font-extrabold mt-0.5">您的 24H 日本隨身行動助理兼導遊</h3>
+              <p id="conciergeContextLabel" class="text-xs text-slate-300 mt-0.5">已同步您 12 天行程與當日景點，問交通、美食、雪地備案或行程健檢都行</p>
+            </div>
+            <button id="btnClearChat" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200">
+              清除對話
+            </button>
+          </div>
+
+          <!-- Quick Prompt Chips -->
+          <div class="p-3 bg-[#f9f8f4] border-b border-slate-100">
+            <div class="text-[11px] font-bold text-slate-500 mb-2">⚡ 一鍵問導遊：</div>
+            <div id="conciergeQuickChips" class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"></div>
+          </div>
+
+          <!-- Chat History -->
+          <div id="conciergeMessages" class="p-4 space-y-3 min-h-[300px] max-h-[52vh] overflow-y-auto thin-scroll bg-[#f6f5f0]"></div>
+
+          <!-- Chat Input -->
+          <form id="conciergeForm" class="p-3 bg-white border-t border-slate-100 flex items-center gap-2">
+            <input
+              id="conciergeInput"
+              type="text"
+              placeholder="問導遊：例如「Day 4 札幌晚餐吃什麼？」「從函館去青森新幹線怎麼搭？」"
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-sm text-[#141c2b] focus:outline-none focus:border-[#c59b4e] focus:bg-white"
+            />
+            <button id="btnSendConcierge" type="submit" class="btn-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm whitespace-nowrap">
+              送出 ✈️
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- PANEL B: 5 城市即時天氣、日落與冬日穿搭 -->
+      <div id="guide-panel-weather" class="hidden space-y-3.5">
+        <div class="washi-card p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-[#141c2b]">❄️ 行程五城即時天氣 ＋ 12 月雪國日落指南</h3>
+            <p class="text-xs text-slate-500 mt-0.5">北海道與東北 12 月下午 16:04–16:15 即天黑，安排戶外拍照與纜車務必抓準時間！</p>
+          </div>
+          <button id="btnRefreshWeather" type="button" class="btn-soft px-3 py-2 rounded-xl text-xs">🔄 更新天氣</button>
+        </div>
+        <div id="weatherCitiesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- PANEL C: 匯率換算、退稅計算機、旅費記帳本 -->
+      <div id="guide-panel-money" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Currency & Tax-Free Calculator -->
+        <div class="lg:col-span-5 washi-card p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-extrabold text-[#141c2b]">💴 日圓 ⇄ 台幣 ＋ 退稅神器</h3>
+              <p id="exchangeRateSource" class="text-[11px] text-slate-500 mt-0.5">載入即時匯率中...</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-[#fbf4e4] border border-[#c59b4e]/40 rounded-xl px-2.5 py-1.5">
+              <span class="text-[11px] font-bold text-[#a87e34]">1 JPY =</span>
+              <input id="currencyRateInput" type="number" step="0.001" value="0.215" class="w-16 bg-transparent text-xs font-black text-[#141c2b] text-right focus:outline-none" />
+              <span class="text-[11px] font-bold text-[#a87e34]">TWD</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-2xl bg-[#f5f4ef] border border-slate-200/80">
+              <label class="block text-[11px] font-extrabold text-slate-500 mb-1">日圓 JPY (¥)</label>
+              <input id="calcJpyInput" type="number" inputmode="decimal" value="5500" class="w-full bg-transparent text-2xl font-black text-[#141c2b] focus:outline-none" />
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[#fbf4e4]/70 border border-[#c59b4e]/40">
+              <label class="block text-[11px] font-extrabold text-[#a87e34] mb-1">新台幣 TWD (NT$)</label>
+              <input id="calcTwdInput" type="number" inputmode="decimal" value="1183" class="w-full bg-transparent text-2xl font-black text-[#162238] focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Quick JPY Buttons -->
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-jpy-preset="1000" class="jpy-preset-btn btn-soft px-3 py-1.5 rounded-xl text-xs">¥1,000</button>
+            <button type="button" data-jpy-preset="3000" class="jpy-preset-btn btn-soft px-3 py-1.5 rounded-xl text-xs">¥3,000</button>
+            <button type="button" data-jpy-preset="5500" class="jpy-preset-btn btn-soft px-3 py-1.5 rounded-xl text-xs">¥5,500 免稅門檻</button>
+            <button type="button" data-jpy-preset="10000" class="jpy-preset-btn btn-soft px-3 py-1.5 rounded-xl text-xs">¥10,000</button>
+            <button type="button" data-jpy-preset="30000" class="jpy-preset-btn btn-soft px-3 py-1.5 rounded-xl text-xs">¥30,000</button>
+          </div>
+
+          <!-- Tax-Free Breakdown Box -->
+          <div id="taxFreeSummaryBox" class="p-3.5 rounded-2xl bg-[#162238] text-white space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- Expense Tracker & Trip Budget -->
+        <div class="lg:col-span-7 washi-card p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-[#141c2b]">🧾 旅費記帳與預算總覽</h3>
+              <p class="text-xs text-slate-500">自動彙整「景點預估花費」與「手動消費紀錄」</p>
+            </div>
+            <div id="budgetTotalBadge" class="text-right"></div>
+          </div>
+
+          <!-- Quick Add Expense Form -->
+          <form id="expenseForm" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#f5f4ef] p-3 rounded-2xl">
+            <select id="expenseDaySelect" class="col-span-1 sm:col-span-3 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"></select>
+            <select id="expenseCatSelect" class="col-span-1 sm:col-span-2 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+              <option value="餐飲">🍽️ 餐飲</option>
+              <option value="交通">🚃 交通</option>
+              <option value="購物">🛍️ 購物</option>
+              <option value="門票">🎫 門票</option>
+              <option value="住宿">🏨 住宿</option>
+              <option value="其他">📌 其他</option>
+            </select>
+            <input id="expenseTitleInput" type="text" required placeholder="項目（例：湯咖哩晚餐）" class="col-span-2 sm:col-span-3 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium" />
+            <input id="expenseAmountInput" type="number" inputmode="numeric" required min="1" placeholder="日圓 ¥" class="col-span-1 sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+            <button type="submit" class="col-span-1 sm:col-span-2 btn-gold py-2 rounded-xl text-xs">＋ 記一筆</button>
+          </form>
+
+          <div id="expenseList" class="space-y-2 max-h-[380px] overflow-y-auto thin-scroll"></div>
+        </div>
+      </div>
+
+      <!-- PANEL D: 日語指指通＋語音發音 -->
+      <div id="guide-panel-phrases" class="hidden space-y-3.5">
+        <div class="washi-card p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-[#141c2b]">🗣️ 日本旅遊日語「指指通」與語音朗讀</h3>
+            <p class="text-xs text-slate-500 mt-0.5">點 🔊 直接念出日文，或點「放大給店員看」全螢幕顯示大字日文卡！</p>
+          </div>
+          <div id="phraseCategoryPills" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"></div>
+        </div>
+        <div id="phraseCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- PANEL E: 航班／飯店／票券卡夾 ＋ 打包清單 -->
+      <div id="guide-panel-vault" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Flights, Hotels, Passes -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="washi-card p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-[#141c2b]">✈️ 航班、住宿與交通票券卡夾</h3>
+              <button id="btnEditVault" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-xs">✏️ 編輯卡夾</button>
+            </div>
+            <p class="text-xs text-slate-500">資料會自動同步至雲端，並一鍵收錄進您的「精品旅行書」中！點飯店旁的「🚕 司機卡」可直接給日本計程車司機看。</p>
+            <div id="vaultDisplayArea" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- Winter Packing Checklist -->
+        <div class="lg:col-span-5 washi-card p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-[#141c2b]">🎒 冬日雪國打包清單</h3>
+              <p id="checklistProgressText" class="text-xs text-slate-500 mt-0.5">已完成 0 / 0 項</p>
+            </div>
+            <span id="checklistPercentBadge" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div id="checklistProgressBar" class="h-full bg-gradient-to-r from-[#c59b4e] to-[#1b7a5e] transition-all duration-300" style="width:0%"></div>
+          </div>
+          <form id="checklistAddForm" class="flex gap-2">
+            <input id="checklistNewInput" type="text" placeholder="新增攜帶物品（例：相機電池、護照夾...）" class="flex-1 px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-medium focus:outline-none focus:border-[#c59b4e]" />
+            <button type="submit" class="btn-indigo px-3.5 py-2 rounded-xl text-xs whitespace-nowrap">＋ 新增</button>
+          </form>
+          <div id="checklistItemsList" class="space-y-2 max-h-[480px] overflow-y-auto thin-scroll"></div>
+        </div>
+      </div>
+
+      <!-- PANEL F: 城市錦囊與緊急救援 SOS -->
+      <div id="guide-panel-survival" class="hidden space-y-4">
+        <div id="emergencySosCard" class="washi-card p-4 sm:p-5 border-red-200 bg-red-50/40"></div>
+        <div id="citySurvivalGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 一鍵匯出旅行書 ==================== -->
+    <section id="tab-book" class="hidden space-y-4">
+      <!-- Export Studio Controls (Hidden in Print) -->
+      <div class="no-print washi-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-black tracking-widest uppercase text-[#a87e34]">TRAVEL BOOK PUBLISHER</span>
+            <h2 class="text-lg sm:text-xl font-extrabold font-serif-editorial text-[#141c2b] mt-0.5">一鍵匯出專屬精品旅行書</h2>
+            <p class="text-xs text-slate-500 mt-0.5">完整收錄 12 天時間軸、交通出口、Reels 攻略、航班飯店、預算、日語指指通與緊急資訊</p>
+          </div>
+          <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+            <button id="btnExportPrintPdf" type="button" class="flex-1 sm:flex-none btn-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+              <span>🖨️</span><span>列印 / 存成 PDF</span>
+            </button>
+            <button id="btnExportOfflineHtml" type="button" class="flex-1 sm:flex-none btn-indigo px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+              <span>📱</span><span>下載離線電子書 (.html)</span>
+            </button>
+            <button id="btnExportMarkdown" type="button" class="btn-soft px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+              <span>📝</span><span>複製 Markdown</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Book Customization Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">旅行書主標題</label>
+            <input id="bookTitleInput" type="text" class="w-full px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-bold text-[#141c2b]" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">旅伴署名</label>
+            <input id="bookTravelersInput" type="text" class="w-full px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-bold text-[#141c2b]" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">封面裝幀風格</label>
+            <select id="bookThemeSelect" class="w-full px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-bold text-[#141c2b]">
+              <option value="indigo">🌌 雪夜深藍金箔（精裝版）</option>
+              <option value="washi">📜 和紙典雅燙金（省墨好列印）</option>
+              <option value="sakura">🌸 暖冬櫻木手札（溫潤版）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Included Chapters Checkboxes -->
+        <div class="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700 pt-1">
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="optBookVault" checked class="accent-[#162238]" /> 航班住宿票券</label>
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="optBookWeather" checked class="accent-[#162238]" /> 城市天氣穿搭</label>
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="optBookBudget" checked class="accent-[#162238]" /> 旅費預算表</label>
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="optBookPhrases" checked class="accent-[#162238]" /> 日語指指通＆緊急聯絡</label>
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="optBookChecklist" checked class="accent-[#162238]" /> 打包清單</label>
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="optBookBackup" checked class="accent-[#162238]" /> 未排入備案靈感</label>
+        </div>
+      </div>
+
+      <!-- Live Editorial Travel Book Preview & Print Container -->
+      <div id="travelBookPrintArea" class="book-paper rounded-2xl p-5 sm:p-8 space-y-6"></div>
+    </section>
+
+    <!-- ==================== TAB 5: IG 小飛機收件 (完整保留原功能) ==================== -->
+    <section id="tab-instagram" class="hidden space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="boutique-card p-5 bg-obsidian text-white border-[#c8a662]/45">
-          <div class="text-xs text-[#e5cfa0] font-bold tracking-wider uppercase">綁定 Instagram 專業帳號</div>
-          <div id="igAccountDisplay" class="text-2xl font-extrabold text-white mt-2">@2026_jp_</div>
-          <p class="text-xs text-gray-300 mt-2 leading-relaxed">
-            在 IG 瀏覽旅遊 Reels 時點擊「小飛機分享」傳送給此帳號，後端立即暫存保護並呼叫 Gemini 解析攻略小卡。
+        <div class="washi-card p-5 indigo-hero text-white border-[#c59b4e]/45">
+          <div class="text-[11px] text-[#edd6a3] font-bold tracking-wider uppercase">綁定 Instagram 專業帳號</div>
+          <div id="igAccountDisplay" class="text-2xl font-extrabold text-white mt-1.5">@2026_jp_</div>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+            在 IG 看見喜歡的日本旅遊 Reels，直接按「小飛機分享」傳給此帳號，系統會自動暫存保護、呼叫 Gemini 拆解攻略小卡並私訊回覆！
           </p>
           <div class="mt-4 pt-3 border-t border-white/10 space-y-1.5 text-xs">
             <div class="flex items-center justify-between">
-              <span class="text-gray-400">Webhook 端點</span>
-              <button id="btnCopyWebhookUrl" class="text-[#e5cfa0] hover:underline font-semibold">複製網址</button>
+              <span class="text-slate-300">Webhook 端點</span>
+              <button id="btnCopyWebhookUrl" type="button" class="text-[#edd6a3] hover:underline font-bold">複製網址</button>
             </div>
-            <code id="webhookUrlDisplay" class="block text-[11px] bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-gray-200 break-all"></code>
+            <code id="webhookUrlDisplay" class="block text-[11px] bg-black/35 border border-white/10 rounded-xl px-3 py-2 text-slate-200 break-all"></code>
           </div>
         </div>
 
-        <div class="boutique-card p-5 space-y-3">
+        <div class="washi-card p-5 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-[#14161a]">Webhook 與安全驗證狀態</h3>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">即時監聽中</span>
+            <h3 class="text-sm font-extrabold text-[#141c2b]">Webhook 與連線狀態</h3>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">即時監聽中</span>
           </div>
           <div id="igSecurityChecklist" class="space-y-2 text-xs"></div>
-          <div class="pt-2 border-t border-gray-100 space-y-2">
-            <input
-              id="manualIgAccountIdInput"
-              type="text"
-              placeholder="選填：IG 帳號數字 ID（若自動偵測失敗可填此欄）"
-              class="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-mono text-[#14161a]"
-            />
-            <button id="btnSubscribeIgAccount" type="button" class="w-full btn-obsidian py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
-              <span class="text-[#e5cfa0]">📡</span>
-              <span>一鍵啟用 IG 帳號訊息訂閱（subscribed_apps）</span>
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <input id="manualIgAccountIdInput" type="text" placeholder="選填：IG 帳號數字 ID" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono text-[#141c2b]" />
+            <button id="btnSubscribeIgAccount" type="button" class="w-full btn-indigo py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
+              <span>📡</span><span>啟用 IG 訊息訂閱（subscribed_apps）</span>
             </button>
-            <div id="igSubscribeResult" class="text-[11px] text-gray-500 leading-relaxed">
-              支援新版 Meta Unified Login（EAA...）自動偵測 IG 帳號並啟用 messages Webhook 訂閱
+            <div id="igSubscribeResult" class="text-[11px] text-slate-500 leading-relaxed">
+              支援 Meta Unified Login 自動偵測 IG 帳號並啟用 messages 訂閱
             </div>
           </div>
         </div>
 
-        <div class="boutique-card p-5 space-y-3">
+        <div class="washi-card p-5 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-[#14161a]">AI 備援與防漏單保護機制</h3>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">Zero-Drop</span>
+            <h3 class="text-sm font-extrabold text-[#141c2b]">Zero-Drop 防漏單與備援鏈</h3>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">已啟用</span>
           </div>
-          <ul class="space-y-2 text-xs text-gray-700 leading-relaxed">
-            <li class="flex items-start gap-2">
-              <span class="text-[#b6924e] font-bold">1.</span>
-              <span><strong>先暫存再分析：</strong>收到 ig_reel / ig_post 立刻寫入 <code>status: pending</code>，絕不因超時或斷網漏單。</span>
-            </li>
-            <li class="flex items-start gap-2">
-              <span class="text-[#b6924e] font-bold">2.</span>
-              <span><strong>429 立即切備援：</strong>遇配額上限立刻停止重試並切換模型鏈（<span id="modelChainDisplay" class="font-bold text-[#14161a]"></span>）。</span>
-            </li>
-            <li class="flex items-start gap-2">
-              <span class="text-[#b6924e] font-bold">3.</span>
-              <span><strong>503 限次重試：</strong>僅在暫時忙碌時指數退避重試最多 3 次，失敗則保留待辨認卡並私訊通知。</span>
-            </li>
+          <ul class="space-y-2 text-xs text-slate-700 leading-relaxed">
+            <li><strong class="text-[#162238]">1. 先暫存再解析：</strong>收到 Reels 立即寫入待辨認卡，絕不遺漏。</li>
+            <li><strong class="text-[#162238]">2. 429 立即切模型：</strong>備援鏈（<span id="modelChainDisplay" class="font-bold"></span>）。</li>
+            <li><strong class="text-[#162238]">3. 503 自動重試：</strong>忙碌時退避重試 3 次，失敗保留待辨認卡。</li>
           </ul>
         </div>
       </div>
 
       <!-- Simulator Panel -->
-      <div class="boutique-card p-5 space-y-4">
+      <div class="washi-card p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-base font-extrabold text-[#14161a]">✈️ IG 小飛機 Webhook 模擬測試控制台</h3>
-            <p class="text-xs text-gray-600 mt-0.5">無須等待真實 Meta 審核即可完整測試「Webhook 接收 → 暫存保護 → AI 解析 → IG 私訊回覆 → 前端同步」全流程</p>
+            <h3 class="text-base font-extrabold text-[#141c2b]">✈️ IG 小飛機模擬測試</h3>
+            <p class="text-xs text-slate-500">一鍵測試收件、AI 拆解攻略與 429 暫存保護流程</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-preset="omotesando" class="sim-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-[#14161a]">預設：表參道點燈</button>
-            <button type="button" data-preset="otaru" class="sim-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-[#14161a]">預設：小樽運河雪景</button>
-            <button type="button" data-preset="gala" class="sim-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-[#14161a]">預設：GALA 湯澤滑雪</button>
-            <button type="button" data-preset="aomori" class="sim-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-[#14161a]">預設：青森睡魔與蘋果工坊</button>
+            <button type="button" data-preset="omotesando" class="sim-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">表參道點燈</button>
+            <button type="button" data-preset="otaru" class="sim-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">小樽運河</button>
+            <button type="button" data-preset="gala" class="sim-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">GALA 湯澤</button>
+            <button type="button" data-preset="aomori" class="sim-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">青森睡魔</button>
           </div>
         </div>
-
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">模擬 Reels 連結（reelUrl）</label>
-            <input id="simReelUrl" type="text" value="https://www.instagram.com/reel/WinterOmotesando2026/" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-medium text-[#14161a]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">模擬貼文標題／說明（caption）</label>
-            <input id="simReelCaption" type="text" value="東京表參道冬季香檳金點燈攻略！原宿天橋拍全景超美，順路喝職人手沖咖啡" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-medium text-[#14161a]" />
-          </div>
+          <input id="simReelUrl" type="text" value="https://www.instagram.com/reel/WinterOmotesando2026/" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium" />
+          <input id="simReelCaption" type="text" value="東京表參道冬季香檳金點燈攻略！原宿天橋拍全景超美，順路喝職人手沖咖啡" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium" />
         </div>
-
-        <div class="flex flex-wrap items-center gap-3">
-          <button id="btnSimulateAnalyze" class="btn-champagne px-5 py-2.5 rounded-xl text-xs flex items-center gap-2">
-            <span>✈️</span>
-            <span>模擬小飛機傳送並 AI 解析</span>
-          </button>
-          <button id="btnSimulateRateLimit" class="btn-obsidian px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2">
-            <span class="text-[#e5cfa0]">🛡️</span>
-            <span>模擬 429 限流（測試待辨認暫存保護）</span>
-          </button>
-          <button id="btnJumpToInboxFromIg" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold border border-gray-300 hover:border-[#c8a662] text-[#14161a] transition">
-            前往靈感收集箱查看小卡 →
-          </button>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnSimulateAnalyze" type="button" class="btn-gold px-4 py-2.5 rounded-xl text-xs">✈️ 模擬傳送並 AI 解析</button>
+          <button id="btnSimulateRateLimit" type="button" class="btn-indigo px-4 py-2.5 rounded-xl text-xs">🛡️ 模擬 429 暫存保護</button>
+          <button id="btnJumpToInboxFromIg" type="button" class="btn-soft px-3.5 py-2.5 rounded-xl text-xs">前往靈感箱 →</button>
         </div>
       </div>
 
-      <!-- Pending Queue Quick Recovery Panel -->
-      <div id="igPendingQueueCard" class="hidden boutique-card pending-card p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-extrabold text-[#14161a]">🛡️ 待辨認暫存保護佇列（絕不漏單）</h3>
-            <p class="text-xs text-gray-600 mt-0.5">以下 Reels 因 AI 限流或暫時異常先安全留存，隨時可一鍵補跑 Gemini 攻略解析</p>
-          </div>
-          <span id="igPendingCountBadge" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold">0 筆待辨認</span>
+      <!-- Pending Queue -->
+      <div id="igPendingQueueCard" class="hidden washi-card pending-card p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-[#141c2b]">🛡️ 待辨認暫存保護佇列</h3>
+          <span id="igPendingCountBadge" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">0 筆</span>
         </div>
         <div id="igPendingQueueList" class="space-y-2"></div>
       </div>
 
-      <!-- Recent Webhook Logs -->
-      <div class="boutique-card p-5 space-y-3">
+      <!-- Webhook Logs -->
+      <div class="washi-card p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between">
-          <h3 class="text-base font-extrabold text-[#14161a]">近期 IG 小飛機收件與自動回覆紀錄</h3>
-          <button id="btnRefreshState" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 hover:border-[#c8a662] text-[#14161a]">
-            🔄 立即同步
-          </button>
+          <h3 class="text-base font-extrabold text-[#141c2b]">近期收件與自動回覆紀錄</h3>
+          <button id="btnRefreshState" type="button" class="btn-soft px-3 py-1.5 rounded-xl text-xs">🔄 立即同步</button>
         </div>
         <div id="webhookLogList" class="space-y-2.5"></div>
       </div>
     </section>
   </main>
 
-  <!-- ==================== MODAL: 私人訂製導遊推薦（全 12 天評估） ==================== -->
-  <div id="guideModal" class="modal-backdrop hidden">
-    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-[#c8a662]/60">
-      <div class="bg-obsidian text-white px-6 py-4 flex items-start justify-between gap-4 border-b border-champagne">
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (Thumb-Friendly 5 Tabs) ==================== -->
+  <nav class="mobile-bottom-nav lg:hidden" aria-label="主要導覽">
+    <div class="grid grid-cols-5 max-w-lg mx-auto px-1.5 pt-1.5">
+      <button data-tab="planner" class="bottom-nav-btn active flex flex-col items-center justify-center gap-0.5 py-1">
+        <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">🗓️</span>
+        <span class="text-[10px] font-extrabold">行程</span>
+      </button>
+      <button data-tab="inbox" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
+        <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">🗂️</span>
+        <span class="text-[10px] font-extrabold">靈感</span>
+        <span data-badge="inbox" class="absolute top-0.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#162238] text-[#edd6a3] text-[9px] font-black flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="guide" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1">
+        <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">🧭</span>
+        <span class="text-[10px] font-extrabold">導遊</span>
+      </button>
+      <button data-tab="book" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1">
+        <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">📖</span>
+        <span class="text-[10px] font-extrabold">旅行書</span>
+      </button>
+      <button data-tab="instagram" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
+        <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">✈️</span>
+        <span class="text-[10px] font-extrabold">IG</span>
+        <span data-badge="pending-dot" class="hidden absolute top-1 right-3.5 w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== SHEET 1: 快速挑選待排景點加入當日 (Mobile Planner) ==================== -->
+  <div id="quickAddSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
         <div>
-          <div class="text-[11px] font-bold tracking-widest text-[#e5cfa0] uppercase">PRIVATE CONCIERGE · 全 12 天智慧評估</div>
-          <h3 id="guideModalTitle" class="text-lg font-bold text-white mt-0.5">私人訂製導遊推薦</h3>
-          <p id="guideModalSubtitle" class="text-xs text-gray-300 mt-1"></p>
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">QUICK SCHEDULE</div>
+          <h3 id="quickAddSheetTitle" class="text-base font-extrabold mt-0.5">挑選景點加入當日行程</h3>
         </div>
-        <button id="btnCloseGuideModal" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white text-lg flex items-center justify-center">×</button>
+        <button id="btnCloseQuickAddSheet" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
       </div>
-      <div id="guideModalBody" class="p-5 overflow-y-auto thin-scroll space-y-4"></div>
+      <div id="quickAddSheetList" class="p-4 overflow-y-auto thin-scroll space-y-2.5 flex-1"></div>
     </div>
   </div>
 
-  <!-- ==================== MODAL: 手動穿插指定時段＋真實地理定位 ==================== -->
-  <div id="interleaveModal" class="modal-backdrop hidden">
-    <div class="bg-white rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl border border-[#c8a662]/60">
-      <div class="bg-obsidian text-white px-6 py-4 flex items-center justify-between border-b border-champagne">
-        <div>
-          <div class="text-[11px] font-bold tracking-widest text-[#e5cfa0] uppercase">CUSTOM TIME SLOT + GEOCODING</div>
-          <h3 class="text-lg font-bold text-white mt-0.5">＋ 穿插指定時段與真實地圖定位</h3>
+  <!-- ==================== SHEET 2: 一鍵選日期排入（Day Picker Bottom Sheet） ==================== -->
+  <div id="dayPickerSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div class="min-w-0">
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">ASSIGN TO DAY</div>
+          <h3 id="dayPickerTitle" class="text-base font-extrabold truncate mt-0.5">選擇要排入哪一天</h3>
         </div>
-        <button id="btnCloseInterleaveModal" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white text-lg flex items-center justify-center">×</button>
+        <button id="btnCloseDayPicker" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center shrink-0">×</button>
+      </div>
+      <div id="dayPickerBody" class="p-4 overflow-y-auto thin-scroll grid grid-cols-2 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 3: 景點詳細攻略與編輯面板 ==================== -->
+  <div id="spotDetailSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-xl">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-start justify-between gap-3 border-b border-[#c59b4e]/40">
+        <div class="min-w-0">
+          <div id="spotDetailBadge" class="text-[11px] font-bold text-[#edd6a3]">📍 景點詳細導遊卡</div>
+          <h3 id="spotDetailTitle" class="text-lg font-extrabold text-white mt-0.5 leading-snug">景點名稱</h3>
+        </div>
+        <button id="btnCloseSpotDetail" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center shrink-0">×</button>
+      </div>
+      <div id="spotDetailBody" class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 4: 計程車司機／店員超大字卡 (Taxi & Point Card) ==================== -->
+  <div id="taxiCardModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg bg-white text-[#141c2b]">
+      <div class="bg-[#162238] text-white px-5 py-3.5 flex items-center justify-between">
+        <span id="taxiCardBadge" class="text-xs font-extrabold text-[#edd6a3]">🚕 給司機／店員看的大字卡</span>
+        <button id="btnCloseTaxiCard" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+      <div class="p-6 text-center space-y-4">
+        <div id="taxiCardJpPrompt" class="text-sm font-bold text-[#a87e34]">運転手さん、こちらまでお願いします。</div>
+        <div id="taxiCardMainText" class="text-2xl sm:text-3xl font-black text-[#141c2b] leading-snug break-words"></div>
+        <div id="taxiCardSubText" class="text-base sm:text-lg font-bold text-slate-600 leading-relaxed break-words bg-[#f5f4ef] p-4 rounded-2xl border border-slate-200"></div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <button id="btnSpeakTaxiCard" type="button" class="btn-gold px-5 py-3 rounded-xl text-sm flex items-center gap-1.5">
+            <span>🔊</span><span>日語語音念出來</span>
+          </button>
+          <button id="btnCopyTaxiCard" type="button" class="btn-soft px-4 py-3 rounded-xl text-sm">
+            📋 複製地址
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 5: 私人訂製導遊推薦（全 12 天評估） ==================== -->
+  <div id="guideModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-2xl">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-start justify-between gap-3 border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-[#edd6a3] uppercase">PRIVATE CONCIERGE · 全 12 天智慧配對</div>
+          <h3 id="guideModalTitle" class="text-base sm:text-lg font-extrabold mt-0.5">私人訂製導遊推薦</h3>
+          <p id="guideModalSubtitle" class="text-xs text-slate-300 mt-1"></p>
+        </div>
+        <button id="btnCloseGuideModal" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center shrink-0">×</button>
+      </div>
+      <div id="guideModalBody" class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 6: 手動穿插指定時段＋真實地理定位 ==================== -->
+  <div id="interleaveModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-xl">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-[#edd6a3] uppercase">CUSTOM TIME SLOT + GEOCODING</div>
+          <h3 class="text-base sm:text-lg font-extrabold mt-0.5">📌 穿插指定時段（訂位／新幹線／飯店）</h3>
+        </div>
+        <button id="btnCloseInterleaveModal" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
       </div>
 
-      <form id="interleaveForm" class="p-5 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <form id="interleaveForm" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto thin-scroll">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-[#14161a] mb-1">指定日期</label>
-            <select id="interleaveDaySelect" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-bold text-[#14161a]"></select>
+            <label class="block text-xs font-bold text-[#141c2b] mb-1">指定日期</label>
+            <select id="interleaveDaySelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold"></select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-[#14161a] mb-1">確切開始時間</label>
-            <input id="interleaveTimeInput" type="time" value="12:30" required class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-bold text-[#14161a]" />
+            <label class="block text-xs font-bold text-[#141c2b] mb-1">確切開始時間</label>
+            <input id="interleaveTimeInput" type="time" value="12:30" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-[#14161a] mb-1">活動／景點／餐廳名稱</label>
-          <input id="interleaveTitleInput" type="text" required placeholder="例如：六歌仙燒肉預約、新幹線抵達東京站寄放行李..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-medium text-[#14161a]" />
+          <label class="block text-xs font-bold text-[#141c2b] mb-1">活動／餐廳／交通名稱</label>
+          <input id="interleaveTitleInput" type="text" required placeholder="例如：六歌仙燒肉預約、搭乘新幹線前往札幌..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium" />
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-[#14161a] mb-1">地點搜尋／詳細地址（串接 OpenStreetMap Nominatim）</label>
+          <label class="block text-xs font-bold text-[#141c2b] mb-1">地點搜尋／詳細地址</label>
           <div class="flex gap-2">
-            <input id="interleaveAddressInput" type="text" placeholder="輸入店名、車站或地址進行真實座標定位" class="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-medium text-[#14161a]" />
-            <button id="btnGeocodeLookup" type="button" class="btn-obsidian px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap">
-              🔍 定位座標
-            </button>
+            <input id="interleaveAddressInput" type="text" placeholder="輸入店名、車站或地址自動定位" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium" />
+            <button id="btnGeocodeLookup" type="button" class="btn-indigo px-3.5 py-2 rounded-xl text-xs whitespace-nowrap">🔍 定位</button>
           </div>
-          <div id="geocodeStatusText" class="text-[11px] text-gray-500 mt-1.5">送出時若尚未手動定位，將自動嘗試查詢真實座標並重算前後站距離</div>
+          <div id="geocodeStatusText" class="text-[11px] text-slate-500 mt-1">送出時若未手動定位，將自動查詢真實座標</div>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 gap-2.5">
           <div>
-            <label class="block text-xs font-bold text-[#14161a] mb-1">停留時長（小時）</label>
-            <input id="interleaveDurationInput" type="number" step="0.5" min="0.5" max="8" value="1.5" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-bold text-[#14161a]" />
+            <label class="block text-xs font-bold text-[#141c2b] mb-1">停留(小時)</label>
+            <input id="interleaveDurationInput" type="number" step="0.5" min="0.5" max="8" value="1.5" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-[#14161a] mb-1">緯度 lat</label>
-            <input id="interleaveLatInput" type="number" step="any" placeholder="自動定位" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono text-[#14161a]" />
+            <label class="block text-xs font-bold text-[#141c2b] mb-1">預估日圓 ¥</label>
+            <input id="interleaveCostInput" type="number" min="0" step="100" placeholder="選填" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-[#14161a] mb-1">經度 lng</label>
-            <input id="interleaveLngInput" type="number" step="any" placeholder="自動定位" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono text-[#14161a]" />
+            <label class="block text-xs font-bold text-[#141c2b] mb-1">訂位編號</label>
+            <input id="interleaveBookingInput" type="text" placeholder="選填" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
           </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="interleaveLatInput" type="number" step="any" placeholder="緯度 lat（自動定位）" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-mono bg-slate-50" />
+          <input id="interleaveLngInput" type="number" step="any" placeholder="經度 lng（自動定位）" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-mono bg-slate-50" />
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-[#14161a] mb-1">備註／攻略提醒（選填）</label>
-          <input id="interleaveNoteInput" type="text" placeholder="例如：已訂位 2 人、需提早 15 分鐘抵達..." class="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-medium text-[#14161a]" />
+          <label class="block text-xs font-bold text-[#141c2b] mb-1">備註提醒（選填）</label>
+          <input id="interleaveNoteInput" type="text" placeholder="例如：已訂位 2 人、需提早 15 分鐘報到..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium" />
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-200">
-          <button id="btnCancelInterleave" type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100">取消</button>
-          <button id="btnSubmitInterleave" type="submit" class="btn-champagne px-5 py-2.5 rounded-xl text-xs">確認插入時間軸並標記地圖</button>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="btnCancelInterleave" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
+          <button id="btnSubmitInterleave" type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">確認插入時間軸</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ==================== FLOATING WINTER AUDIO MUSIC BOX (HTML5 Audio) ==================== -->
-  <div id="musicBox" class="music-box rounded-2xl w-[310px] transition-all">
+  <!-- ==================== SHEET 7: 編輯航班／住宿／票券卡夾 ==================== -->
+  <div id="vaultModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-2xl">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-[#edd6a3] uppercase">TRIP VAULT EDITOR</div>
+          <h3 class="text-base font-extrabold mt-0.5">✏️ 編輯航班、住宿與交通票券</h3>
+        </div>
+        <button id="btnCloseVaultModal" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+      <form id="vaultEditForm" class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-5 flex-1">
+        <div id="vaultEditBody" class="space-y-5"></div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 sticky bottom-0 bg-white">
+          <button id="btnCancelVault" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
+          <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">儲存並同步雲端</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
+  <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>
     <input id="localAudioFileInput" type="file" accept=".mp3,.m4a,.wav,.ogg,audio/*" multiple class="hidden" />
 
-    <!-- Header / Collapsed Bar -->
-    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-white/10">
       <div class="flex items-center gap-2 min-w-0">
-        <span id="musicSpinIcon" class="w-7 h-7 rounded-full bg-[#c8a662]/20 border border-[#c8a662]/50 flex items-center justify-center text-sm shrink-0">🎵</span>
+        <span id="musicSpinIcon" class="w-7 h-7 rounded-full bg-[#c59b4e]/20 border border-[#c59b4e]/50 flex items-center justify-center text-sm shrink-0">🎵</span>
         <div class="min-w-0">
-          <div class="text-[10px] tracking-widest text-[#e5cfa0] uppercase font-bold">冬日旅拾音樂盒</div>
+          <div class="text-[10px] tracking-widest text-[#edd6a3] uppercase font-bold">冬日旅拾音樂盒</div>
           <div id="musicTrackTitle" class="text-xs font-bold text-white truncate">載入曲目中...</div>
         </div>
       </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <button id="btnMusicMiniPlay" class="hidden w-7 h-7 rounded-full bg-[#c8a662] text-[#14161a] font-bold text-xs flex items-center justify-center">▶</button>
-        <button id="btnToggleMusicCollapse" title="收合／展開音樂盒" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 text-xs flex items-center justify-center">▾</button>
-      </div>
+      <button id="btnCloseMusicDrawer" type="button" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-xs flex items-center justify-center">✕</button>
     </div>
 
-    <!-- Expanded Controls -->
-    <div id="musicBoxBody" class="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-white/10">
-      <div class="flex items-center justify-between text-[11px] text-gray-400">
-        <span id="musicTrackMeta">曲目 1 / 3 · 自動循環輪播</span>
+    <div class="px-3.5 py-3 space-y-2.5">
+      <div class="flex items-center justify-between text-[11px] text-slate-300">
+        <span id="musicTrackMeta">曲目 1 / 3</span>
         <span id="musicTimeLabel">0:00 / 0:00</span>
       </div>
-
       <input id="musicProgressBar" type="range" min="0" max="100" value="0" class="w-full h-1.5 gold-range cursor-pointer" />
-
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
-          <button id="btnMusicPrev" title="上一首" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">⏮</button>
-          <button id="btnMusicPlay" title="播放／暫停" class="w-9 h-9 rounded-full btn-champagne text-sm flex items-center justify-center">▶</button>
-          <button id="btnMusicNext" title="下一首" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">⏭</button>
+          <button id="btnMusicPrev" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">⏮</button>
+          <button id="btnMusicPlay" type="button" class="w-9 h-9 rounded-full btn-gold text-sm flex items-center justify-center">▶</button>
+          <button id="btnMusicNext" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">⏭</button>
         </div>
-
-        <div class="flex items-center gap-1.5 flex-1 justify-end">
-          <span class="text-xs text-gray-300">🔊</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-slate-300">🔊</span>
           <input id="musicVolumeSlider" type="range" min="0" max="1" step="0.05" value="0.55" class="w-20 h-1.5 gold-range cursor-pointer" />
         </div>
       </div>
-
-      <div id="musicTrackPills" class="flex flex-wrap gap-1 pt-0.5"></div>
-
+      <div id="musicTrackPills" class="flex flex-wrap gap-1"></div>
       <div class="flex items-center justify-between pt-1.5 border-t border-white/10">
-        <span class="text-[10px] text-gray-400">HTML5 Audio 輪播</span>
-        <button id="btnUploadLocalAudio" class="text-[11px] font-semibold text-[#e5cfa0] hover:underline">
-          ＋ 選取本地 MP3 / M4A
-        </button>
+        <span class="text-[10px] text-slate-400">可背景自動輪播</span>
+        <button id="btnUploadLocalAudio" type="button" class="text-[11px] font-bold text-[#edd6a3] hover:underline">＋ 選取本機音樂</button>
       </div>
     </div>
   </div>
 
+  <!-- Modular Frontend Scripts -->
+  <script src="/guide-data.js"></script>
+  <script src="/travel-book.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

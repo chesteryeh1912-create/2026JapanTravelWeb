@@ -11,7 +11,7 @@ const {
   markPendingError,
   recordWebhookLog
 } = require('./src/store');
-const { getModelChain, analyzeSpotsWithGemini } = require('./src/gemini');
+const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini } = require('./src/gemini');
 const {
   verifyMetaSignature,
   extractInstagramItems,
@@ -271,6 +271,9 @@ app.post('/api/state', (req, res) => {
       ...current,
       items: Array.isArray(payload.items) ? payload.items : current.items,
       days: Array.isArray(payload.days) ? payload.days : current.days,
+      tripMeta: payload.tripMeta && typeof payload.tripMeta === 'object' ? payload.tripMeta : current.tripMeta,
+      checklist: Array.isArray(payload.checklist) ? payload.checklist : current.checklist,
+      expenses: Array.isArray(payload.expenses) ? payload.expenses : current.expenses,
       recentWebhooks: Array.isArray(payload.recentWebhooks) ? payload.recentWebhooks : current.recentWebhooks
     });
 
@@ -370,6 +373,132 @@ app.post('/api/spots/import', async (req, res) => {
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+// ---------------------------------------------------------------------------
+// AI Travel Concierge, Live Weather & Exchange Rate APIs
+// ---------------------------------------------------------------------------
+
+app.post('/api/concierge/chat', async (req, res) => {
+  try {
+    const question = String(req.body?.question || '').trim();
+    const activeDayId = String(req.body?.activeDayId || '').trim();
+    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+    if (!question) {
+      return res.status(400).json({ ok: false, error: '請輸入想詢問私人導遊的問題' });
+    }
+
+    const state = loadState();
+    const activeDay = state.days.find((d) => d.id === activeDayId) || state.days[0] || null;
+    const result = await askConciergeWithGemini({
+      question,
+      activeDay,
+      days: state.days,
+      items: state.items,
+      history
+    });
+
+    if (!result.ok) {
+      return res.status(503).json({ ok: false, error: result.error || '導遊暫時無法回應' });
+    }
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+const WEATHER_CITIES = [
+  { city: '東京', lat: 35.6812, lng: 139.7671, winterAvg: '3°C – 11°C', sunset: '16:32' },
+  { city: '越後湯澤', lat: 36.9355, lng: 138.8098, winterAvg: '-3°C – 3°C', sunset: '16:33' },
+  { city: '札幌', lat: 43.0687, lng: 141.3508, winterAvg: '-6°C – 0°C', sunset: '16:04' },
+  { city: '函館', lat: 41.7737, lng: 140.7264, winterAvg: '-4°C – 2°C', sunset: '16:11' },
+  { city: '青森', lat: 40.8286, lng: 140.7347, winterAvg: '-3°C – 2°C', sunset: '16:15' }
+];
+let weatherCache = { fetchedAt: 0, data: null };
+
+function describeWeatherCode(code) {
+  const c = Number(code);
+  if (c === 0) return { label: '晴朗', icon: '☀️' };
+  if ([1, 2].includes(c)) return { label: '多雲時晴', icon: '⛅' };
+  if (c === 3) return { label: '陰天', icon: '☁️' };
+  if ([45, 48].includes(c)) return { label: '起霧', icon: '🌫️' };
+  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(c)) return { label: '降雨', icon: '🌧️' };
+  if ([71, 73, 75, 77, 85, 86].includes(c)) return { label: '降雪', icon: '❄️' };
+  if ([95, 96, 99].includes(c)) return { label: '雷雨', icon: '⛈️' };
+  return { label: '多雲', icon: '🌤️' };
+}
+
+app.get('/api/weather', async (req, res) => {
+  const now = Date.now();
+  if (weatherCache.data && now - weatherCache.fetchedAt < 30 * 60 * 1000) {
+    return res.json({ ok: true, cached: true, cities: weatherCache.data });
+  }
+
+  try {
+    const results = await Promise.all(
+      WEATHER_CITIES.map(async (item) => {
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${item.lat}&longitude=${item.lng}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=Asia%2FTokyo&forecast_days=3`;
+          const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const d = await r.json();
+          const curCode = describeWeatherCode(d.current?.weather_code);
+          const daily = (d.daily?.time || []).map((date, idx) => ({
+            date,
+            max: d.daily?.temperature_2m_max?.[idx],
+            min: d.daily?.temperature_2m_min?.[idx],
+            precip: d.daily?.precipitation_probability_max?.[idx] ?? 0,
+            ...describeWeatherCode(d.daily?.weather_code?.[idx])
+          }));
+          return {
+            ...item,
+            live: true,
+            currentTemp: d.current?.temperature_2m,
+            apparentTemp: d.current?.apparent_temperature,
+            windSpeed: d.current?.wind_speed_10m,
+            condition: curCode.label,
+            icon: curCode.icon,
+            daily
+          };
+        } catch {
+          return {
+            ...item,
+            live: false,
+            currentTemp: null,
+            condition: '冬日氣候參考',
+            icon: /東京/.test(item.city) ? '⛅' : '❄️',
+            daily: []
+          };
+        }
+      })
+    );
+    weatherCache = { fetchedAt: now, data: results };
+    return res.json({ ok: true, cached: false, cities: results });
+  } catch (err) {
+    return res.json({ ok: true, cached: false, cities: WEATHER_CITIES.map((c) => ({ ...c, live: false, icon: '❄️', condition: '冬日氣候參考', daily: [] })) });
+  }
+});
+
+let rateCache = { fetchedAt: 0, rate: 0.215, source: '預設參考匯率' };
+app.get('/api/exchange-rate', async (req, res) => {
+  const now = Date.now();
+  if (now - rateCache.fetchedAt < 6 * 60 * 60 * 1000 && rateCache.fetchedAt > 0) {
+    return res.json({ ok: true, ...rateCache, cached: true });
+  }
+  try {
+    const r = await fetch('https://open.er-api.com/v6/latest/JPY', { signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const data = await r.json();
+      const twd = Number(data?.rates?.TWD);
+      if (Number.isFinite(twd) && twd > 0.1 && twd < 0.5) {
+        rateCache = { fetchedAt: now, rate: Number(twd.toFixed(4)), source: '即時匯率 (open.er-api)' };
+        return res.json({ ok: true, ...rateCache, cached: false });
+      }
+    }
+  } catch {
+    // Fallback to default reference rate
+  }
+  return res.json({ ok: true, ...rateCache, cached: false });
 });
 
 // ---------------------------------------------------------------------------

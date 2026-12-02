@@ -181,6 +181,126 @@ function createDefaultDays() {
   ];
 }
 
+function createDefaultTripMeta() {
+  return {
+    title: '2026 冬日日本 · 12 日雪國旅拾手帖',
+    subtitle: '東京 × 越後湯澤 × 札幌 × 函館 × 青森',
+    travelers: '旅伴同行',
+    currencyRate: 0.215,
+    flights: [
+      {
+        id: 'flt_out',
+        direction: '去程',
+        date: '2026-12-22',
+        code: '待填寫航班編號（例：JX800 / BR198）',
+        route: 'TPE 台北桃園 → NRT / HND 東京',
+        time: '08:30 → 12:45',
+        note: '建議提前 2.5 小時抵達機場，預先截圖 Visit Japan Web QR Code'
+      },
+      {
+        id: 'flt_in',
+        direction: '回程',
+        date: '2027-01-02',
+        code: '待填寫航班編號',
+        route: 'NRT / HND 東京 → TPE 台北桃園',
+        time: '16:30 → 19:30',
+        note: '退稅液體超過 100ml 需放託運行李，免稅封袋勿在離境前拆封'
+      }
+    ],
+    hotels: [
+      {
+        id: 'htl_1',
+        city: '東京・大宮',
+        dates: '12/22–12/24（2 晚）',
+        name: '東京／大宮住宿（點擊編輯填入飯店名稱）',
+        address: '埼玉縣埼玉市大宮區／東京都（請更新實際飯店地址）',
+        checkIn: '15:00',
+        checkOut: '11:00',
+        bookingRef: ''
+      },
+      {
+        id: 'htl_2',
+        city: '越後湯澤',
+        dates: '12/24–12/25（1 晚）',
+        name: '越後湯澤溫泉旅館（點擊編輯）',
+        address: '新潟縣南魚沼郡湯澤町',
+        checkIn: '15:00',
+        checkOut: '10:00',
+        bookingRef: ''
+      },
+      {
+        id: 'htl_3',
+        city: '札幌',
+        dates: '12/25–12/27（2 晚）',
+        name: '札幌市區飯店（點擊編輯）',
+        address: '北海道札幌市中央區',
+        checkIn: '15:00',
+        checkOut: '11:00',
+        bookingRef: ''
+      },
+      {
+        id: 'htl_4',
+        city: '函館',
+        dates: '12/27–12/29（2 晚）',
+        name: '函館港灣／車站飯店（點擊編輯）',
+        address: '北海道函館市',
+        checkIn: '15:00',
+        checkOut: '11:00',
+        bookingRef: ''
+      },
+      {
+        id: 'htl_5',
+        city: '青森',
+        dates: '12/29–12/30（1 晚）',
+        name: '青森站周邊飯店（點擊編輯）',
+        address: '青森縣青森市',
+        checkIn: '15:00',
+        checkOut: '11:00',
+        bookingRef: ''
+      },
+      {
+        id: 'htl_6',
+        city: '東京',
+        dates: '12/30–01/02（3 晚）',
+        name: '東京跨年住宿（點擊編輯）',
+        address: '東京都',
+        checkIn: '15:00',
+        checkOut: '11:00',
+        bookingRef: ''
+      }
+    ],
+    passes: [
+      {
+        id: 'pass_1',
+        name: 'JR 東日本・南北海道鐵路周遊券 / 新幹線指定席',
+        detail: '跨城段：大宮→越後湯澤→札幌→函館→青森→東京（建議提前於 えきねっと 劃位大件行李席）'
+      },
+      {
+        id: 'pass_2',
+        name: 'Apple Pay Suica / ICOCA 交通卡',
+        detail: '市區地鐵、巴士、超商與投幣置物櫃必備，先儲值 ¥5,000 備用'
+      }
+    ]
+  };
+}
+
+function createDefaultChecklist() {
+  return [
+    { id: 'chk_1', category: '證件金錢', text: '護照（效期 6 個月以上）＋ 影本備份', checked: false },
+    { id: 'chk_2', category: '證件金錢', text: 'Visit Japan Web（入境審查＋海關申報 QR Code 截圖）', checked: false },
+    { id: 'chk_3', category: '證件金錢', text: '海外回饋信用卡（實體＋綁定 Apple Pay / Suica）與日幣現金', checked: false },
+    { id: 'chk_4', category: '證件金錢', text: '旅平險＋旅遊不便險保單（含班機延誤與雪地醫療）', checked: false },
+    { id: 'chk_5', category: '雪國穿搭', text: '防滑防水雪靴 ＋ 可拆式簡易冰爪鞋套（函館斜坡／札幌必備）', checked: false },
+    { id: 'chk_6', category: '雪國穿搭', text: '防風羽絨大衣 ＋ 發熱衣（Heattech）＋ 保暖中層（洋蔥式穿搭）', checked: false },
+    { id: 'chk_7', category: '雪國穿搭', text: '可觸控保暖手套、毛帽（遮耳）、圍巾、厚羊毛襪', checked: false },
+    { id: 'chk_8', category: '雪國穿搭', text: '暖暖包（貼式＋手握式）與保濕護唇膏／護手霜（日本室內暖氣極乾）', checked: false },
+    { id: 'chk_9', category: '電子網路', text: '日本 eSIM / 漫遊開通（確認雙卡設定與熱點）', checked: false },
+    { id: 'chk_10', category: '電子網路', text: '行動電源（低溫掉電極快，務必放隨身手提行李）＋ 充電線', checked: false },
+    { id: 'chk_11', category: '票券預約', text: 'SHIBUYA SKY / 新幹線 / 熱門餐廳訂位確認信截圖', checked: false },
+    { id: 'chk_12', category: '隨身備品', text: '常備藥（感冒藥、腸胃藥、暈車藥、止痛藥）與摺疊購物袋', checked: false }
+  ];
+}
+
 function createInitialState() {
   const days = createDefaultDays();
 
@@ -446,6 +566,9 @@ function createInitialState() {
     updatedAt: new Date().toISOString(),
     items: seedSpots,
     days,
+    tripMeta: createDefaultTripMeta(),
+    checklist: createDefaultChecklist(),
+    expenses: [],
     recentWebhooks: [
       {
         id: 'wh_demo_1',
@@ -477,11 +600,22 @@ let stateCache = null;
 
 function ensureConsistentState(raw) {
   const fallback = createInitialState();
+  const defaultMeta = createDefaultTripMeta();
+  const rawMeta = raw?.tripMeta && typeof raw.tripMeta === 'object' ? raw.tripMeta : {};
   const state = {
     version: Number(raw?.version) || 1,
     updatedAt: raw?.updatedAt || new Date().toISOString(),
     items: Array.isArray(raw?.items) ? raw.items : fallback.items,
     days: Array.isArray(raw?.days) && raw.days.length === 12 ? raw.days : fallback.days,
+    tripMeta: {
+      ...defaultMeta,
+      ...rawMeta,
+      flights: Array.isArray(rawMeta.flights) ? rawMeta.flights : defaultMeta.flights,
+      hotels: Array.isArray(rawMeta.hotels) ? rawMeta.hotels : defaultMeta.hotels,
+      passes: Array.isArray(rawMeta.passes) ? rawMeta.passes : defaultMeta.passes
+    },
+    checklist: Array.isArray(raw?.checklist) ? raw.checklist : fallback.checklist,
+    expenses: Array.isArray(raw?.expenses) ? raw.expenses : [],
     recentWebhooks: Array.isArray(raw?.recentWebhooks) ? raw.recentWebhooks : fallback.recentWebhooks
   };
 
@@ -668,6 +802,8 @@ function normalizeBestTime(bestTime = '') {
 module.exports = {
   createUuid,
   createDefaultDays,
+  createDefaultTripMeta,
+  createDefaultChecklist,
   loadState,
   saveState,
   addPendingSpot,
