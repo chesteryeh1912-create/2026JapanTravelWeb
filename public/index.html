@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#162238" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="旅拾手帖" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
   <title>ReelsTrip AI 旅拾手帖 — 2026 冬日日本隨身行動導遊與排程</title>
 
   <!-- Google Fonts -->
@@ -76,6 +80,10 @@
         </div>
         <button id="btnOpenQuickExport" type="button" title="一鍵匯出旅行書" class="hidden sm:inline-flex lg:hidden items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#c59b4e] text-[#121a2a]">
           <span>📖</span><span>旅行書</span>
+        </button>
+        <button id="btnOpenPushSheet" type="button" title="iPhone / 網頁新行程推播通知設定" class="relative w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
+          <span>🔔</span>
+          <span id="headerPushStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400"></span>
         </button>
         <button id="btnHeaderMusicToggle" type="button" title="開啟／收合音樂盒" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
           <span id="headerMusicIcon">🎵</span>
@@ -869,6 +877,53 @@
           <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">儲存並同步雲端</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 8: iPhone / Web 新行程推播通知設定 ==================== -->
+  <div id="pushSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">WEB PUSH NOTIFICATIONS · iOS PWA</div>
+          <h3 class="text-base font-extrabold mt-0.5">🔔 新行程自動推播通知（支援 iPhone）</h3>
+        </div>
+        <button id="btnClosePushSheet" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-4 text-xs">
+        <!-- Dynamic Status Card -->
+        <div id="pushStatusCard" class="p-3.5 rounded-2xl bg-[#f7f6f1] border border-slate-200 space-y-1.5">
+          <div id="pushStatusTitle" class="text-sm font-black text-[#141c2b]">檢查裝置推播狀態中...</div>
+          <div id="pushStatusDesc" class="text-xs text-slate-600 leading-relaxed"></div>
+        </div>
+
+        <!-- iPhone Add to Home Screen Step Guide (Auto-highlighted on iOS Safari) -->
+        <div id="iosInstallGuideBox" class="hidden p-4 rounded-2xl bg-[#fbf4e4] border border-[#c59b4e]/60 space-y-2">
+          <div class="text-xs font-black text-[#8a621c]">📱 iPhone 開啟 Web 推播必做 3 步驟（iOS 16.4+）</div>
+          <ol class="list-decimal pl-4 space-y-1.5 text-xs text-[#4b3813] leading-relaxed font-medium">
+            <li>用 <strong>Safari 瀏覽器</strong> 開啟本網站，點底部中間的「<strong>分享 ⎋</strong>」按鈕。</li>
+            <li>往下滑點選「<strong>加入主畫面（Add to Home Screen）</strong>」→ 按右上角「新增」。</li>
+            <li><strong>關閉 Safari，改從桌面上的「旅拾手帖」App 圖示打開</strong>，再點右上角「🔔」開啟推播即可！</li>
+          </ol>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="btnTogglePushSubscribe" type="button" class="btn-gold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+            <span>🔔</span><span>開啟新行程推播通知</span>
+          </button>
+          <button id="btnSendTestPush" type="button" class="btn-indigo py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+            <span>📨</span><span>發送測試通知到此裝置</span>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1 leading-relaxed">
+          <div class="font-extrabold text-[#162238]">✨ 何時會自動推播通知您？</div>
+          <div>• IG 小飛機傳送 Reels，Gemini AI 拆解出新景點小卡完成時</div>
+          <div>• 靈感箱手動匯入或「待辨認小卡」重新解析完成時</div>
+          <div>• 即使 iPhone 鎖屏或關閉 App，也會像原生 App 一樣跳出通知，點通知直接開啟新小卡！</div>
+        </div>
+      </div>
     </div>
   </div>
 

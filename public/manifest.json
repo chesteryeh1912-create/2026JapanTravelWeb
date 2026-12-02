@@ -1,0 +1,26 @@
+{
+  "name": "ReelsTrip AI 旅拾手帖",
+  "short_name": "旅拾手帖",
+  "description": "2026 冬日日本 12 日隨身行動導遊、IG Reels 自動解析與行程排程系統",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#162238",
+  "theme_color": "#162238",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -2787,6 +2787,167 @@
   }
 
   // =========================================================================
+  // Web Push Notifications (iOS 16.4+ PWA & Desktop)
+  // =========================================================================
+  let swRegistration = null;
+  let currentPushSubscription = null;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+  }
+
+  function isIosDevice() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandalonePwa() {
+    return window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+  }
+
+  async function initServiceWorkerAndPush() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      swRegistration = await navigator.serviceWorker.register('/sw.js');
+      if (swRegistration.pushManager) {
+        currentPushSubscription = await swRegistration.pushManager.getSubscription();
+      }
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'OPEN_TAB' && event.data.tab) {
+          switchTab(event.data.tab);
+          fetchState({ silent: false });
+        }
+      });
+      updatePushSheetUI();
+    } catch (err) {
+      console.warn('[Push] SW registration failed:', err);
+    }
+  }
+
+  async function updatePushSheetUI() {
+    const titleEl = document.getElementById('pushStatusTitle');
+    const descEl = document.getElementById('pushStatusDesc');
+    const iosBox = document.getElementById('iosInstallGuideBox');
+    const toggleBtn = document.getElementById('btnTogglePushSubscribe');
+    const dotEl = document.getElementById('headerPushStatusDot');
+    if (!titleEl || !descEl || !toggleBtn) return;
+
+    const ios = isIosDevice();
+    const standalone = isStandalonePwa();
+    const supportsPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+    let serverSubCount = appState.meta?.pushSubscriberCount || 0;
+    try {
+      const r = await fetch('/api/push/public-key');
+      const d = await r.json();
+      if (d.ok) serverSubCount = d.subscriberCount || 0;
+    } catch {}
+
+    if (swRegistration?.pushManager) {
+      try {
+        currentPushSubscription = await swRegistration.pushManager.getSubscription();
+      } catch {}
+    }
+
+    const isSubscribed = Boolean(currentPushSubscription) && Notification?.permission === 'granted';
+    dotEl?.classList.toggle('hidden', !isSubscribed);
+
+    if (ios && !standalone) {
+      iosBox?.classList.remove('hidden');
+      titleEl.textContent = '📱 偵測到您正在使用 iPhone 瀏覽器';
+      descEl.textContent = 'Apple 規定 iPhone 必須先將本網站「加入主畫面」成 App 圖示，從桌面開啟後就能啟用鎖屏 Web 推播通知！';
+      toggleBtn.disabled = true;
+      toggleBtn.innerHTML = '<span>📱</span><span>請先加入主畫面再開啟</span>';
+      return;
+    }
+
+    iosBox?.classList.toggle('hidden', !ios);
+
+    if (!supportsPush) {
+      titleEl.textContent = '⚠️ 此瀏覽器環境不支援 Web 推播';
+      descEl.textContent = '請使用 iPhone Safari（加入主畫面，需 iOS 16.4 以上）或 Chrome / Edge 桌面瀏覽器開啟。';
+      toggleBtn.disabled = true;
+      toggleBtn.innerHTML = '<span>⚠️</span><span>目前裝置不支援</span>';
+      return;
+    }
+
+    if (Notification.permission === 'denied') {
+      titleEl.textContent = '🔕 此裝置已封鎖通知權限';
+      descEl.textContent = '請至手機「設定 → 通知 → 旅拾手帖」或瀏覽器網址列鎖頭重新開啟通知權限。';
+      toggleBtn.disabled = true;
+      toggleBtn.innerHTML = '<span>🔕</span><span>通知權限已封鎖</span>';
+      return;
+    }
+
+    toggleBtn.disabled = false;
+    if (isSubscribed) {
+      titleEl.textContent = '✅ 已開啟新行程推播通知！';
+      descEl.textContent = `此裝置正在接收自動推播（目前全站已綁定 ${serverSubCount} 台裝置）。每次 IG Reels 或 AI 拆解完成都會立即通知您！`;
+      toggleBtn.className = 'btn-soft py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5';
+      toggleBtn.innerHTML = '<span>🔕</span><span>關閉此裝置推播</span>';
+    } else {
+      titleEl.textContent = '🔔 尚未開啟此裝置推播通知';
+      descEl.textContent = `點擊下方按鈕允許通知（目前已有 ${serverSubCount} 台裝置訂閱），每次 AI 分析完新行程會立即跳出手機通知。`;
+      toggleBtn.className = 'btn-gold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5';
+      toggleBtn.innerHTML = '<span>🔔</span><span>開啟新行程推播通知</span>';
+    }
+  }
+
+  async function togglePushSubscription() {
+    const toggleBtn = document.getElementById('btnTogglePushSubscribe');
+    if (!swRegistration) {
+      swRegistration = await navigator.serviceWorker.register('/sw.js');
+    }
+    await navigator.serviceWorker.ready;
+
+    toggleBtn.disabled = true;
+    try {
+      if (currentPushSubscription) {
+        const ep = currentPushSubscription.endpoint;
+        await currentPushSubscription.unsubscribe();
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: ep })
+        });
+        currentPushSubscription = null;
+        showToast('🔕 已關閉此裝置的新行程推播');
+      } else {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          showToast('未允許通知權限，請於系統設定開啟', true);
+          return;
+        }
+        const keyRes = await fetch('/api/push/public-key');
+        const keyData = await keyRes.json();
+        if (!keyData.ok || !keyData.publicKey) {
+          throw new Error(keyData.error || '無法取得推播公鑰');
+        }
+        const sub = await swRegistration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+        });
+        const saveRes = await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub })
+        });
+        const saveData = await saveRes.json();
+        if (!saveData.ok) throw new Error(saveData.error || '儲存訂閱失敗');
+        currentPushSubscription = sub;
+        showToast('✅ 已開啟推播！之後分析完成會自動通知您的手機');
+      }
+    } catch (err) {
+      showToast(`推播設定失敗：${err.message}`, true);
+    } finally {
+      toggleBtn.disabled = false;
+      await updatePushSheetUI();
+    }
+  }
+
+  // =========================================================================
   // Snowfall & Music Box
   // =========================================================================
   function initSnowfall() {
@@ -2977,6 +3138,38 @@
   // Event Binding
   // =========================================================================
   function bindEvents() {
+    // Push Notification Sheet Controls
+    document.getElementById('btnOpenPushSheet')?.addEventListener('click', () => {
+      document.getElementById('pushSheet')?.classList.remove('hidden');
+      updatePushSheetUI();
+    });
+    document.getElementById('btnClosePushSheet')?.addEventListener('click', () => {
+      document.getElementById('pushSheet')?.classList.add('hidden');
+    });
+    document.getElementById('pushSheet')?.addEventListener('click', (e) => {
+      if (e.target.id === 'pushSheet') document.getElementById('pushSheet')?.classList.add('hidden');
+    });
+    document.getElementById('btnTogglePushSubscribe')?.addEventListener('click', togglePushSubscription);
+    document.getElementById('btnSendTestPush')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btnSendTestPush');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/push/test', { method: 'POST' });
+        const data = await res.json();
+        if (data.ok && data.sent > 0) {
+          showToast(`📨 已發送測試推播給 ${data.sent} 台裝置！請查看手機通知`);
+        } else if (data.ok && data.sent === 0) {
+          showToast('目前尚無已訂閱的裝置，請先點左側「開啟新行程推播通知」', true);
+        } else {
+          showToast(data.error || '測試推播失敗', true);
+        }
+      } catch (err) {
+        showToast(`發送失敗：${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     // Primary Tabs (Desktop & Mobile Bottom Nav)
     document.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -3551,6 +3744,13 @@
     bindDragAndDrop();
     initSnowfall();
     initMusicBox();
+    initServiceWorkerAndPush();
+
+    // Respect ?tab=inbox when opened from a Push Notification click
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (urlTab && ['planner', 'inbox', 'guide', 'book', 'instagram'].includes(urlTab)) {
+      switchTab(urlTab);
+    }
 
     await fetchState({ silent: false });
     // Auto-focus to today's day & current time slot if currently during the trip!

@@ -13,6 +13,13 @@ const {
 } = require('./src/store');
 const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini } = require('./src/gemini');
 const {
+  getPushStatus,
+  savePushSubscription,
+  removePushSubscription,
+  sendPushNotification,
+  notifySpotsAnalyzed
+} = require('./src/push');
+const {
   verifyMetaSignature,
   extractInstagramItems,
   sendInstagramReply,
@@ -62,6 +69,18 @@ app.get('/music/:filename', (req, res, next) => {
 
 // 靜態檔案服務（前端 SPA 與背景音樂盒音軌）
 app.use(express.static(path.join(__dirname, 'public')));
+
+function sanitizeStateForClient(state) {
+  if (!state) return {};
+  const { pushConfig, pushSubscriptions, ...publicState } = state;
+  return {
+    ...publicState,
+    meta: {
+      ...buildSystemMeta(),
+      pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0
+    }
+  };
+}
 
 function buildSystemMeta() {
   const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here');
@@ -125,6 +144,9 @@ async function processIncomingInstagramItem(item, options = {}) {
     const replyText = `✨ ReelsTrip AI 已解析完成！新增 ${createdSpots.length} 張景點小卡：${summaryNames}，已同步至您的旅拾手帖，歡迎安排進 12 天行程！`;
     const replyResult = await sendInstagramReply(item.senderId, replyText);
 
+    // 同步發送 Web Push 通知至所有已訂閱的 iPhone / 瀏覽器
+    const pushResult = await notifySpotsAnalyzed(createdSpots, 'IG 小飛機自動解析');
+
     recordWebhookLog({
       senderId: item.senderId || 'ig_user',
       attachmentType: item.attachmentType || 'ig_reel',
@@ -132,10 +154,11 @@ async function processIncomingInstagramItem(item, options = {}) {
       status: 'analyzed',
       spotsCreated: createdSpots.length,
       modelUsed: analysis.modelUsed,
-      replyMessage: replyResult.message
+      replyMessage: replyResult.message,
+      pushSent: pushResult.sent || 0
     });
 
-    return { ok: true, spots: createdSpots, modelUsed: analysis.modelUsed, replyResult };
+    return { ok: true, spots: createdSpots, modelUsed: analysis.modelUsed, replyResult, pushResult };
   }
 
   // Step 3: 若全部模型失敗，保留為「待辨認」小卡並回覆 IG 通知
@@ -244,7 +267,7 @@ app.post('/api/webhooks/instagram/simulate', async (req, res) => {
       ok: true,
       mode,
       result,
-      state: { ...state, meta: buildSystemMeta() }
+      state: sanitizeStateForClient(state)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -257,10 +280,7 @@ app.post('/api/webhooks/instagram/simulate', async (req, res) => {
 
 app.get('/api/state', (req, res) => {
   const state = loadState();
-  res.json({
-    ...state,
-    meta: buildSystemMeta()
-  });
+  res.json(sanitizeStateForClient(state));
 });
 
 app.post('/api/state', (req, res) => {
@@ -279,8 +299,7 @@ app.post('/api/state', (req, res) => {
 
     res.json({
       ok: true,
-      ...nextState,
-      meta: buildSystemMeta()
+      ...sanitizeStateForClient(nextState)
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -310,17 +329,19 @@ app.post('/api/spots/analyze-pending/:id', async (req, res) => {
         ok: false,
         error: analysis.error || '解析失敗',
         attemptLog: analysis.attemptLog,
-        state: { ...updated, meta: buildSystemMeta() }
+        state: sanitizeStateForClient(updated)
       });
     }
 
     const createdSpots = replacePendingWithSpots(id, analysis.spots);
+    const pushResult = await notifySpotsAnalyzed(createdSpots, '待辨認小卡補跑解析');
     const updated = loadState();
     return res.json({
       ok: true,
       spots: createdSpots,
       modelUsed: analysis.modelUsed,
-      state: { ...updated, meta: buildSystemMeta() }
+      pushResult,
+      state: sanitizeStateForClient(updated)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -358,21 +379,65 @@ app.post('/api/spots/import', async (req, res) => {
         ok: false,
         savedAsPending: true,
         error: analysis.error,
-        state: { ...state, meta: buildSystemMeta() }
+        state: sanitizeStateForClient(state)
       });
     }
 
     const spots = replacePendingWithSpots(pending.id, analysis.spots);
+    const pushResult = await notifySpotsAnalyzed(spots, '靈感箱 AI 拆解');
     const state = loadState();
     return res.json({
       ok: true,
       spots,
       modelUsed: analysis.modelUsed,
-      state: { ...state, meta: buildSystemMeta() }
+      pushResult,
+      state: sanitizeStateForClient(state)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Web Push Notifications (iOS 16.4+ PWA & Desktop Push via VAPID)
+// ---------------------------------------------------------------------------
+
+app.get('/api/push/public-key', (req, res) => {
+  try {
+    return res.json(getPushStatus());
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/push/subscribe', (req, res) => {
+  try {
+    const subscription = req.body?.subscription || req.body;
+    const count = savePushSubscription(subscription, req.get('user-agent') || '');
+    return res.json({ ok: true, subscriberCount: count });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/push/unsubscribe', (req, res) => {
+  try {
+    const endpoint = String(req.body?.endpoint || '').trim();
+    const count = removePushSubscription(endpoint);
+    return res.json({ ok: true, subscriberCount: count });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/push/test', async (req, res) => {
+  const result = await sendPushNotification({
+    title: '✨ 旅拾手帖推播測試成功！',
+    body: '之後每次 IG 小飛機或 AI 解析出新行程攻略，您的手機都會第一時間跳出通知 ✈️',
+    url: '/?tab=inbox',
+    tag: `reelstrip-test-${Date.now()}`
+  });
+  return res.status(result.ok ? 200 : 500).json(result);
 });
 
 // ---------------------------------------------------------------------------
