@@ -111,7 +111,18 @@ function extractInstagramItems(payload) {
 }
 
 /**
- * 呼叫 Meta Graph API 啟用此 Instagram 專業帳號的 messages Webhook 訂閱（/subscribed_apps）
+ * 判斷 Token 類型：
+ * - EAA... 開頭為 Facebook Graph API（綁定粉專 / Messenger API for Instagram），端點為 graph.facebook.com
+ * - IG... 開頭為新版 Instagram Login API，端點為 graph.instagram.com
+ */
+function getGraphApiBase(token) {
+  return String(token || '').trim().startsWith('EAA')
+    ? 'https://graph.facebook.com/v21.0'
+    : 'https://graph.instagram.com/v21.0';
+}
+
+/**
+ * 呼叫 Meta Graph API 啟用此 Instagram 專業帳號（或所綁定粉專）的 messages Webhook 訂閱（/subscribed_apps）
  */
 async function subscribeInstagramAccountWebhook() {
   const token = (process.env.IG_ACCESS_TOKEN || '').trim();
@@ -119,16 +130,85 @@ async function subscribeInstagramAccountWebhook() {
     return { ok: false, error: '尚未設定 IG_ACCESS_TOKEN，請先於 Render Environment 填入後再試' };
   }
 
+  const isFacebookToken = token.startsWith('EAA');
+  const base = getGraphApiBase(token);
+
   try {
-    // 1. 先查詢 IG 帳號 ID 與名稱
+    if (isFacebookToken) {
+      // EAA... Token 走 graph.facebook.com
+      const meRes = await fetch(
+        `${base}/me?fields=id,name,instagram_business_account{id,username}&access_token=${encodeURIComponent(token)}`
+      );
+      const meData = await meRes.json().catch(() => ({}));
+      if (!meRes.ok) {
+        return {
+          ok: false,
+          step: 'fb_fetch_me',
+          status: meRes.status,
+          error: meData?.error?.message || `查詢粉專／IG 帳號失敗 (HTTP ${meRes.status})`,
+          raw: meData
+        };
+      }
+
+      let targetId = meData.id;
+      let targetToken = token;
+      let displayLabel = meData.instagram_business_account?.username
+        ? `@${meData.instagram_business_account.username}（粉專：${meData.name}）`
+        : meData.name || meData.id;
+
+      // 若填入的是 User Token 而非 Page Token，嘗試從 /me/accounts 找出綁定 IG 的粉專
+      if (!meData.instagram_business_account) {
+        const accRes = await fetch(
+          `${base}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(token)}`
+        );
+        const accData = await accRes.json().catch(() => ({}));
+        const pages = Array.isArray(accData?.data) ? accData.data : [];
+        const matchedPage = pages.find((p) => p.instagram_business_account) || pages[0];
+        if (matchedPage && matchedPage.access_token) {
+          targetId = matchedPage.id;
+          targetToken = matchedPage.access_token;
+          displayLabel = matchedPage.instagram_business_account?.username
+            ? `@${matchedPage.instagram_business_account.username}（粉專：${matchedPage.name}）`
+            : matchedPage.name;
+        }
+      }
+
+      const subRes = await fetch(
+        `${base}/${encodeURIComponent(targetId)}/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(targetToken)}`,
+        { method: 'POST' }
+      );
+      const subData = await subRes.json().catch(() => ({}));
+
+      if (!subRes.ok) {
+        return {
+          ok: false,
+          step: 'fb_subscribe_apps',
+          igAccountId: targetId,
+          username: displayLabel,
+          status: subRes.status,
+          error: subData?.error?.message || `粉專訂閱 Webhook 失敗 (HTTP ${subRes.status})`,
+          raw: subData
+        };
+      }
+
+      return {
+        ok: true,
+        mode: 'facebook_graph_eaa',
+        igAccountId: targetId,
+        username: displayLabel,
+        result: subData
+      };
+    }
+
+    // IG... Token 走 graph.instagram.com
     const meRes = await fetch(
-      `https://graph.instagram.com/v21.0/me?fields=id,user_id,username&access_token=${encodeURIComponent(token)}`
+      `${base}/me?fields=id,user_id,username&access_token=${encodeURIComponent(token)}`
     );
     const meData = await meRes.json().catch(() => ({}));
     if (!meRes.ok) {
       return {
         ok: false,
-        step: 'fetch_me',
+        step: 'ig_fetch_me',
         status: meRes.status,
         error: meData?.error?.message || `查詢 IG 帳號失敗 (HTTP ${meRes.status})`,
         raw: meData
@@ -138,9 +218,8 @@ async function subscribeInstagramAccountWebhook() {
     const igAccountId = meData.user_id || meData.id;
     const username = meData.username ? `@${meData.username}` : igAccountId;
 
-    // 2. 訂閱該帳號的 messages Webhook
     const subRes = await fetch(
-      `https://graph.instagram.com/v21.0/${encodeURIComponent(igAccountId)}/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(token)}`,
+      `${base}/${encodeURIComponent(igAccountId)}/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(token)}`,
       { method: 'POST' }
     );
     const subData = await subRes.json().catch(() => ({}));
@@ -148,7 +227,7 @@ async function subscribeInstagramAccountWebhook() {
     if (!subRes.ok) {
       return {
         ok: false,
-        step: 'subscribe_apps',
+        step: 'ig_subscribe_apps',
         igAccountId,
         username,
         status: subRes.status,
@@ -159,6 +238,7 @@ async function subscribeInstagramAccountWebhook() {
 
     return {
       ok: true,
+      mode: 'instagram_login_igaa',
       igAccountId,
       username,
       result: subData
@@ -169,10 +249,10 @@ async function subscribeInstagramAccountWebhook() {
 }
 
 /**
- * 透過 Meta Graph API v21.0 自動回覆 Instagram 私訊通知使用者
+ * 透過 Meta Graph API v21.0 自動回覆 Instagram 私訊通知使用者（自動相容 EAA... 與 IG... Token）
  */
 async function sendInstagramReply(recipientId, text) {
-  const token = process.env.IG_ACCESS_TOKEN;
+  const token = (process.env.IG_ACCESS_TOKEN || '').trim();
   if (!recipientId || !token || token === 'your_instagram_professional_access_token_here') {
     return {
       sent: false,
@@ -182,8 +262,10 @@ async function sendInstagramReply(recipientId, text) {
     };
   }
 
+  const base = getGraphApiBase(token);
+
   try {
-    const response = await fetch('https://graph.instagram.com/v21.0/me/messages', {
+    const response = await fetch(`${base}/me/messages`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
