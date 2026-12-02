@@ -2440,6 +2440,31 @@
     document.getElementById('btnSimulateAnalyze').addEventListener('click', () => triggerIgSimulation('analyze'));
     document.getElementById('btnSimulateRateLimit').addEventListener('click', () => triggerIgSimulation('rate_limit'));
     document.getElementById('btnJumpToInboxFromIg')?.addEventListener('click', () => switchTab('inbox'));
+    document.getElementById('btnSubscribeIgAccount')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btnSubscribeIgAccount');
+      const resultEl = document.getElementById('igSubscribeResult');
+      btn.disabled = true;
+      resultEl.textContent = '📡 正在呼叫 Meta Graph API 啟用 messages 訂閱...';
+      resultEl.className = 'text-[11px] text-[#9a7734] font-semibold leading-relaxed';
+      try {
+        const res = await fetch('/api/webhooks/instagram/subscribe-account', { method: 'POST' });
+        const data = await res.json();
+        if (data.ok) {
+          resultEl.textContent = `✅ 已成功為 ${data.username}（ID: ${data.igAccountId}）啟用 messages Webhook 訂閱！現在可以再傳一則 IG 小飛機實測！`;
+          resultEl.className = 'text-[11px] text-emerald-700 font-bold leading-relaxed';
+          showToast(`✅ ${data.username} 已完成 IG Webhook 帳號訂閱`);
+        } else {
+          resultEl.textContent = `⚠️ 啟用失敗：${data.error || '未知錯誤'}`;
+          resultEl.className = 'text-[11px] text-red-600 font-semibold leading-relaxed';
+          showToast(data.error || '訂閱失敗', true);
+        }
+      } catch (err) {
+        resultEl.textContent = `⚠️ 連線錯誤：${err.message}`;
+        resultEl.className = 'text-[11px] text-red-600 font-semibold leading-relaxed';
+      } finally {
+        btn.disabled = false;
+      }
+    });
     document.getElementById('btnRefreshState').addEventListener('click', () => {
       fetchState({ silent: false }).then(() => showToast('已與伺服器完成最新狀態同步'));
     });

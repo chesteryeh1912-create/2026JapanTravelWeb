@@ -12,7 +12,12 @@ const {
   recordWebhookLog
 } = require('./src/store');
 const { getModelChain, analyzeSpotsWithGemini } = require('./src/gemini');
-const { verifyMetaSignature, extractInstagramItems, sendInstagramReply } = require('./src/instagram');
+const {
+  verifyMetaSignature,
+  extractInstagramItems,
+  sendInstagramReply,
+  subscribeInstagramAccountWebhook
+} = require('./src/instagram');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -172,6 +177,12 @@ app.get('/api/webhooks/instagram', (req, res) => {
 });
 
 app.post('/api/webhooks/instagram', (req, res) => {
+  console.log('[Webhook] POST /api/webhooks/instagram received:', {
+    object: req.body?.object,
+    entries: Array.isArray(req.body?.entry) ? req.body.entry.length : 0,
+    hasSignature: Boolean(req.get('X-Hub-Signature-256'))
+  });
+
   const sigCheck = verifyMetaSignature(req.rawBody, req.get('X-Hub-Signature-256'));
   if (!sigCheck.valid) {
     console.warn('[Webhook] Invalid X-Hub-Signature-256:', sigCheck.reason);
@@ -183,7 +194,9 @@ app.post('/api/webhooks/instagram', (req, res) => {
 
   // 非同步解析所有 ig_reel / ig_post / share 附件
   const items = extractInstagramItems(req.body);
+  console.log('[Webhook] Extracted items count:', items.length);
   if (items.length === 0) {
+    console.log('[Webhook] Raw payload (no reel/post attachment matched):', JSON.stringify(req.body).slice(0, 600));
     return;
   }
 
@@ -196,6 +209,13 @@ app.post('/api/webhooks/instagram', (req, res) => {
       }
     }
   });
+});
+
+// 一鍵呼叫 Meta Graph API 啟用 IG 專業帳號的 messages Webhook 訂閱（subscribed_apps）
+app.post('/api/webhooks/instagram/subscribe-account', async (req, res) => {
+  const result = await subscribeInstagramAccountWebhook();
+  console.log('[Webhook] subscribe-account result:', JSON.stringify(result));
+  return res.status(result.ok ? 200 : 400).json(result);
 });
 
 // 模擬 IG 小飛機 Webhook 測試端點（方便前端一鍵驗證端到端流程）
