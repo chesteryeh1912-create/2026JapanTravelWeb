@@ -356,13 +356,19 @@
             <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">即時監聽中</span>
           </div>
           <div id="igSecurityChecklist" class="space-y-2 text-xs"></div>
-          <div class="pt-2 border-t border-gray-100 space-y-1.5">
+          <div class="pt-2 border-t border-gray-100 space-y-2">
+            <input
+              id="manualIgAccountIdInput"
+              type="text"
+              placeholder="選填：IG 帳號數字 ID（若自動偵測失敗可填此欄）"
+              class="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-mono text-[#14161a]"
+            />
             <button id="btnSubscribeIgAccount" type="button" class="w-full btn-obsidian py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
               <span class="text-[#e5cfa0]">📡</span>
               <span>一鍵啟用 IG 帳號訊息訂閱（subscribed_apps）</span>
             </button>
             <div id="igSubscribeResult" class="text-[11px] text-gray-500 leading-relaxed">
-              若已在 Meta 驗證 Webhook 卻收不到真機私訊，請按此按鈕註冊帳號層級訂閱
+              支援新版 Meta Unified Login（EAA...）自動偵測 IG 帳號並啟用 messages Webhook 訂閱
             </div>
           </div>
         </div>

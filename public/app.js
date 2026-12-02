@@ -2447,7 +2447,12 @@
       resultEl.textContent = '📡 正在呼叫 Meta Graph API 啟用 messages 訂閱...';
       resultEl.className = 'text-[11px] text-[#9a7734] font-semibold leading-relaxed';
       try {
-        const res = await fetch('/api/webhooks/instagram/subscribe-account', { method: 'POST' });
+        const igAccountId = document.getElementById('manualIgAccountIdInput')?.value.trim() || '';
+        const res = await fetch('/api/webhooks/instagram/subscribe-account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ igAccountId })
+        });
         const data = await res.json();
         if (data.ok) {
           resultEl.textContent = `✅ 已成功為 ${data.username}（ID: ${data.igAccountId}）啟用 messages Webhook 訂閱！現在可以再傳一則 IG 小飛機實測！`;

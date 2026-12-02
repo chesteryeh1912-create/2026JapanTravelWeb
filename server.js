@@ -213,7 +213,8 @@ app.post('/api/webhooks/instagram', (req, res) => {
 
 // 一鍵呼叫 Meta Graph API 啟用 IG 專業帳號的 messages Webhook 訂閱（subscribed_apps）
 app.post('/api/webhooks/instagram/subscribe-account', async (req, res) => {
-  const result = await subscribeInstagramAccountWebhook();
+  const manualIgId = String(req.body?.igAccountId || '').trim();
+  const result = await subscribeInstagramAccountWebhook(manualIgId);
   console.log('[Webhook] subscribe-account result:', JSON.stringify(result));
   return res.status(result.ok ? 200 : 400).json(result);
 });
