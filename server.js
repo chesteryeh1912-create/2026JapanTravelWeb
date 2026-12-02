@@ -6,6 +6,8 @@ const fs = require('fs');
 const {
   loadState,
   saveState,
+  ensureHydrated,
+  getStorageMode,
   addPendingSpot,
   replacePendingWithSpots,
   markPendingError,
@@ -70,6 +72,16 @@ app.get('/music/:filename', (req, res, next) => {
 // 靜態檔案服務（前端 SPA 與背景音樂盒音軌）
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 確保 API 請求前已完成雲端永久資料載入（避免 Render 重啟後遺失行程）
+app.use('/api', async (req, res, next) => {
+  try {
+    await ensureHydrated();
+  } catch (err) {
+    console.error('[Server] ensureHydrated warning:', err.message);
+  }
+  next();
+});
+
 function sanitizeStateForClient(state) {
   if (!state) return {};
   const { pushConfig, pushSubscriptions, ...publicState } = state;
@@ -92,6 +104,7 @@ function buildSystemMeta() {
     hasGeminiKey,
     hasMetaSecret,
     hasIgToken,
+    storageMode: getStorageMode(),
     webhookPath: '/api/webhooks/instagram',
     modelChain: getModelChain(),
     retryPolicy: {
@@ -654,9 +667,10 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, () => {
-  loadState();
+app.listen(PORT, async () => {
+  await ensureHydrated();
   console.log(`\n✨ ReelsTrip AI（旅拾手帖）已啟動：http://localhost:${PORT}`);
+  console.log(`   Storage Mode: ${getStorageMode()}`);
   console.log(`   Webhook Endpoint: http://localhost:${PORT}/api/webhooks/instagram`);
   console.log(`   Model Chain: ${getModelChain().join(' → ')}\n`);
 });

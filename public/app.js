@@ -522,8 +522,55 @@
     });
   }
 
+  const LOCAL_BACKUP_KEY = 'reelstrip_state_backup_v2';
+
+  function saveLocalBackup(stateObj) {
+    try {
+      if (!stateObj || !Array.isArray(stateObj.days) || stateObj.days.length !== 12) return;
+      const snapshot = {
+        savedAt: new Date().toISOString(),
+        items: stateObj.items || [],
+        days: stateObj.days || [],
+        tripMeta: stateObj.tripMeta || {},
+        checklist: stateObj.checklist || [],
+        expenses: stateObj.expenses || [],
+        recentWebhooks: stateObj.recentWebhooks || []
+      };
+      localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(snapshot));
+    } catch {}
+  }
+
+  function loadLocalBackup() {
+    try {
+      const raw = localStorage.getItem(LOCAL_BACKUP_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.days) || parsed.days.length !== 12) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
   function applyServerState(data, { silent = false } = {}) {
     if (!data) return;
+
+    // Anti-Wipe Guard: if Render restarted with a fresh ephemeral default seed while this device has a real user backup, restore it automatically!
+    const localBackup = loadLocalBackup();
+    if (data.isSeedState === true && localBackup && !appState.saving) {
+      appState.items = localBackup.items;
+      appState.days = localBackup.days;
+      if (localBackup.tripMeta) appState.tripMeta = { ...appState.tripMeta, ...localBackup.tripMeta };
+      if (Array.isArray(localBackup.checklist)) appState.checklist = localBackup.checklist;
+      if (Array.isArray(localBackup.expenses)) appState.expenses = localBackup.expenses;
+      if (Array.isArray(localBackup.recentWebhooks)) appState.recentWebhooks = localBackup.recentWebhooks;
+      if (data.meta) appState.meta = data.meta;
+      syncItemsWithDays();
+      syncBookInputsFromState();
+      persistState('🛡️ 偵測到伺服器剛重啟，已自動從此裝置備份還原您的完整行程！');
+      return;
+    }
+
     const prevItemIds = new Set(appState.items.map((i) => i.id));
 
     appState.version = data.version || appState.version;
@@ -537,6 +584,9 @@
     if (data.meta) appState.meta = data.meta;
 
     syncItemsWithDays();
+    if (data.isSeedState !== true) {
+      saveLocalBackup(appState);
+    }
     syncBookInputsFromState();
     renderAll();
 
@@ -568,6 +618,7 @@
 
   async function persistState(toastMsg = '') {
     syncItemsWithDays();
+    saveLocalBackup(appState);
     appState.saving = true;
     appState.lastLocalMutationTs = Date.now();
     renderAll();
@@ -2247,10 +2298,21 @@
     document.getElementById('webhookUrlDisplay').textContent = `${window.location.origin}${meta.webhookPath || '/api/webhooks/instagram'}`;
     document.getElementById('modelChainDisplay').textContent = (meta.modelChain || []).join(' → ');
 
+    const storageLabels = {
+      'upstash-redis': '已連線 Upstash Redis（永久雲端）',
+      'github-gist': '已連線 GitHub Gist（永久雲端）',
+      'ephemeral-local': '暫存磁碟（建議綁定 Gist / Upstash 防重啟清空）'
+    };
     const checks = [
       { label: 'Meta X-Hub-Signature-256', ok: meta.hasMetaSecret, okText: '已啟用驗簽', warnText: '未設定密鑰' },
       { label: 'Instagram 自動私訊回覆', ok: meta.hasIgToken, okText: '已連線 Token', warnText: '模擬回覆模式' },
-      { label: 'Gemini AI 解析引擎', ok: meta.hasGeminiKey, okText: '已連線 API Key', warnText: '本地示範模式' }
+      { label: 'Gemini AI 解析引擎', ok: meta.hasGeminiKey, okText: '已連線 API Key', warnText: '本地示範模式' },
+      {
+        label: '行程資料永久儲存',
+        ok: meta.storageMode && meta.storageMode !== 'ephemeral-local',
+        okText: storageLabels[meta.storageMode] || '已連線永久雲端',
+        warnText: storageLabels['ephemeral-local']
+      }
     ];
     document.getElementById('igSecurityChecklist').innerHTML = checks
       .map(
@@ -3429,6 +3491,53 @@
     document.getElementById('btnExportMarkdown')?.addEventListener('click', () => {
       const md = window.TravelBook?.buildMarkdown(appState, computeDayTimeline);
       copyText(md, '📝 已複製完整旅行書 Markdown，可直接貼到 Notion / 備忘錄');
+    });
+    document.getElementById('btnDownloadJsonBackup')?.addEventListener('click', () => {
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        items: appState.items,
+        days: appState.days,
+        tripMeta: appState.tripMeta,
+        checklist: appState.checklist,
+        expenses: appState.expenses
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `2026-Japan-Trip-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('💾 已下載完整行程 JSON 備份檔');
+    });
+    document.getElementById('btnTriggerJsonRestore')?.addEventListener('click', () => {
+      document.getElementById('jsonRestoreFileInput')?.click();
+    });
+    document.getElementById('jsonRestoreFileInput')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!Array.isArray(parsed.days) || parsed.days.length !== 12) {
+            throw new Error('備份檔格式不正確（找不到 12 天行程）');
+          }
+          appState.items = Array.isArray(parsed.items) ? parsed.items : appState.items;
+          appState.days = parsed.days;
+          if (parsed.tripMeta) appState.tripMeta = { ...appState.tripMeta, ...parsed.tripMeta };
+          if (Array.isArray(parsed.checklist)) appState.checklist = parsed.checklist;
+          if (Array.isArray(parsed.expenses)) appState.expenses = parsed.expenses;
+          persistState('📂 已成功還原備份並同步回伺服器！');
+        } catch (err) {
+          showToast(`還原失敗：${err.message}`, true);
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf8');
     });
 
     // Sheet Close Buttons & Backdrop Click

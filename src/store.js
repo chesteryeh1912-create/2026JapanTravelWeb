@@ -563,6 +563,7 @@ function createInitialState() {
 
   return {
     version: 1,
+    isSeedState: true,
     updatedAt: new Date().toISOString(),
     items: seedSpots,
     days,
@@ -599,6 +600,148 @@ function createInitialState() {
 }
 
 let stateCache = null;
+let cloudSyncTimer = null;
+let hydrationPromise = null;
+
+function getCloudStorageConfig() {
+  const upstashUrl = String(process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
+  const upstashToken = String(process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  if (upstashUrl && upstashToken) {
+    return { mode: 'upstash-redis', upstashUrl, upstashToken, key: process.env.UPSTASH_STATE_KEY || 'reelstrip_state_v1' };
+  }
+
+  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
+  const ghGistId = String(process.env.GITHUB_GIST_ID || '').trim();
+  if (ghToken && ghGistId) {
+    return { mode: 'github-gist', ghToken, ghGistId, filename: 'reelstrip-data.json' };
+  }
+
+  return { mode: 'ephemeral-local' };
+}
+
+function getStorageMode() {
+  return getCloudStorageConfig().mode;
+}
+
+async function fetchFromCloud() {
+  const cfg = getCloudStorageConfig();
+  if (cfg.mode === 'ephemeral-local') return null;
+
+  try {
+    if (cfg.mode === 'upstash-redis') {
+      const res = await fetch(`${cfg.upstashUrl}/get/${encodeURIComponent(cfg.key)}`, {
+        headers: { Authorization: `Bearer ${cfg.upstashToken}` },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok) throw new Error(`Upstash GET HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json?.result) return null;
+      return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+    }
+
+    if (cfg.mode === 'github-gist') {
+      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cfg.ghGistId)}`, {
+        headers: {
+          Authorization: `Bearer ${cfg.ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'ReelsTripAI/1.0'
+        },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok) throw new Error(`GitHub Gist GET HTTP ${res.status}`);
+      const gist = await res.json();
+      const file = gist?.files?.[cfg.filename];
+      if (!file) return null;
+      const content = file.truncated && file.raw_url
+        ? await (await fetch(file.raw_url, { signal: AbortSignal.timeout(8000) })).text()
+        : file.content;
+      if (!content || !content.trim()) return null;
+      return JSON.parse(content);
+    }
+  } catch (err) {
+    console.error(`[Store] Failed to hydrate from ${cfg.mode}:`, err.message);
+  }
+  return null;
+}
+
+async function pushToCloud(snapshot) {
+  const cfg = getCloudStorageConfig();
+  if (cfg.mode === 'ephemeral-local') return;
+
+  try {
+    const serialized = JSON.stringify(snapshot);
+    if (cfg.mode === 'upstash-redis') {
+      const res = await fetch(`${cfg.upstashUrl}/set/${encodeURIComponent(cfg.key)}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.upstashToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: serialized,
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok) throw new Error(`Upstash SET HTTP ${res.status}`);
+      return;
+    }
+
+    if (cfg.mode === 'github-gist') {
+      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cfg.ghGistId)}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${cfg.ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'ReelsTripAI/1.0'
+        },
+        body: JSON.stringify({
+          files: {
+            [cfg.filename]: { content: JSON.stringify(snapshot, null, 2) }
+          }
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!res.ok) throw new Error(`GitHub Gist PATCH HTTP ${res.status}`);
+    }
+  } catch (err) {
+    console.error(`[Store] Failed to sync state to ${cfg.mode}:`, err.message);
+  }
+}
+
+function scheduleCloudSync(snapshot) {
+  const cfg = getCloudStorageConfig();
+  if (cfg.mode === 'ephemeral-local') return;
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => {
+    cloudSyncTimer = null;
+    pushToCloud(snapshot);
+  }, 400);
+}
+
+function ensureHydrated() {
+  if (hydrationPromise) return hydrationPromise;
+  hydrationPromise = (async () => {
+    const cfg = getCloudStorageConfig();
+    if (cfg.mode === 'ephemeral-local') {
+      loadState();
+      return stateCache;
+    }
+    const cloudRaw = await fetchFromCloud();
+    if (cloudRaw) {
+      stateCache = ensureConsistentState({ ...cloudRaw, isSeedState: false });
+      try {
+        const tempPath = `${DATA_FILE}.tmp`;
+        fs.writeFileSync(tempPath, JSON.stringify(stateCache, null, 2), 'utf8');
+        fs.renameSync(tempPath, DATA_FILE);
+      } catch {}
+      console.log(`[Store] Hydrated permanent state from ${cfg.mode} (v${stateCache.version}, ${stateCache.items.length} items).`);
+      return stateCache;
+    }
+    const local = loadState();
+    console.log(`[Store] No existing cloud snapshot in ${cfg.mode}, initialized state.`);
+    return local;
+  })();
+  return hydrationPromise;
+}
 
 function ensureConsistentState(raw) {
   const fallback = createInitialState();
@@ -606,6 +749,7 @@ function ensureConsistentState(raw) {
   const rawMeta = raw?.tripMeta && typeof raw.tripMeta === 'object' ? raw.tripMeta : {};
   const state = {
     version: Number(raw?.version) || 1,
+    isSeedState: Boolean(raw?.isSeedState),
     updatedAt: raw?.updatedAt || new Date().toISOString(),
     items: Array.isArray(raw?.items) ? raw.items : fallback.items,
     days: Array.isArray(raw?.days) && raw.days.length === 12 ? raw.days : fallback.days,
@@ -648,12 +792,13 @@ function loadState() {
     console.error('[Store] Failed to read data.json, using default state:', err.message);
   }
   stateCache = createInitialState();
-  saveState(stateCache);
+  saveState(stateCache, { keepSeedFlag: true });
   return stateCache;
 }
 
-function saveState(nextState) {
+function saveState(nextState, options = {}) {
   const normalized = ensureConsistentState(nextState);
+  normalized.isSeedState = options.keepSeedFlag ? Boolean(normalized.isSeedState) : false;
   normalized.version = (stateCache?.version || normalized.version || 0) + 1;
   normalized.updatedAt = new Date().toISOString();
   stateCache = normalized;
@@ -661,6 +806,9 @@ function saveState(nextState) {
   const tempPath = `${DATA_FILE}.tmp`;
   fs.writeFileSync(tempPath, JSON.stringify(stateCache, null, 2), 'utf8');
   fs.renameSync(tempPath, DATA_FILE);
+  if (!options.keepSeedFlag) {
+    scheduleCloudSync(stateCache);
+  }
   return stateCache;
 }
 
@@ -810,6 +958,8 @@ module.exports = {
   createDefaultChecklist,
   loadState,
   saveState,
+  ensureHydrated,
+  getStorageMode,
   addPendingSpot,
   replacePendingWithSpots,
   markPendingError,
