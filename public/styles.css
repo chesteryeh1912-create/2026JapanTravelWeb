@@ -1,0 +1,327 @@
+:root {
+  --obsidian-950: #0f1115;
+  --obsidian-900: #14161a;
+  --obsidian-800: #16181c;
+  --obsidian-700: #22262d;
+  --champagne-500: #c8a662;
+  --champagne-600: #b6924e;
+  --champagne-300: #e5cfa0;
+  --champagne-100: #faf4e6;
+  --ink-900: #14161a;
+  --ink-700: #2d323b;
+  --ink-500: #555d6b;
+  --surface-bg: #f4f5f7;
+  --card-white: #ffffff;
+  --border-subtle: #e4e7ec;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--surface-bg);
+  color: var(--ink-900);
+  font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-luxury {
+  font-family: 'Noto Serif TC', 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Snow Canvas Overlay */
+#snowCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 40;
+  transition: opacity 0.4s ease;
+}
+
+#snowCanvas.snow-hidden {
+  opacity: 0;
+}
+
+/* Obsidian Header & Gold Accents */
+.bg-obsidian {
+  background-color: var(--obsidian-900);
+}
+
+.bg-obsidian-soft {
+  background-color: var(--obsidian-800);
+}
+
+.text-champagne {
+  color: var(--champagne-500);
+}
+
+.border-champagne {
+  border-color: rgba(200, 166, 98, 0.38);
+}
+
+.btn-champagne {
+  background: linear-gradient(135deg, #d3b474 0%, #c8a662 48%, #b6924e 100%);
+  color: #14161a;
+  font-weight: 700;
+  border: 1px solid #d9be83;
+  transition: all 0.18s ease;
+}
+
+.btn-champagne:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 6px 18px rgba(200, 166, 98, 0.28);
+  transform: translateY(-1px);
+}
+
+.btn-champagne:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-obsidian {
+  background-color: var(--obsidian-900);
+  color: #ffffff;
+  border: 1px solid var(--obsidian-700);
+  transition: all 0.18s ease;
+}
+
+.btn-obsidian:hover {
+  background-color: #232730;
+  border-color: var(--champagne-500);
+}
+
+/* Navigation Tabs */
+.nav-tab {
+  position: relative;
+  color: #b8beca;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.nav-tab:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.nav-tab.active {
+  color: var(--champagne-300);
+  background-color: rgba(200, 166, 98, 0.12);
+}
+
+.nav-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, #b6924e, #e5cfa0, #b6924e);
+  border-radius: 99px;
+}
+
+/* High-Contrast Pure White Boutique Cards */
+.boutique-card {
+  background: #ffffff;
+  border: 1px solid #dfe3ea;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(20, 22, 26, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.boutique-card:hover {
+  border-color: rgba(200, 166, 98, 0.7);
+  box-shadow: 0 10px 26px rgba(20, 22, 26, 0.08);
+}
+
+.pending-card {
+  background: #fffdf7;
+  border: 1.5px dashed #c8a662;
+}
+
+/* Drag and Drop states */
+.draggable-card {
+  cursor: grab;
+}
+
+.draggable-card:active {
+  cursor: grabbing;
+}
+
+.drag-over-zone {
+  outline: 2px dashed #c8a662 !important;
+  background-color: #fdf9ef !important;
+}
+
+.drop-before {
+  box-shadow: 0 -4px 0 0 #c8a662 !important;
+}
+
+.drop-after {
+  box-shadow: 0 4px 0 0 #c8a662 !important;
+}
+
+.day-pill.drag-over-pill {
+  outline: 2px solid #c8a662 !important;
+  background-color: #1f2430 !important;
+  color: #e5cfa0 !important;
+  transform: translateY(-2px);
+}
+
+.dragging-item {
+  opacity: 0.45;
+  transform: scale(0.98);
+}
+
+/* Day Strip Scrollbar */
+.day-strip::-webkit-scrollbar,
+.thin-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.day-strip::-webkit-scrollbar-track,
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.day-strip::-webkit-scrollbar-thumb,
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(150, 158, 172, 0.45);
+  border-radius: 99px;
+}
+
+.day-pill {
+  background: #ffffff;
+  border: 1px solid #d9dee7;
+  color: #14161a;
+  transition: all 0.18s ease;
+}
+
+.day-pill:hover {
+  border-color: var(--champagne-500);
+}
+
+.day-pill.active {
+  background: #14161a;
+  border-color: #c8a662;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(20, 22, 26, 0.18);
+}
+
+/* Leaflet Custom Numbered Map Pins */
+.leaflet-container {
+  font-family: 'Noto Sans TC', sans-serif;
+  z-index: 10;
+}
+
+.luxury-map-pin {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #14161a;
+  color: #e5cfa0;
+  border: 2.5px solid #c8a662;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.luxury-map-pin.is-custom {
+  background: #c8a662;
+  color: #14161a;
+  border-color: #14161a;
+}
+
+/* Music Box Floating Panel */
+.music-box {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  background: rgba(20, 22, 26, 0.96);
+  backdrop-filter: blur(12px);
+  color: #f8f9fb;
+  border: 1px solid rgba(200, 166, 98, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+}
+
+.gold-range {
+  accent-color: #c8a662;
+}
+
+@keyframes slowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.music-spinning {
+  animation: slowSpin 6s linear infinite;
+}
+
+/* Toast Notification */
+#toastContainer {
+  position: fixed;
+  top: 84px;
+  right: 20px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast-item {
+  pointer-events: auto;
+  background: #14161a;
+  color: #ffffff;
+  border-left: 4px solid #c8a662;
+  padding: 12px 16px;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  font-size: 13.5px;
+  max-width: 380px;
+  animation: slideInRight 0.24s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Modal Backdrop */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 14, 18, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* Woodblock Print Hero Gradient */
+.winter-hero {
+  background: linear-gradient(125deg, #101216 0%, #191d26 52%, #24211b 100%);
+  position: relative;
+  overflow: hidden;
+}

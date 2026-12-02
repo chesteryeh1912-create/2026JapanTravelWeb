@@ -1,0 +1,18 @@
+{
+  "name": "reelstrip-ai",
+  "version": "1.0.0",
+  "description": "ReelsTrip AI（旅拾手帖）— IG 小飛機 Reels 自動匯入與智慧旅遊排程系統",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
