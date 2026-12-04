@@ -230,10 +230,140 @@ body.role-admin .traveler-only {
   border: 1.5px dashed var(--gold-500);
 }
 
+/* Dynamic Ambient Sky Themes (Changes with Japan JST Time) */
 .indigo-hero {
   background: linear-gradient(135deg, #121c30 0%, #1c2d4a 55%, #2b3446 100%);
   position: relative;
   overflow: hidden;
+  transition: background 0.8s ease;
+}
+
+.sky-dawn {
+  background: linear-gradient(135deg, #1b2847 0%, #3b3d6b 48%, #9b6b59 100%) !important;
+}
+
+.sky-day {
+  background: linear-gradient(135deg, #122645 0%, #1d4372 55%, #2c6592 100%) !important;
+}
+
+.sky-sunset {
+  background: linear-gradient(135deg, #1c1d3d 0%, #4c2d5e 45%, #a85c48 100%) !important;
+}
+
+.sky-night {
+  background: linear-gradient(135deg, #0b1222 0%, #162238 55%, #252b3d 100%) !important;
+}
+
+/* Silky 60fps Tab, Day & Card Cascade Transitions */
+@keyframes tabReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tab-animate-in {
+  animation: tabReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes daySlideNext {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes daySlidePrev {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.day-slide-next {
+  animation: daySlideNext 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.day-slide-prev {
+  animation: daySlidePrev 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cardCascade {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cascade-card {
+  animation: cardCascade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--stagger, 0), 8) * 38ms);
+}
+
+/* GPS Blue Pulsing User Location Dot on Map */
+.gps-user-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+  animation: gpsRadarPing 2s infinite;
+}
+
+@keyframes gpsRadarPing {
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35); }
+  70% { box-shadow: 0 0 0 18px rgba(37, 99, 235, 0), 0 2px 8px rgba(0, 0, 0, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 2px 8px rgba(0, 0, 0, 0.35); }
+}
+
+/* Glowing Quick-Action Spotlight Button */
+.btn-spotlight-glow {
+  background: linear-gradient(135deg, #f3dc9e 0%, #c59b4e 60%, #a5792e 100%);
+  color: #121a2a;
+  box-shadow: 0 0 16px rgba(197, 155, 78, 0.42);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+}
+
+.btn-spotlight-glow:active {
+  transform: scale(0.92);
+}
+
+/* Live Compass Arrow */
+.compass-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Japanese Eki-Stamp Passport Badge */
+.eki-stamp {
+  border: 2.5px double rgba(201, 74, 61, 0.35);
+  border-radius: 50%;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+}
+
+.eki-stamp.stamped {
+  border-color: #c94a3d;
+  background: radial-gradient(circle, rgba(201, 74, 61, 0.1) 0%, rgba(201, 74, 61, 0.03) 100%);
+  color: #b8372b;
+  transform: rotate(-6deg);
+  box-shadow: 0 4px 14px rgba(201, 74, 61, 0.18);
+}
+
+/* Celebration Confetti Canvas */
+#confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 98;
 }
 
 /* Buttons */

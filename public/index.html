@@ -24,11 +24,14 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261204b" />
+  <link rel="stylesheet" href="/styles.css?v=20261204c" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
   <canvas id="snowCanvas"></canvas>
+
+  <!-- Celebration Confetti Canvas -->
+  <canvas id="confettiCanvas"></canvas>
 
   <!-- Toast Container -->
   <div id="toastContainer"></div>
@@ -131,6 +134,9 @@
           <span id="headerUserRoleIcon">👑</span>
           <span id="headerUserName" class="max-w-[90px] truncate">管理者</span>
         </div>
+        <button id="btnOpenSpotlight" type="button" title="超級旅神快捷中樞（GPS／拍照翻譯／回飯店司機卡／找超商置物櫃）" class="btn-spotlight-glow h-9 px-2.5 rounded-xl text-xs font-black flex items-center gap-1">
+          <span>⚡</span><span class="hidden xs:inline sm:inline">快捷</span>
+        </button>
         <button id="btnOpenAccountsSheet" type="button" title="旅伴帳號與權限管理" class="admin-only h-9 px-2.5 rounded-xl bg-[#c59b4e]/25 hover:bg-[#c59b4e]/40 text-[#edd6a3] border border-[#c59b4e]/45 text-xs font-extrabold flex items-center gap-1 transition">
           <span>👥</span><span class="hidden sm:inline">帳號</span>
         </button>
@@ -173,12 +179,40 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btnFocusNowSlot" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1">
-              <span>🎯</span><span>定位現在時段</span>
+            <button id="btnToggleGpsRadar" type="button" title="開啟即時 GPS 定位與距離雷達" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 flex items-center gap-1 transition">
+              <span>📡</span><span id="gpsBtnLabel">GPS 定位</span>
             </button>
-            <button id="btnToggleSimTime" type="button" title="預覽旅途中任一日期時間的定位效果" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/12 hover:bg-white/20 text-slate-100 border border-white/15 transition">
-              🎮 模擬時間
+            <button id="btnFocusNowSlot" type="button" class="btn-gold px-2.5 py-1.5 rounded-xl text-[11px] flex items-center gap-1">
+              <span>🎯</span><span class="hidden sm:inline">定位時段</span><span class="sm:hidden">現在</span>
             </button>
+            <button id="btnToggleSimTime" type="button" title="預覽旅途中任一日期時間的定位效果" class="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white/12 hover:bg-white/20 text-slate-100 border border-white/15 transition">
+              🎮
+            </button>
+          </div>
+        </div>
+
+        <!-- Live GPS Co-Pilot Strip (Appears when GPS Radar is active) -->
+        <div id="gpsLiveStrip" class="hidden bg-gradient-to-r from-[#0f2942] via-[#153657] to-[#0f2942] text-white px-4 py-2.5 border-b border-sky-400/25 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="gpsCompassArrow" class="compass-arrow w-7 h-7 rounded-full bg-sky-500/30 border border-sky-300/60 text-sm shrink-0">🧭</span>
+              <div class="min-w-0">
+                <div id="gpsNearestTitle" class="font-extrabold text-sky-100 truncate">正在取得您的 GPS 座標...</div>
+                <div id="gpsNearestMeta" class="text-[11px] text-sky-200/85 truncate">請允許瀏覽器存取位置權限以顯示真實距離與方向</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btnGpsTeleportDemo" type="button" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold text-sky-100">✨ 模擬人在日本</button>
+              <button id="btnGpsStop" type="button" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-red-500/30 text-[10px] font-bold text-slate-200">關閉</button>
+            </div>
+          </div>
+          <!-- Proximity Arrival Celebration Alert (< 120m!) -->
+          <div id="gpsArrivalAlert" class="hidden p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-300/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="gpsArrivalText" class="font-extrabold text-emerald-100">🎯 您已抵達景點範圍內！</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btnArrivalCheckin" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-400 text-[#0f172a] font-black text-[11px]">✅ 立即打卡</button>
+              <button id="btnArrivalOpenGuide" type="button" class="px-2.5 py-1 rounded-lg bg-white/20 text-white font-bold text-[11px]">📖 看攻略</button>
+            </div>
           </div>
         </div>
 
@@ -245,8 +279,8 @@
         <!-- Center Column: Active Day Concierge Header + Timeline -->
         <div id="plannerTimelineColumn" class="lg:col-span-5 xl:col-span-5 space-y-3">
           <div class="washi-card overflow-hidden">
-            <!-- Day Indigo Header Card -->
-            <div class="indigo-hero text-white p-4 sm:p-5">
+            <!-- Day Indigo Header Card (Dynamic Japan Ambient Sky + Golden Hour Alert) -->
+            <div id="activeDayHeroCard" class="indigo-hero text-white p-4 sm:p-5">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -416,10 +450,12 @@
       <div class="washi-card p-2">
         <div id="guideSubNav" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
           <button data-guide-panel="ai" class="seg-pill active px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🤖 AI 私人導遊</button>
+          <button data-guide-panel="vision" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">📷 拍菜單翻譯</button>
           <button data-guide-panel="weather" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">❄️ 天氣與穿搭</button>
           <button data-guide-panel="money" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">💴 匯率／退稅／記帳</button>
           <button data-guide-panel="phrases" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🗣️ 日語指指通</button>
           <button data-guide-panel="vault" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🎒 票券／飯店／清單</button>
+          <button data-guide-panel="passport" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🏆 雪國集章護照</button>
           <button data-guide-panel="survival" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0">🆘 城市攻略＆緊急</button>
         </div>
       </div>
@@ -459,6 +495,44 @@
               送出 ✈️
             </button>
           </form>
+        </div>
+      </div>
+
+      <!-- PANEL A2: AI 相機拍菜單／藥妝／看板翻譯神器 -->
+      <div id="guide-panel-vision" class="hidden space-y-3.5">
+        <div class="washi-card overflow-hidden">
+          <div class="indigo-hero text-white p-4 sm:p-5">
+            <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">GEMINI MULTIMODAL VISION</div>
+            <h3 class="text-base sm:text-lg font-extrabold mt-0.5">📷 AI 相機隨拍即譯（菜單／藥妝／車站看板）</h3>
+            <p class="text-xs text-slate-300 mt-1">在日本餐廳看不懂日文手寫菜單、藥妝店不知怎麼挑？拍一張照，AI 立刻翻中文、幫點招牌菜、換算台幣還唸出日文點餐！</p>
+          </div>
+          <div class="p-4 space-y-3.5">
+            <div class="grid grid-cols-3 gap-2" id="visionModeGroup">
+              <button type="button" data-vision-mode="menu" class="vision-mode-btn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#162238] text-[#edd6a3]">🍜 餐廳菜單</button>
+              <button type="button" data-vision-mode="product" class="vision-mode-btn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#f4f3ee] text-slate-700">💊 藥妝伴手禮</button>
+              <button type="button" data-vision-mode="sign" class="vision-mode-btn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#f4f3ee] text-slate-700">🚉 看板票券</button>
+            </div>
+
+            <input id="visionCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+            <input id="visionAlbumInput" type="file" accept="image/*" class="hidden" />
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btnVisionTakePhoto" type="button" class="btn-gold py-3.5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm">
+                <span>📸</span><span>直接開相機拍照</span>
+              </button>
+              <button id="btnVisionPickAlbum" type="button" class="btn-indigo py-3.5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                <span>🖼️</span><span>從相簿選照片</span>
+              </button>
+            </div>
+
+            <input id="visionExtraQuestion" type="text" placeholder="選填提問（例：哪道不辣？哪瓶保濕最好？這張票幾點發車？）" class="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-medium" />
+
+            <div id="visionPreviewWrap" class="hidden space-y-2.5">
+              <img id="visionPreviewImg" alt="已選照片預覽" class="w-full max-h-56 object-contain rounded-2xl border border-slate-200 bg-slate-900/5" />
+            </div>
+
+            <div id="visionResultBox" class="hidden p-4 rounded-2xl bg-[#fffdf6] border border-[#c59b4e]/50 space-y-3 text-xs sm:text-sm leading-relaxed"></div>
+          </div>
         </div>
       </div>
 
@@ -588,6 +662,11 @@
           </form>
           <div id="checklistItemsList" class="space-y-2 max-h-[480px] overflow-y-auto thin-scroll"></div>
         </div>
+      </div>
+
+      <!-- PANEL E2: 日本雪國集章護照（Eki-Stamp Passport） -->
+      <div id="guide-panel-passport" class="hidden space-y-4">
+        <div id="stampPassportPanel" class="washi-card p-4 sm:p-6 space-y-4"></div>
       </div>
 
       <!-- PANEL F: 城市錦囊與緊急救援 SOS -->
@@ -1155,6 +1234,81 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 11: 超級旅神快捷指令中樞（Spotlight Quick Hub） ==================== -->
+  <div id="spotlightSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg">
+      <div class="indigo-hero text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">CO-PILOT SPOTLIGHT · 一鍵旅神</div>
+          <h3 class="text-base font-extrabold mt-0.5">⚡ 隨身超級工具箱</h3>
+        </div>
+        <button id="btnCloseSpotlight" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+
+      <div class="p-4 space-y-4 overflow-y-auto thin-scroll text-xs">
+        <!-- Core Smart Actions -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btnSpotBackToHotel" type="button" class="p-3.5 rounded-2xl bg-[#fbf4e4] border border-[#c59b4e]/55 text-left space-y-1 hover:brightness-95 transition">
+            <div class="text-xl">🚕</div>
+            <div class="font-black text-[#141c2b]">載我回今晚飯店</div>
+            <div class="text-[10.5px] text-[#8a621c]">自動帶出今晚飯店日文司機卡</div>
+          </button>
+          <button id="btnSpotOpenVision" type="button" class="p-3.5 rounded-2xl bg-[#162238] text-white text-left space-y-1 hover:brightness-110 transition">
+            <div class="text-xl">📷</div>
+            <div class="font-black text-[#edd6a3]">拍菜單／藥妝翻譯</div>
+            <div class="text-[10.5px] text-slate-300">Gemini 視覺即拍即翻＋推薦菜</div>
+          </button>
+          <button id="btnSpotGpsToggle" type="button" class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-left space-y-1 hover:bg-sky-100 transition">
+            <div class="text-xl">📡</div>
+            <div class="font-black text-sky-950">即時 GPS 距離雷達</div>
+            <div class="text-[10.5px] text-sky-700">偵測離每站幾公尺＋到站提醒</div>
+          </button>
+          <button id="btnSpotNearestSpot" type="button" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-left space-y-1 hover:bg-emerald-100 transition">
+            <div class="text-xl">📍</div>
+            <div class="font-black text-emerald-950">離我最近的景點</div>
+            <div class="text-[10.5px] text-emerald-700">含口袋靈感備案，立刻導航去</div>
+          </button>
+        </div>
+
+        <!-- One-Tap Nearby Essentials Finder (Uses GPS or Active City!) -->
+        <div class="space-y-2">
+          <div class="font-black text-[#162238]">🔍 附近 500 公尺急救站（開 Google Maps）</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-nearby-q="コインロッカー" class="btn-soft py-2.5 px-2 rounded-xl text-[11px]">🧳 投幣置物櫃</button>
+            <button type="button" data-nearby-q="コンビニ" class="btn-soft py-2.5 px-2 rounded-xl text-[11px]">🏪 超商 ATM</button>
+            <button type="button" data-nearby-q="ドラッグストア 免税" class="btn-soft py-2.5 px-2 rounded-xl text-[11px]">💊 免稅藥妝</button>
+            <button type="button" data-nearby-q="公衆トイレ" class="btn-soft py-2.5 px-2 rounded-xl text-[11px]">🚻 附近廁所</button>
+            <button type="button" data-nearby-q="カフェ" class="btn-soft py-2.5 px-2 rounded-xl text-[11px]">☕ 暖身咖啡</button>
+            <button type="button" data-nearby-q="ラーメン" class="btn-soft py-2.5 px-2 rounded-xl text-[11px]">🍜 熱呼呼拉麵</button>
+          </div>
+        </div>
+
+        <!-- One-Tap Japanese Rescue Voice Phrases -->
+        <div class="space-y-2">
+          <div class="font-black text-[#162238]">🔊 1 秒日語救場發音</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" data-speak-jp="すみません、写真を撮っていただけますか？" class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200 text-left hover:border-[#c59b4e]">
+              <div class="font-extrabold text-[#141c2b]">📸 請問可以幫我們拍張照嗎？</div>
+              <div class="text-[10.5px] text-slate-500">Sumimasen, shashin o totte itadakemasu ka?</div>
+            </button>
+            <button type="button" data-speak-jp="すみません、トイレはどこですか？" class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200 text-left hover:border-[#c59b4e]">
+              <div class="font-extrabold text-[#141c2b]">🚻 不好意思，廁所在哪裡？</div>
+              <div class="text-[10.5px] text-slate-500">Sumimasen, toire wa doko desu ka?</div>
+            </button>
+            <button type="button" data-speak-jp="免税をお願いしたいです。パスポートはこちらです。" class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200 text-left hover:border-[#c59b4e]">
+              <div class="font-extrabold text-[#141c2b]">🛍️ 我要辦免稅，這是護照！</div>
+              <div class="text-[10.5px] text-slate-500">Menzei o onegai shitai desu.</div>
+            </button>
+            <button type="button" data-speak-jp="おすすめはどれですか？クレジットカードは使えますか？" class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200 text-left hover:border-[#c59b4e]">
+              <div class="font-extrabold text-[#141c2b]">🍽️ 推薦點哪道？可刷卡嗎？</div>
+              <div class="text-[10.5px] text-slate-500">Osusume wa dore desu ka?</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
   <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>
@@ -1199,8 +1353,9 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/guide-data.js"></script>
-  <script src="/travel-book.js"></script>
-  <script src="/app.js"></script>
+  <script src="/guide-data.js?v=20261204c"></script>
+  <script src="/travel-book.js?v=20261204c"></script>
+  <script src="/copilot.js?v=20261204c"></script>
+  <script src="/app.js?v=20261204c"></script>
 </body>
 </html>

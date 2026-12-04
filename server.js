@@ -15,7 +15,7 @@ const {
   markPendingError,
   recordWebhookLog
 } = require('./src/store');
-const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini } = require('./src/gemini');
+const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini, analyzeImageWithGemini } = require('./src/gemini');
 const {
   getPushStatus,
   savePushSubscription,
@@ -49,7 +49,7 @@ const PORT = Number(process.env.PORT) || 3000;
 // 保留 rawBody 以驗證 Meta Webhook 的 X-Hub-Signature-256
 app.use(
   express.json({
-    limit: '5mb',
+    limit: '12mb',
     verify: (req, res, buf) => {
       req.rawBody = buf;
     }
@@ -598,6 +598,27 @@ app.post('/api/push/test', requireAuth, async (req, res) => {
 // ---------------------------------------------------------------------------
 // AI Travel Concierge, Live Weather & Exchange Rate APIs
 // ---------------------------------------------------------------------------
+
+app.post('/api/concierge/vision', requireAuth, async (req, res) => {
+  try {
+    const { imageBase64 = '', mimeType = 'image/jpeg', mode = 'menu', question = '', activeDayId = '' } = req.body || {};
+    if (!imageBase64) {
+      return res.status(400).json({ ok: false, error: '請先拍攝或選擇照片' });
+    }
+    const state = loadState();
+    const activeDay = state.days.find((d) => d.id === activeDayId) || state.days[0];
+    const result = await analyzeImageWithGemini({
+      imageBase64,
+      mimeType,
+      mode,
+      question,
+      city: activeDay?.city || '日本'
+    });
+    return res.status(result.ok ? 200 : 503).json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 app.post('/api/concierge/chat', requireAuth, async (req, res) => {
   try {

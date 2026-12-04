@@ -822,7 +822,8 @@
       item.visited = nextVal;
       if (!title) title = item.title;
     }
-    persistState(nextVal ? `🎉 已打卡造訪：${title}` : `已取消打卡：${title}`);
+    if (nextVal) window.TravelCopilot?.launchConfetti();
+    persistState(nextVal ? `🎉 已蓋章打卡：${title}` : `已取消打卡：${title}`);
   }
 
   function deleteSpotCompletely(spotId) {
@@ -901,8 +902,16 @@
     }
     appState.ui.activeTab = tabName;
     ['planner', 'inbox', 'guide', 'book', 'instagram'].forEach((name) => {
-      document.getElementById(`tab-${name}`)?.classList.toggle('hidden', name !== tabName);
+      const el = document.getElementById(`tab-${name}`);
+      if (!el) return;
+      el.classList.toggle('hidden', name !== tabName);
+      if (name === tabName) {
+        el.classList.remove('tab-animate-in');
+        void el.offsetWidth;
+        el.classList.add('tab-animate-in');
+      }
     });
+    window.TravelCopilot?.haptic(8);
     document.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
@@ -976,12 +985,20 @@
 
   function switchGuidePanel(panelName) {
     appState.ui.guidePanel = panelName;
-    ['ai', 'weather', 'money', 'phrases', 'vault', 'survival'].forEach((name) => {
-      document.getElementById(`guide-panel-${name}`)?.classList.toggle('hidden', name !== panelName);
+    ['ai', 'vision', 'weather', 'money', 'phrases', 'vault', 'passport', 'survival'].forEach((name) => {
+      const el = document.getElementById(`guide-panel-${name}`);
+      if (!el) return;
+      el.classList.toggle('hidden', name !== panelName);
+      if (name === panelName) {
+        el.classList.remove('tab-animate-in');
+        void el.offsetWidth;
+        el.classList.add('tab-animate-in');
+      }
     });
     document.querySelectorAll('[data-guide-panel]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.guidePanel === panelName);
     });
+    if (panelName === 'passport') window.TravelCopilot?.renderStampPassport();
   }
 
   // =========================================================================
@@ -1518,6 +1535,7 @@
     document.getElementById('activeDayTitle').textContent = `${day.shortDate} ${day.subLabel}`;
     document.getElementById('activeDayMeta').textContent = getDayContextualTip(day);
     renderActiveDayWeatherPill(day);
+    window.TravelCopilot?.applyAmbientSkyTheme(getEffectiveJapanNow(), day);
 
     document.getElementById('dayStartTimeInput').value = day.startTime || '09:30';
     document.getElementById('dayEndTimeInput').value = day.endTime || '21:00';
@@ -1602,6 +1620,7 @@
           : '';
 
         const adminMode = isAdmin();
+        const liveDist = window.TravelCopilot?.getLiveDistanceForSpot(s);
         return `
           ${transitHtml}
           ${nowDividerHtml}
@@ -1611,7 +1630,8 @@
             data-spot-id="${escapeHtml(s.id)}"
             data-day-id="${escapeHtml(day.id)}"
             data-index="${idx}"
-            class="${adminMode ? 'draggable-card' : ''} timeline-item rounded-2xl border ${
+            style="--stagger:${idx}"
+            class="${adminMode ? 'draggable-card' : ''} cascade-card timeline-item rounded-2xl border ${
               isNowActive
                 ? 'now-live-card'
                 : isNowNext
@@ -1669,6 +1689,7 @@
                       ${entry.startLabel}–${entry.endLabel}
                     </span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(s.category)}">${escapeHtml(s.category || '景點')}</span>
+                    ${liveDist ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${liveDist.isClose ? 'bg-emerald-100 text-emerald-800 animate-pulse' : 'bg-sky-100 text-sky-800'}">📡 ${escapeHtml(liveDist.shortText)}</span>` : ''}
                     ${isLocked ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#fbf4e4] text-[#a87e34] font-extrabold">📌 鎖定</span>` : ''}
                     ${Number(s.estimatedCostJpy) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-extrabold">${formatYen(s.estimatedCostJpy)}</span>` : ''}
                     ${s.bookingRef ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">#${escapeHtml(s.bookingRef)}</span>` : ''}
@@ -1950,6 +1971,20 @@
       L.polyline(latLngs, { color: '#c59b4e', weight: 2, opacity: 0.95, dashArray: '8, 8', dashOffset: '4' }).addTo(mapLayerGroup);
     }
 
+    // Render Live User GPS Pulsing Blue Dot on Map if active
+    const gps = window.TravelCopilot?.getGpsState?.();
+    if (gps?.active && Number.isFinite(gps.lat) && Number.isFinite(gps.lng)) {
+      const gpsIcon = L.divIcon({
+        className: 'custom-gps-icon',
+        html: `<div class="gps-user-dot"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      L.marker([gps.lat, gps.lng], { icon: gpsIcon, zIndexOffset: 900 })
+        .bindPopup(`<strong>📡 您目前的位置</strong><br/>${gps.simulated ? '模擬日本體驗座標' : '即時 GPS 定位中'}`)
+        .addTo(mapLayerGroup);
+    }
+
     if (latLngs.length === 1) leafletMap.setView(latLngs[0], 14);
     else if (latLngs.length > 1) leafletMap.fitBounds(L.latLngBounds(latLngs), { padding: [34, 34], maxZoom: 15 });
   }
@@ -1963,6 +1998,7 @@
     renderMoneyPanel();
     renderPhrasesPanel();
     renderVaultAndChecklist();
+    window.TravelCopilot?.renderStampPassport();
     renderSurvivalPanel();
   }
 
@@ -4418,6 +4454,37 @@
   }
 
   async function init() {
+    window.TravelCopilot?.init({
+      getState: () => appState,
+      showToast,
+      switchTab,
+      switchGuidePanel,
+      openTaxiCard,
+      openSpotDetail: openSpotDetailSheet,
+      toggleVisited: toggleSpotVisited,
+      selectDayWithAnimation: (nextDayId, direction) => {
+        appState.ui.activeDayId = nextDayId;
+        renderDaySelectorStrip();
+        renderUnscheduledSidebar();
+        renderActiveDayTimeline();
+        renderDayMap();
+        window.TravelCopilot?.updateGpsUiAndProximity();
+        const col = document.getElementById('plannerTimelineColumn');
+        if (col) {
+          col.classList.remove('day-slide-next', 'day-slide-prev');
+          void col.offsetWidth;
+          col.classList.add(direction === 'prev' ? 'day-slide-prev' : 'day-slide-next');
+        }
+        document.querySelector(`#daySelectorStrip [data-day-id="${nextDayId}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      },
+      onGpsUpdated: () => {
+        if (appState.ui.activeTab === 'planner') {
+          renderActiveDayTimeline();
+          renderDayMap();
+        }
+      }
+    });
+
     bindEvents();
     bindDragAndDrop();
     initSnowfall();

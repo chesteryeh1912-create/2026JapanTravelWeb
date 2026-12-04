@@ -570,10 +570,98 @@ ${cleanQuestion}
   };
 }
 
+async function analyzeImageWithGemini({ imageBase64 = '', mimeType = 'image/jpeg', mode = 'menu', question = '', city = '日本' }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+  const cleanBase64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (!cleanBase64) {
+    return { ok: false, error: '請先拍攝或選擇一張照片' };
+  }
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return {
+      ok: true,
+      reply: `📷 **本地示範模式（未設定 GEMINI_API_KEY）**\n\n已收到您在「${city}」拍攝的照片！連上 Gemini API 後會自動幫您：\n• 翻譯日文菜單、藥妝成分或車站看板\n• 標出招牌必點與日幣／台幣參考價\n• 提供過敏原提醒與點餐日文句！`,
+      japaneseOrderPhrase: 'すみません、おすすめを一つお願いします。',
+      modelUsed: 'local-vision-demo'
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const modePromptMap = {
+    menu: `請幫台灣旅客看懂這張日本餐廳菜單照片（所在城市：${city}）：\n1. 列出主要菜色中文翻譯＋價格（日圓）。\n2. 挑出 2～3 道最值得點的招牌菜與原因。\n3. 特別提醒是否含生食、牛肉、豬肉、酒精或辣度。\n4. 最後附上一句可直接指給店員看或唸出來的實用日文點餐句。`,
+    product: `請幫台灣旅客看懂這張日本藥妝／伴手禮／超商商品照片：\n1. 商品名稱與主要功效／口味中文翻譯。\n2. 用法、保存期限或免稅／帶回台灣海關注意事項（如含肉類、液體限制）。\n3. 值不值得買的簡短導遊點評。`,
+    sign: `請幫台灣旅客翻譯這張日本車站看板、票券、販賣機或告示牌照片：\n1. 用最白話繁體中文講出重點意思與操作步驟。\n2. 標出月台、時間、票價、出口方向或注意事項。`
+  };
+
+  const instruction = `你是「ReelsTrip AI 旅拾手帖」的日本即時相機視覺隨身導遊，請以精煉條列繁體中文回覆（適合手機快速閱讀，控制在 350 字以內）。
+${modePromptMap[mode] || modePromptMap.menu}
+${question ? `\n旅客額外提問：${question}` : ''}
+請回傳純 JSON：{ "reply": "完整的繁體中文條列解析（可用 **粗體** 標記重點）", "japaneseOrderPhrase": "一句最實用的日文原文（給店員看或朗讀用，若無則留空）" }`;
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 2) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: instruction },
+                { inlineData: { mimeType: mimeType || 'image/jpeg', data: cleanBase64 } }
+              ]
+            }
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            temperature: 0.35
+          }
+        });
+
+        const rawText = String(response?.text || '').trim();
+        let parsed = null;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch {
+          parsed = { reply: rawText, japaneseOrderPhrase: '' };
+        }
+        if (parsed?.reply) {
+          return {
+            ok: true,
+            reply: String(parsed.reply).trim(),
+            japaneseOrderPhrase: String(parsed.japaneseOrderPhrase || '').trim(),
+            modelUsed: model
+          };
+        }
+        break;
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 2) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return { ok: false, error: 'AI 視覺解析目前繁忙，請稍後再試一次' };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
   analyzeSpotsWithGemini,
   buildHeuristicDemoSpots,
-  askConciergeWithGemini
+  askConciergeWithGemini,
+  analyzeImageWithGemini
 };
