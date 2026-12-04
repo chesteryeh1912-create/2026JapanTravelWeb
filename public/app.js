@@ -4559,16 +4559,187 @@
       persistChecklistChange('🎒 已新增至打包清單');
     });
 
-    // Vault Editor & Universal AI Booking Screenshot Import (Hotel, Flight, JR/Train, Luggage, Ticket, Restaurant, Activity)
-    let pendingHotelScreenshotBase64 = '';
+    // Vault Editor & Universal Multi-File AI Booking Import (PDFs, Multi-Images, Text/EML/HTML)
+    let queuedBookingFiles = []; // [{ id, name, size, kind: 'image'|'pdf'|'text', mimeType, dataBase64, textContent, previewUrl, status, statusNote }]
     let selectedBookingTypeHint = 'auto';
     const closeHotelImport = () => document.getElementById('hotelAiImportModal')?.classList.add('hidden');
+
+    const formatBytesShort = (bytes = 0) => {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`;
+      return `${(bytes / 1048576).toFixed(1)} MB`;
+    };
+
+    const renderQueuedBookingFiles = () => {
+      const wrap = document.getElementById('bookingFilesQueueWrap');
+      const listEl = document.getElementById('bookingFilesList');
+      const countEl = document.getElementById('bookingFilesCount');
+      const btnLabel = document.getElementById('hotelScreenshotBtnLabel');
+      if (!wrap || !listEl) return;
+
+      if (queuedBookingFiles.length === 0) {
+        wrap.classList.add('hidden');
+        if (btnLabel) btnLabel.textContent = '選擇或拖放多個檔案（支援 PDF、多張截圖、確認信）';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      if (countEl) countEl.textContent = `已選取 ${queuedBookingFiles.length} 個檔案（點擊上方可繼續加選）`;
+      if (btnLabel) btnLabel.textContent = `＋ 繼續加選更多 PDF 或圖片（目前 ${queuedBookingFiles.length} 份）`;
+
+      listEl.innerHTML = queuedBookingFiles
+        .map((f, idx) => {
+          const thumbHtml =
+            f.kind === 'image' && f.previewUrl
+              ? `<img src="${f.previewUrl}" alt="" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />`
+              : f.kind === 'pdf'
+                ? `<div class="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-black text-[10px] flex items-center justify-center shrink-0">PDF</div>`
+                : `<div class="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-black text-[10px] flex items-center justify-center shrink-0">TXT</div>`;
+
+          const statusPill =
+            f.status === 'processing'
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black text-[10px] animate-pulse">解析中</span>`
+              : f.status === 'done'
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">✓ ${escapeHtml(f.statusNote || '已匯入')}</span>`
+                : f.status === 'error'
+                  ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black text-[10px]">失敗</span>`
+                  : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">待解析</span>`;
+
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200/90">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                ${thumbHtml}
+                <div class="min-w-0 flex-1">
+                  <div class="text-[11.5px] font-extrabold text-[#141c2b] truncate">${escapeHtml(f.name)}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-[10px] text-slate-400 font-mono">${formatBytesShort(f.size)}</span>
+                    ${statusPill}
+                  </div>
+                </div>
+              </div>
+              <button type="button" data-remove-booking-file="${idx}" title="移除此檔案" class="w-7 h-7 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0">${ico('x', 'w-3.5 h-3.5')}</button>
+            </div>
+          `;
+        })
+        .join('');
+    };
+
+    const readFileAsDataUrl = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error(`無法讀取檔案：${file.name}`));
+        reader.readAsDataURL(file);
+      });
+
+    const readFileAsText = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error(`無法讀取文字檔：${file.name}`));
+        reader.readAsText(file, 'utf-8');
+      });
+
+    const compressImageFileToJpeg = (file) =>
+      new Promise((resolve, reject) => {
+        readFileAsDataUrl(file)
+          .then((dataUrl) => {
+            const img = new Image();
+            img.onload = () => {
+              const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', 0.84));
+            };
+            img.onerror = () => resolve(dataUrl);
+            img.src = dataUrl;
+          })
+          .catch(reject);
+      });
+
+    const addFilesToBookingQueue = async (fileList) => {
+      const incoming = Array.from(fileList || []);
+      if (incoming.length === 0) return;
+
+      for (const file of incoming) {
+        if (queuedBookingFiles.length >= 15) {
+          showToast('單次最多可同時排入 15 個檔案', true);
+          break;
+        }
+        const nameLower = (file.name || '').toLowerCase();
+        const isPdf = file.type === 'application/pdf' || nameLower.endsWith('.pdf');
+        const isImage = file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif|heic|heif)$/i.test(nameLower);
+        const isText = file.type.startsWith('text/') || /\.(txt|html|htm|eml|md|csv)$/i.test(nameLower);
+
+        if (!isPdf && !isImage && !isText) {
+          showToast(`不支援的檔案格式：${file.name}（請使用圖片、PDF 或文字檔）`, true);
+          continue;
+        }
+        if (isPdf && file.size > 14 * 1024 * 1024) {
+          showToast(`PDF「${file.name}」超過 14MB，請壓縮後再上傳`, true);
+          continue;
+        }
+
+        try {
+          if (isImage) {
+            const jpegDataUrl = await compressImageFileToJpeg(file);
+            queuedBookingFiles.push({
+              id: `bf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              name: file.name,
+              size: file.size,
+              kind: 'image',
+              mimeType: 'image/jpeg',
+              dataBase64: jpegDataUrl,
+              textContent: '',
+              previewUrl: jpegDataUrl,
+              status: 'pending',
+              statusNote: ''
+            });
+          } else if (isPdf) {
+            const pdfDataUrl = await readFileAsDataUrl(file);
+            queuedBookingFiles.push({
+              id: `bf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              name: file.name,
+              size: file.size,
+              kind: 'pdf',
+              mimeType: 'application/pdf',
+              dataBase64: pdfDataUrl,
+              textContent: '',
+              previewUrl: '',
+              status: 'pending',
+              statusNote: ''
+            });
+          } else {
+            const txt = await readFileAsText(file);
+            queuedBookingFiles.push({
+              id: `bf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              name: file.name,
+              size: file.size,
+              kind: 'text',
+              mimeType: 'text/plain',
+              dataBase64: '',
+              textContent: txt,
+              previewUrl: '',
+              status: 'pending',
+              statusNote: ''
+            });
+          }
+        } catch (err) {
+          showToast(err.message || `讀取 ${file.name} 失敗`, true);
+        }
+      }
+      renderQueuedBookingFiles();
+    };
+
     const openUniversalBookingImport = (presetHint = 'auto') => {
-      pendingHotelScreenshotBase64 = '';
+      queuedBookingFiles = [];
       selectedBookingTypeHint = presetHint;
       document.getElementById('hotelRawTextInput').value = '';
       document.getElementById('hotelScreenshotPreviewWrap')?.classList.add('hidden');
-      document.getElementById('hotelScreenshotBtnLabel').textContent = '選擇訂單／車票／訂位截圖（可拍照或選相簿）';
+      document.getElementById('bookingImportProgressWrap')?.classList.add('hidden');
+      renderQueuedBookingFiles();
       document.querySelectorAll('.booking-hint-btn').forEach((b) => {
         const active = b.dataset.bookingHint === selectedBookingTypeHint;
         b.classList.toggle('bg-[#162238]', active);
@@ -4605,65 +4776,153 @@
     document.getElementById('hotelAiImportModal')?.addEventListener('click', (e) => {
       if (e.target.id === 'hotelAiImportModal') closeHotelImport();
     });
-    document.getElementById('btnPickHotelScreenshot')?.addEventListener('click', () => {
+
+    const pickDropBtn = document.getElementById('btnPickHotelScreenshot');
+    pickDropBtn?.addEventListener('click', () => {
       document.getElementById('hotelScreenshotInput')?.click();
     });
+    pickDropBtn?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      pickDropBtn.classList.add('!border-[#c59b4e]', '!bg-[#fbf4e4]', 'scale-[1.01]');
+    });
+    pickDropBtn?.addEventListener('dragleave', () => {
+      pickDropBtn.classList.remove('!border-[#c59b4e]', '!bg-[#fbf4e4]', 'scale-[1.01]');
+    });
+    pickDropBtn?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      pickDropBtn.classList.remove('!border-[#c59b4e]', '!bg-[#fbf4e4]', 'scale-[1.01]');
+      if (e.dataTransfer?.files?.length) {
+        addFilesToBookingQueue(e.dataTransfer.files);
+      }
+    });
+
     document.getElementById('hotelScreenshotInput')?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingHotelScreenshotBase64 = canvas.toDataURL('image/jpeg', 0.85);
-          document.getElementById('hotelScreenshotPreviewImg').src = pendingHotelScreenshotBase64;
-          document.getElementById('hotelScreenshotPreviewWrap')?.classList.remove('hidden');
-          document.getElementById('hotelScreenshotBtnLabel').textContent = `已選取：${file.name}（點此更換）`;
-        };
-        img.src = String(reader.result);
-      };
-      reader.readAsDataURL(file);
+      addFilesToBookingQueue(e.target.files);
       e.target.value = '';
     });
+
+    document.getElementById('btnClearBookingFiles')?.addEventListener('click', () => {
+      queuedBookingFiles = [];
+      renderQueuedBookingFiles();
+    });
+
+    document.getElementById('bookingFilesList')?.addEventListener('click', (e) => {
+      const rem = e.target.closest('[data-remove-booking-file]');
+      if (!rem) return;
+      queuedBookingFiles.splice(Number(rem.dataset.removeBookingFile), 1);
+      renderQueuedBookingFiles();
+    });
+
     document.getElementById('hotelAiImportForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const rawText = document.getElementById('hotelRawTextInput').value.trim();
       const addToTimeline = document.getElementById('hotelAddToTimelineCheck').checked;
-      if (!pendingHotelScreenshotBase64 && !rawText) {
-        return showToast('請上傳訂單／票券截圖或貼上確認文字', true);
+      if (queuedBookingFiles.length === 0 && !rawText) {
+        return showToast('請選取至少 1 份 PDF／圖片／文字檔，或貼上訂單確認文字', true);
       }
+
       const btn = document.getElementById('btnSubmitHotelAiImport');
+      const progWrap = document.getElementById('bookingImportProgressWrap');
+      const progText = document.getElementById('bookingImportProgressText');
+      const progBar = document.getElementById('bookingImportProgressBar');
+
+      // Group files smartly: each PDF in its own crisp batch (avoids timeout/truncation), and up to 3 images/text per batch!
+      const batches = [];
+      const nonPdfBatch = [];
+      for (const f of queuedBookingFiles) {
+        if (f.kind === 'pdf') {
+          batches.push([f]);
+        } else {
+          nonPdfBatch.push(f);
+          if (nonPdfBatch.length === 3) {
+            batches.push([...nonPdfBatch]);
+            nonPdfBatch.length = 0;
+          }
+        }
+      }
+      if (nonPdfBatch.length > 0) batches.push(nonPdfBatch);
+      if (batches.length === 0) batches.push([]); // rawText-only batch
+
       btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span><span>AI 正在辨識訂單並補齊攻略與冷知識...</span>';
+      btn.innerHTML = '<span>⏳</span><span>AI 批次解析中...</span>';
+      progWrap?.classList.remove('hidden');
+
+      const allImported = [];
+      let failedBatches = 0;
+      let latestState = null;
+
       try {
-        const res = await fetch('/api/admin/bookings/import-ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageBase64: pendingHotelScreenshotBase64,
-            mimeType: 'image/jpeg',
-            rawText,
-            bookingTypeHint: selectedBookingTypeHint,
-            addToTimeline
-          })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || '解析失敗');
-        if (data.state) applyServerState(data.state, { silent: true });
-        closeHotelImport();
-        const list = Array.isArray(data.bookings) ? data.bookings : [];
-        const summary = list
-          .map((b) => `[${b.typeLabel}] ${b.title}${b.scheduledDayNum ? ` (D${b.scheduledDayNum})` : ''}`)
-          .join('、');
-        flagItineraryUpdated(`AI 匯入：${summary || '旅遊預訂'}`);
-        showToast(`✨ AI 匯入成功！共 ${list.length} 筆：${summary}`);
-      } catch (err) {
-        showToast(err.message, true);
+        for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+          const batchFiles = batches[bIdx];
+          const batchLabel = batchFiles.length > 0 ? batchFiles.map((f) => f.name).join('、') : '確認信文字';
+          if (progText) {
+            progText.textContent = `⏳ 正在解析第 ${bIdx + 1} / ${batches.length} 批：${batchLabel.slice(0, 38)}`;
+          }
+          if (progBar) {
+            progBar.style.width = `${Math.round(((bIdx + 0.25) / batches.length) * 100)}%`;
+          }
+          batchFiles.forEach((f) => {
+            f.status = 'processing';
+          });
+          renderQueuedBookingFiles();
+
+          try {
+            const res = await fetch('/api/admin/bookings/import-ai', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                files: batchFiles.map((f) => ({
+                  name: f.name,
+                  mimeType: f.mimeType,
+                  dataBase64: f.dataBase64,
+                  textContent: f.textContent
+                })),
+                rawText: bIdx === 0 ? rawText : '',
+                bookingTypeHint: selectedBookingTypeHint,
+                addToTimeline
+              })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || '解析失敗');
+            if (data.state) latestState = data.state;
+            const got = Array.isArray(data.bookings) ? data.bookings : [];
+            allImported.push(...got);
+            batchFiles.forEach((f) => {
+              f.status = 'done';
+              f.statusNote = `${got.length} 筆`;
+            });
+          } catch (err) {
+            failedBatches += 1;
+            batchFiles.forEach((f) => {
+              f.status = 'error';
+              f.statusNote = err.message;
+            });
+          }
+
+          if (progBar) {
+            progBar.style.width = `${Math.round(((bIdx + 1) / batches.length) * 100)}%`;
+          }
+          renderQueuedBookingFiles();
+        }
+
+        if (latestState) applyServerState(latestState, { silent: true });
+
+        if (allImported.length > 0) {
+          const summary = allImported
+            .slice(0, 4)
+            .map((b) => `[${b.typeLabel}] ${b.title}${b.scheduledDayNum ? ` (D${b.scheduledDayNum})` : ''}`)
+            .join('、');
+          const more = allImported.length > 4 ? ` 等共 ${allImported.length} 筆` : '';
+          flagItineraryUpdated(`AI 批次匯入 ${allImported.length} 筆預訂`);
+          if (failedBatches === 0) {
+            closeHotelImport();
+            showToast(`✨ AI 批次匯入成功！共 ${allImported.length} 筆：${summary}${more}`);
+          } else {
+            showToast(`✨ 已匯入 ${allImported.length} 筆（另有 ${failedBatches} 批失敗，請查看清單標示）`, true);
+          }
+        } else {
+          showToast('未能從上傳檔案辨識出訂單內容，請確認截圖／PDF 清晰度或貼上文字重試', true);
+        }
       } finally {
         btn.disabled = false;
         btn.innerHTML = `${ico('sparkles', 'w-4 h-4')}<span>AI 萬用辨識並一鍵匯入</span>`;

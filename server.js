@@ -59,7 +59,7 @@ const PORT = Number(process.env.PORT) || 3000;
 // 保留 rawBody 以驗證 Meta Webhook 的 X-Hub-Signature-256
 app.use(
   express.json({
-    limit: '12mb',
+    limit: '35mb',
     verify: (req, res, buf) => {
       req.rawBody = buf;
     }
@@ -793,11 +793,12 @@ async function handleUniversalBookingImport(req, res) {
       imageBase64 = '',
       mimeType = 'image/jpeg',
       rawText = '',
+      files = [],
       bookingTypeHint = 'auto',
       addToTimeline = true
     } = req.body || {};
 
-    const parsed = await parseUniversalBookingWithGemini({ imageBase64, mimeType, rawText, bookingTypeHint });
+    const parsed = await parseUniversalBookingWithGemini({ imageBase64, mimeType, rawText, files, bookingTypeHint });
     if (!parsed.ok || !Array.isArray(parsed.bookings) || parsed.bookings.length === 0) {
       return res.status(400).json({ ok: false, error: parsed.error || '未能解析出訂單或票券內容' });
     }

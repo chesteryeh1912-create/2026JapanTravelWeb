@@ -862,31 +862,52 @@ function normalizeBookingRecord(b = {}, hint = 'auto') {
   };
 }
 
-async function parseUniversalBookingWithGemini({ imageBase64 = '', mimeType = 'image/jpeg', rawText = '', bookingTypeHint = 'auto' }) {
+async function parseUniversalBookingWithGemini({ imageBase64 = '', mimeType = 'image/jpeg', rawText = '', files = [], bookingTypeHint = 'auto' }) {
   const apiKey = process.env.GEMINI_API_KEY;
   const models = getModelChain();
-  const cleanBase64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
   const cleanText = String(rawText || '').trim();
 
-  if (!cleanBase64 && !cleanText) {
-    return { ok: false, error: '請上傳訂單／票券截圖或貼上確認文字' };
+  // Normalize single legacy imageBase64 + multi-file array (images, PDFs, text/html/eml)
+  const normalizedFiles = [];
+  if (Array.isArray(files)) {
+    for (const f of files.slice(0, 12)) {
+      if (!f || typeof f !== 'object') continue;
+      const name = String(f.name || 'attachment').trim();
+      const mt = String(f.mimeType || 'application/octet-stream').trim().toLowerCase();
+      const b64 = String(f.dataBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+      const txt = String(f.textContent || '').trim();
+      if (b64 || txt) {
+        normalizedFiles.push({ name, mimeType: mt, dataBase64: b64, textContent: txt });
+      }
+    }
+  }
+  const legacyBase64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (legacyBase64 && normalizedFiles.length === 0) {
+    normalizedFiles.push({
+      name: 'screenshot.jpg',
+      mimeType: String(mimeType || 'image/jpeg').trim().toLowerCase(),
+      dataBase64: legacyBase64,
+      textContent: ''
+    });
+  }
+
+  if (normalizedFiles.length === 0 && !cleanText) {
+    return { ok: false, error: '請上傳至少 1 份訂單／票券檔案（支援多張圖片或 PDF）或貼上確認文字' };
   }
 
   if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    const type = inferBookingTypeFromText(cleanText, bookingTypeHint);
-    const detectedCity = normalizeCity(cleanText, cleanText, cleanText);
-    const dateMatches = cleanText.match(/20\d{2}[-/]\d{1,2}[-/]\d{1,2}/g) || [];
-    const d1 = dateMatches[0] ? dateMatches[0].replace(/\//g, '-') : '2026-12-25';
-    const d2 = dateMatches[1] ? dateMatches[1].replace(/\//g, '-') : type === 'hotel' ? '2026-12-27' : '';
-    const timeMatch = cleanText.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
+    const sources = normalizedFiles.length > 0
+      ? normalizedFiles.map((f) => `${f.name} ${f.textContent || ''} ${cleanText}`.trim())
+      : [cleanText];
+
     const titleFallbackMap = {
-      hotel: `${detectedCity}精選飯店（示範解析）`,
-      flight: '台北桃園 → 東京 航班（示範解析）',
-      train: `JR 新幹線往 ${detectedCity}（示範解析）`,
-      luggage: `黑貓宅急便行李寄送 → ${detectedCity}`,
-      ticket: `${detectedCity}熱門樂園／展望台電子門票`,
-      restaurant: `${detectedCity}精選預約餐廳`,
-      activity: `${detectedCity}雪國特色體驗活動`
+      hotel: (c) => `${c}精選飯店（示範解析）`,
+      flight: () => '台北桃園 → 東京 航班（示範解析）',
+      train: (c) => `JR 新幹線往 ${c}（示範解析）`,
+      luggage: (c) => `黑貓宅急便行李寄送 → ${c}`,
+      ticket: (c) => `${c}熱門樂園／展望台電子門票`,
+      restaurant: (c) => `${c}精選預約餐廳`,
+      activity: (c) => `${c}雪國特色體驗活動`
     };
     const triviaMap = {
       hotel: '日本商務與溫泉飯店多數提供免費「入住前＆退房後寄放行李」服務，報到前也能先空手開逛！',
@@ -897,29 +918,41 @@ async function parseUniversalBookingWithGemini({ imageBase64 = '', mimeType = 'i
       restaurant: '日本預約制名店非常重視準時與「不臨時放鳥（No-show）」，若行程延誤建議提早致電告知。',
       activity: '北海道與雪國冬季活動日照時間短（16:15 左右日落），預約上午場通常光線最清澈好拍！'
     };
-    const rec = normalizeBookingRecord(
-      {
-        bookingType: type,
-        title: cleanText ? cleanText.slice(0, 32) : titleFallbackMap[type],
-        city: detectedCity,
-        date: d1,
-        endDate: d2,
-        startTime: timeMatch ? timeMatch[0] : type === 'hotel' ? '15:00' : '11:00',
-        endTime: type === 'hotel' ? '11:00' : '',
-        address: `${detectedCity}市區`,
-        phone: type === 'hotel' || type === 'restaurant' ? '+81-3-0000-0000' : '',
-        bookingRef: 'DEMO-202612',
-        subInfo: type === 'train' ? '指定席 8號車 12A' : type === 'hotel' ? '雙人房（禁菸）' : type === 'luggage' ? '28吋行李箱 × 2 件' : '預約確認單',
-        platform: type === 'train' ? 'えきねっと / JR' : type === 'luggage' ? '黑貓宅急便' : '預訂確認單',
-        route: type === 'flight' ? 'TPE 台北桃園 → NRT 東京成田' : type === 'train' ? `東京 → ${detectedCity}` : '',
-        direction: type === 'flight' ? (/回程|2027-01/.test(cleanText) ? '回程' : '去程') : '',
-        tips: ['請提前 15 分鐘抵達現場並備妥預約編號／QR Code 截圖', '已由 AI 自動補齊實用攻略與小密技'],
-        trivia: triviaMap[type],
-        note: '本地示範模式解析結果'
-      },
-      bookingTypeHint
-    );
-    return { ok: true, bookings: [rec], modelUsed: 'local-universal-demo' };
+
+    const demoBookings = sources.map((srcText, idx) => {
+      const fMeta = normalizedFiles[idx];
+      const type = inferBookingTypeFromText(srcText, bookingTypeHint);
+      const detectedCity = normalizeCity(srcText, srcText, srcText);
+      const dateMatches = srcText.match(/20\d{2}[-/]\d{1,2}[-/]\d{1,2}/g) || [];
+      const d1 = dateMatches[0] ? dateMatches[0].replace(/\//g, '-') : '2026-12-25';
+      const d2 = dateMatches[1] ? dateMatches[1].replace(/\//g, '-') : type === 'hotel' ? '2026-12-27' : '';
+      const timeMatch = srcText.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
+      const cleanName = fMeta ? fMeta.name.replace(/\.[^.]+$/, '') : '';
+      const rawLabel = (cleanText || cleanName || '').slice(0, 32);
+      return normalizeBookingRecord(
+        {
+          bookingType: type,
+          title: rawLabel || titleFallbackMap[type](detectedCity),
+          city: detectedCity,
+          date: d1,
+          endDate: d2,
+          startTime: timeMatch ? timeMatch[0] : type === 'hotel' ? '15:00' : '11:00',
+          endTime: type === 'hotel' ? '11:00' : '',
+          address: `${detectedCity}市區`,
+          phone: type === 'hotel' || type === 'restaurant' ? '+81-3-0000-0000' : '',
+          bookingRef: `DEMO-${202612 + idx}`,
+          subInfo: type === 'train' ? '指定席 8號車 12A' : type === 'hotel' ? '雙人房（禁菸）' : type === 'luggage' ? '28吋行李箱 × 2 件' : '預約確認單',
+          platform: fMeta?.mimeType === 'application/pdf' ? 'PDF 憑證' : type === 'train' ? 'えきねっと / JR' : type === 'luggage' ? '黑貓宅急便' : '預訂確認單',
+          route: type === 'flight' ? 'TPE 台北桃園 → NRT 東京成田' : type === 'train' ? `東京 → ${detectedCity}` : '',
+          direction: type === 'flight' ? (/回程|2027-01/.test(srcText) ? '回程' : '去程') : '',
+          tips: ['請提前 15 分鐘抵達現場並備妥預約編號／QR Code 截圖', '已由 AI 自動補齊實用攻略與小密技'],
+          trivia: triviaMap[type],
+          note: fMeta ? `來源檔案：${fMeta.name}` : '本地示範模式解析結果'
+        },
+        bookingTypeHint
+      );
+    });
+    return { ok: true, bookings: demoBookings, modelUsed: 'local-universal-demo' };
   }
 
   const trimmedKey = apiKey.trim();
@@ -929,22 +962,27 @@ async function parseUniversalBookingWithGemini({ imageBase64 = '', mimeType = 'i
   );
 
   const hintNote = bookingTypeHint && bookingTypeHint !== 'auto'
-    ? `使用者指定的訂單類型提示為：${bookingTypeHint}（若內容明顯不符再以實際內容為準）。`
-    : '請自動辨識這張截圖／文字屬於哪一種旅遊預訂類型。';
+    ? `使用者指定的訂單類型提示為：${bookingTypeHint}（若檔案內容明顯屬於其他類型請以實際內容為準）。`
+    : '請自動辨識每一份檔案或文字屬於哪一種旅遊預訂類型。';
 
   const instruction = `你是「ReelsTrip AI 旅拾手帖」的日本旅遊萬用訂單解析專家兼資深導遊。
 ${hintNote}
+本次使用者可能同時上傳【多個檔案（包含多頁 PDF 電子機票／訂房憑證／JR 車票／門票憑證、多張圖片截圖或純文字檔）】。
+重要規則：
+1. 請逐一完整閱讀「所有」附加的 PDF 頁面、圖片與文字檔，將每一筆不同的訂單／車票／航班／訂位都拆成 bookings 陣列中的獨立物件，絕不可漏掉任何一筆！
+2. 如果多張連續截圖屬於「同一筆訂單」的不同段落（例如上下兩張截圖），請自動合併成同一筆完整物件，不要重複建立。
+
 支援的所有訂單與票券類型（bookingType 必須為以下 7 種之一）：
 - "hotel"：住宿飯店／溫泉旅館／民宿訂單（Agoda、Booking、樂天、Jalan、Airbnb、官網等）
-- "flight"：航班機票行程（星宇、長榮、華航、JAL、ANA、廉航電子機票等）
+- "flight"：航班機票行程（星宇、長榮、華航、JAL、ANA、廉航電子機票等；若同一份 PDF 含去程＋回程，請拆成 2 筆 flight 物件！）
 - "train"：車票／JR／新幹線／特急指定席／鐵路周遊券（えきねっと、SmartEX、Klook JR Pass 等）
 - "luggage"：行李寄送／宅急便／機場配送（黑貓 Yamato、佐川、Airporter、飯店代寄單等）
 - "ticket"：樂園門票／展望台／美術館／展覽電子票（迪士尼、USJ、SHIBUYA SKY、teamLab 等）
 - "restaurant"：餐廳訂位確認單（Tabelog、TableCheck、Omakase、HotPepper、官網預約等）
 - "activity"：活動／課程／租借／包車／一日遊預約（滑雪課、雪具租借、和服、KKday、Klook 等）
 
-請從提供的截圖或文字中，萃取出 1 筆或多筆預訂資料，並主動以你對日本旅遊的豐富知識「補充交通出口、實戰小密技 tips 與一則有趣的冷知識／在地小故事 trivia」。
-本次旅程日期範圍為 2026-12-22 至 2027-01-02（若截圖沒寫年份，請依此區間合理推斷 YYYY-MM-DD）。
+請主動以你對日本旅遊的豐富知識「補充交通出口、實戰小密技 tips 與一則有趣的冷知識／在地小故事 trivia」。
+本次旅程日期範圍為 2026-12-22 至 2027-01-02（若檔案沒寫年份，請依此區間合理推斷 YYYY-MM-DD）。
 請回傳純 JSON：
 {
   "bookings": [
@@ -978,9 +1016,23 @@ ${hintNote}
 ${cleanText ? `\n使用者補充或貼上的文字：\n${cleanText}` : ''}`;
 
   const parts = [{ text: instruction }];
-  if (cleanBase64) {
-    parts.push({ inlineData: { mimeType: mimeType || 'image/jpeg', data: cleanBase64 } });
-  }
+  normalizedFiles.forEach((f, idx) => {
+    if (f.textContent) {
+      parts.push({
+        text: `\n--- 附件檔案 ${idx + 1}「${f.name}」文字內容 ---\n${f.textContent.slice(0, 15000)}`
+      });
+    } else if (f.dataBase64) {
+      parts.push({
+        text: `\n--- 附件檔案 ${idx + 1}「${f.name}」（類型：${f.mimeType}）---`
+      });
+      parts.push({
+        inlineData: {
+          mimeType: f.mimeType || 'image/jpeg',
+          data: f.dataBase64
+        }
+      });
+    }
+  });
 
   for (const model of models) {
     let attempt = 0;
