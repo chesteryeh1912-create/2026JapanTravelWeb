@@ -99,6 +99,23 @@
       )
       .join('');
 
+    const user = state.currentUser;
+    const personalProfileHtml =
+      user && user.role === 'traveler' && (user.flightSeat || user.roomInfo || user.passInfo || user.personalNote)
+        ? `
+          <section class="print-avoid-break p-4 rounded-2xl border-2 border-[#c59b4e] bg-[#fffdf6] space-y-2 text-xs">
+            <div class="text-[10px] font-black tracking-widest uppercase text-[#a87e34]">PERSONAL PASS · 個人專屬資訊</div>
+            <h3 class="text-base font-black text-[#162238]">🪪 ${esc(user.displayName)} 的專屬旅程檔案</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-700">
+              ${user.flightSeat ? `<div><strong>✈️ 座位／機票：</strong>${esc(user.flightSeat)}</div>` : ''}
+              ${user.roomInfo ? `<div><strong>🏨 住宿房型：</strong>${esc(user.roomInfo)}</div>` : ''}
+              ${user.passInfo ? `<div class="sm:col-span-2"><strong>🎫 個人票券：</strong>${esc(user.passInfo)}</div>` : ''}
+              ${user.personalNote ? `<div class="sm:col-span-2 text-[#75541a]"><strong>📝 專屬提醒：</strong>${esc(user.personalNote)}</div>` : ''}
+            </div>
+          </section>
+        `
+        : '';
+
     const vaultHtml = opts.includeVault
       ? `
         <section class="print-page-break space-y-4">
@@ -441,6 +458,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">${tocHtml}</div>
       </section>
 
+      ${personalProfileHtml}
       ${vaultHtml}
       ${weatherHtml}
 

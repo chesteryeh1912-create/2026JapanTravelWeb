@@ -23,6 +23,11 @@
     recentWebhooks: [],
     weatherCities: [],
     chatHistory: [],
+    currentUser: null,
+    adminUsers: [],
+    appBooted: false,
+    pollTimerId: null,
+    clockTimerId: null,
     meta: {
       igHandle: '@2026_jp_',
       hasGeminiKey: false,
@@ -54,6 +59,93 @@
   let leafletMap = null;
   let mapLayerGroup = null;
   let mapMarkersById = {};
+
+  function isAdmin() {
+    return appState.currentUser?.role === 'admin';
+  }
+
+  function showAuthGate(errorMsg = '') {
+    document.getElementById('appShell')?.classList.add('hidden');
+    document.getElementById('authGateScreen')?.classList.remove('hidden');
+    const errEl = document.getElementById('authErrorMsg');
+    if (errEl) {
+      errEl.textContent = errorMsg;
+      errEl.classList.toggle('hidden', !errorMsg);
+    }
+  }
+
+  function applyRoleUI(user) {
+    appState.currentUser = user;
+    const admin = user?.role === 'admin';
+    document.body.classList.toggle('role-admin', admin);
+    document.body.classList.toggle('role-traveler', !admin);
+
+    const navGrid = document.getElementById('mobileBottomNavGrid');
+    if (navGrid) {
+      navGrid.classList.toggle('grid-cols-5', admin);
+      navGrid.classList.toggle('grid-cols-3', !admin);
+    }
+
+    const timelineCol = document.getElementById('plannerTimelineColumn');
+    const mapCol = document.getElementById('plannerMapColumn');
+    if (timelineCol && mapCol) {
+      timelineCol.classList.toggle('lg:col-span-5', admin);
+      timelineCol.classList.toggle('xl:col-span-5', admin);
+      timelineCol.classList.toggle('lg:col-span-7', !admin);
+      timelineCol.classList.toggle('xl:col-span-7', !admin);
+      mapCol.classList.toggle('lg:col-span-4', admin);
+      mapCol.classList.toggle('xl:col-span-4', admin);
+      mapCol.classList.toggle('lg:col-span-5', !admin);
+      mapCol.classList.toggle('xl:col-span-5', !admin);
+    }
+
+    const startIn = document.getElementById('dayStartTimeInput');
+    const endIn = document.getElementById('dayEndTimeInput');
+    if (startIn) startIn.disabled = !admin;
+    if (endIn) endIn.disabled = !admin;
+
+    const roleIcon = document.getElementById('headerUserRoleIcon');
+    const userName = document.getElementById('headerUserName');
+    if (roleIcon) roleIcon.textContent = admin ? '👑' : '🧳';
+    if (userName) userName.textContent = user?.displayName || user?.username || (admin ? '管理者' : '旅行者');
+
+    renderTravelerProfileCard();
+  }
+
+  function renderTravelerProfileCard() {
+    const card = document.getElementById('travelerProfileCard');
+    if (!card) return;
+    const user = appState.currentUser;
+    if (!user || user.role === 'admin') {
+      card.innerHTML = '';
+      return;
+    }
+
+    const hasDetails = user.flightSeat || user.roomInfo || user.passInfo || user.personalNote;
+    card.innerHTML = `
+      <div class="bg-[#fbf4e4] border-b border-[#c59b4e]/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black">🧳 旅行者唯讀模式</span>
+          <span class="text-xs sm:text-sm font-black text-[#141c2b]">嗨，${escapeHtml(user.displayName)}！歡迎檢視您的專屬行程</span>
+        </div>
+        <button type="button" id="btnJumpPersonalChecklist" class="px-2.5 py-1 rounded-lg bg-white border border-[#c59b4e]/50 text-[11px] font-extrabold text-[#8a621c]">🎒 我的打包清單 →</button>
+      </div>
+      ${
+        hasDetails
+          ? `<div class="p-3.5 sm:p-4 bg-white grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
+              ${user.flightSeat ? `<div class="p-2.5 rounded-xl bg-[#f7f6f1]"><strong>✈️ 我的座位／機票：</strong>${escapeHtml(user.flightSeat)}</div>` : ''}
+              ${user.roomInfo ? `<div class="p-2.5 rounded-xl bg-[#f7f6f1]"><strong>🏨 我的房型／同房：</strong>${escapeHtml(user.roomInfo)}</div>` : ''}
+              ${user.passInfo ? `<div class="sm:col-span-2 p-2.5 rounded-xl bg-[#f7f6f1]"><strong>🎫 個人票券與預約：</strong>${escapeHtml(user.passInfo)}</div>` : ''}
+              ${user.personalNote ? `<div class="sm:col-span-2 p-2.5 rounded-xl bg-[#fbf4e4]/70 text-[#75541a] font-semibold"><strong>📝 給您的專屬提醒：</strong>${escapeHtml(user.personalNote)}</div>` : ''}
+            </div>`
+          : `<div class="px-4 py-2.5 bg-white text-xs text-slate-500">本介面為旅行者隨身手帖（不可更動主行程），可即時查看行程、路線導航、AI 導遊問答、個人打包清單與匯出離線旅行書。</div>`
+      }
+    `;
+    document.getElementById('btnJumpPersonalChecklist')?.addEventListener('click', () => {
+      switchTab('guide');
+      switchGuidePanel('vault');
+    });
+  }
 
   // =========================================================================
   // Helpers
@@ -555,9 +647,9 @@
   function applyServerState(data, { silent = false } = {}) {
     if (!data) return;
 
-    // Anti-Wipe Guard: if Render restarted with a fresh ephemeral default seed while this device has a real user backup, restore it automatically!
-    const localBackup = loadLocalBackup();
-    if (data.isSeedState === true && localBackup && !appState.saving) {
+    // Anti-Wipe Guard (Admin only): if Render restarted with a fresh ephemeral default seed while admin device has a real user backup, restore it automatically!
+    const localBackup = isAdmin() ? loadLocalBackup() : null;
+    if (isAdmin() && data.isSeedState === true && localBackup && !appState.saving) {
       appState.items = localBackup.items;
       appState.days = localBackup.days;
       if (localBackup.tripMeta) appState.tripMeta = { ...appState.tripMeta, ...localBackup.tripMeta };
@@ -581,10 +673,11 @@
     if (Array.isArray(data.checklist)) appState.checklist = data.checklist;
     if (Array.isArray(data.expenses)) appState.expenses = data.expenses;
     appState.recentWebhooks = Array.isArray(data.recentWebhooks) ? data.recentWebhooks : [];
+    if (data.currentUser) applyRoleUI(data.currentUser);
     if (data.meta) appState.meta = data.meta;
 
     syncItemsWithDays();
-    if (data.isSeedState !== true) {
+    if (isAdmin() && data.isSeedState !== true) {
       saveLocalBackup(appState);
     }
     syncBookInputsFromState();
@@ -604,6 +697,10 @@
 
     try {
       const res = await fetch('/api/state', { cache: 'no-store' });
+      if (res.status === 401) {
+        showAuthGate('登入階段已過期，請重新登入');
+        return;
+      }
       if (!res.ok) return;
       const data = await res.json();
       if (!silent || data.version !== appState.version) {
@@ -617,6 +714,10 @@
   }
 
   async function persistState(toastMsg = '') {
+    if (!isAdmin()) {
+      showToast('目前為旅行者唯讀模式，僅管理者可編輯行程', true);
+      return;
+    }
     syncItemsWithDays();
     saveLocalBackup(appState);
     appState.saving = true;
@@ -646,6 +747,24 @@
       showToast('雲端同步失敗，請稍後重試', true);
     } finally {
       appState.saving = false;
+    }
+  }
+
+  async function persistChecklistChange(toastMsg = '') {
+    if (isAdmin()) {
+      return persistState(toastMsg);
+    }
+    renderVaultAndChecklist();
+    try {
+      const res = await fetch('/api/traveler/checklist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checklist: appState.checklist })
+      });
+      if (!res.ok) throw new Error('儲存個人清單失敗');
+      if (toastMsg) showToast(toastMsg);
+    } catch (err) {
+      showToast(err.message || '儲存失敗', true);
     }
   }
 
@@ -777,6 +896,9 @@
   // Navigation & Mode Switching
   // =========================================================================
   function switchTab(tabName) {
+    if (!isAdmin() && (tabName === 'inbox' || tabName === 'instagram')) {
+      tabName = 'planner';
+    }
     appState.ui.activeTab = tabName;
     ['planner', 'inbox', 'guide', 'book', 'instagram'].forEach((name) => {
       document.getElementById(`tab-${name}`)?.classList.toggle('hidden', name !== tabName);
@@ -1461,16 +1583,17 @@
           ? `<div class="mt-2 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-1.5">⚠️ 指定時間 ${escapeHtml(s.customStartTime)} 與前站重疊，請調整順序或停留時間</div>`
           : '';
 
+        const adminMode = isAdmin();
         return `
           ${transitHtml}
           ${nowDividerHtml}
           <article
-            draggable="true"
+            draggable="${adminMode ? 'true' : 'false'}"
             data-drag-type="timeline-spot"
             data-spot-id="${escapeHtml(s.id)}"
             data-day-id="${escapeHtml(day.id)}"
             data-index="${idx}"
-            class="draggable-card timeline-item rounded-2xl border ${
+            class="${adminMode ? 'draggable-card' : ''} timeline-item rounded-2xl border ${
               isNowActive
                 ? 'now-live-card'
                 : isNowNext
@@ -1505,15 +1628,19 @@
                         : 'bg-[#162238] text-[#edd6a3]'
                   }"
                 >${isVisited ? '✓' : idx + 1}</button>
-                <button
-                  type="button"
-                  data-action="toggle-visited"
-                  data-spot-id="${escapeHtml(s.id)}"
-                  title="標記已造訪打卡"
-                  class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    isVisited ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                  }"
-                >${isVisited ? '已逛' : '打卡'}</button>
+                ${
+                  adminMode
+                    ? `<button
+                        type="button"
+                        data-action="toggle-visited"
+                        data-spot-id="${escapeHtml(s.id)}"
+                        title="標記已造訪打卡"
+                        class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                          isVisited ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                        }"
+                      >${isVisited ? '已逛' : '打卡'}</button>`
+                    : ''
+                }
               </div>
 
               <!-- Content -->
@@ -1529,11 +1656,15 @@
                     ${s.bookingRef ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">#${escapeHtml(s.bookingRef)}</span>` : ''}
                   </div>
 
-                  <!-- Quick Reorder Arrows -->
-                  <div class="flex items-center gap-1">
-                    <button type="button" data-action="move-up" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white text-xs font-black disabled:opacity-30">↑</button>
-                    <button type="button" data-action="move-down" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === tl.entries.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white text-xs font-black disabled:opacity-30">↓</button>
-                  </div>
+                  <!-- Quick Reorder Arrows (Admin Only) -->
+                  ${
+                    adminMode
+                      ? `<div class="flex items-center gap-1">
+                          <button type="button" data-action="move-up" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white text-xs font-black disabled:opacity-30">↑</button>
+                          <button type="button" data-action="move-down" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === tl.entries.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white text-xs font-black disabled:opacity-30">↓</button>
+                        </div>`
+                      : ''
+                  }
                 </div>
 
                 <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(s.id)}" class="text-left block w-full mt-1.5 group">
@@ -1556,12 +1687,16 @@
                   <div class="flex flex-wrap items-center gap-1.5">
                     <a href="${buildGoogleMapsSpotUrl(s)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-[#162238] text-[#edd6a3] text-[11px] font-extrabold">🗺️ 導航</a>
                     <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-xl bg-[#fbf4e4] text-[#8f6823] text-[11px] font-extrabold">🚕 司機卡</button>
-                    <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-extrabold">✏️ 編輯</button>
+                    <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-extrabold">${adminMode ? '✏️ 編輯' : '📖 詳細攻略'}</button>
                   </div>
-                  <div class="flex items-center gap-1">
-                    <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(s.id)}" class="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600">換日</button>
-                    <button type="button" data-action="unschedule-spot" data-spot-id="${escapeHtml(s.id)}" class="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-amber-50">↩ 移回</button>
-                  </div>
+                  ${
+                    adminMode
+                      ? `<div class="flex items-center gap-1">
+                          <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(s.id)}" class="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600">換日</button>
+                          <button type="button" data-action="unschedule-spot" data-spot-id="${escapeHtml(s.id)}" class="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-amber-50">↩ 移回</button>
+                        </div>`
+                      : ''
+                  }
                 </div>
               </div>
             </div>
@@ -1584,19 +1719,19 @@
                 .map(
                   (e, i) => `
                   <div
-                    draggable="true"
+                    draggable="${isAdmin() ? 'true' : 'false'}"
                     data-drag-type="overview-spot"
                     data-spot-id="${escapeHtml(e.spot.id)}"
                     data-day-id="${escapeHtml(day.id)}"
                     data-index="${i}"
-                    class="draggable-card overview-spot-item flex items-center gap-2 p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/80 text-xs"
+                    class="${isAdmin() ? 'draggable-card' : ''} overview-spot-item flex items-center gap-2 p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/80 text-xs"
                   >
                     <span class="w-5 h-5 rounded-full bg-[#162238] text-[#edd6a3] font-black text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
                     <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(e.spot.id)}" class="min-w-0 flex-1 text-left">
                       <div class="font-mono text-[10px] font-extrabold text-[#a87e34]">${e.startLabel}–${e.endLabel}</div>
                       <div class="font-extrabold text-[#141c2b] truncate">${escapeHtml(e.spot.title)}</div>
                     </button>
-                    <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(e.spot.id)}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-600">換日</button>
+                    ${isAdmin() ? `<button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(e.spot.id)}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-600">換日</button>` : ''}
                   </div>
                 `
                 )
@@ -1612,7 +1747,7 @@
                 </div>
                 <div class="text-[11px] text-slate-300 mt-0.5">${day.startTime}–${tl.finishLabel} · ${day.spots.length} 站 ${tl.isOvertime ? '· ⚠️ 超時' : ''}</div>
               </div>
-              <button type="button" data-action="open-single-day" data-day-id="${escapeHtml(day.id)}" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-[#c59b4e] hover:text-[#121a2a] text-[#edd6a3] text-[11px] font-extrabold transition">編輯 →</button>
+              <button type="button" data-action="open-single-day" data-day-id="${escapeHtml(day.id)}" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-[#c59b4e] hover:text-[#121a2a] text-[#edd6a3] text-[11px] font-extrabold transition">${isAdmin() ? '編輯 →' : '查看 →'}</button>
             </div>
             <div class="p-3 space-y-2 flex-1">${spotsHtml}</div>
           </div>
@@ -2097,7 +2232,7 @@
                 <div class="font-black text-[#141c2b]">${formatYen(r.amountJpy)}</div>
                 <div class="text-[10px] text-slate-500">${formatTwd(r.amountJpy)}</div>
               </div>
-              ${r.isManual ? `<button type="button" data-action="delete-expense" data-expense-id="${escapeHtml(r.id)}" class="w-6 h-6 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 font-bold">×</button>` : ''}
+              ${r.isManual && isAdmin() ? `<button type="button" data-action="delete-expense" data-expense-id="${escapeHtml(r.id)}" class="w-6 h-6 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 font-bold">×</button>` : ''}
             </div>
           </div>
         `;
@@ -2434,13 +2569,14 @@
       .map((t) => `<li class="text-xs text-[#6e4f19] leading-relaxed">✦ ${escapeHtml(t)}</li>`)
       .join('');
 
+    const adminMode = isAdmin();
     document.getElementById('spotDetailBody').innerHTML = `
       <!-- Top Action Bar -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div class="grid grid-cols-2 ${adminMode ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-2">
         <a href="${buildGoogleMapsSpotUrl(spot)}" target="_blank" rel="noopener noreferrer" class="btn-indigo py-2.5 rounded-xl text-xs text-center">🗺️ Google 導航</a>
         <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(spot.id)}" class="btn-gold py-2.5 rounded-xl text-xs">🚕 司機大字卡</button>
         <button type="button" data-copy-addr="${escapeHtml(spot.address || spot.title)}" class="btn-soft py-2.5 rounded-xl text-xs">📋 複製地址</button>
-        <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(spot.id)}" class="btn-soft py-2.5 rounded-xl text-xs">🗓️ ${scheduledDay ? `換日 (D${scheduledDay.dayNum})` : '排入日期'}</button>
+        ${adminMode ? `<button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(spot.id)}" class="btn-soft py-2.5 rounded-xl text-xs">🗓️ ${scheduledDay ? `換日 (D${scheduledDay.dayNum})` : '排入日期'}</button>` : ''}
       </div>
 
       <!-- Full Guide Info -->
@@ -2449,55 +2585,62 @@
         <div><strong>🚇 交通方式：</strong>${escapeHtml(spot.transitTip || '-')}</div>
         <div><strong>🕒 營業時間：</strong>${escapeHtml(spot.openHours || '-')}</div>
         <div><strong>✨ 景點亮點：</strong>${escapeHtml(spot.note || '-')}</div>
+        ${Number(spot.estimatedCostJpy) > 0 ? `<div><strong>💴 預估花費：</strong>${formatYen(spot.estimatedCostJpy)}（約 ${formatTwd(spot.estimatedCostJpy)}）</div>` : ''}
+        ${spot.bookingRef ? `<div><strong>🎫 預約編號：</strong><span class="font-mono font-bold text-emerald-700">${escapeHtml(spot.bookingRef)}</span></div>` : ''}
+        ${spot.userMemo ? `<div><strong>📝 行程備註：</strong>${escapeHtml(spot.userMemo)}</div>` : ''}
         ${spot.reelUrl ? `<div><strong>🎬 原始 Reels：</strong><a href="${escapeHtml(spot.reelUrl)}" target="_blank" rel="noopener" class="text-[#a87e34] font-bold underline">開啟 Instagram ↗</a></div>` : ''}
       </div>
 
       ${tipsHtml ? `<div class="p-3.5 rounded-2xl bg-[#fbf4e4]/75 border border-[#c59b4e]/35 space-y-1.5"><div class="text-xs font-black text-[#8a621c]">Reels 攻略重點</div><ul class="space-y-1">${tipsHtml}</ul></div>` : ''}
 
-      <!-- Quick Editable Form -->
-      <form id="spotEditForm" data-edit-spot-id="${escapeHtml(spot.id)}" class="space-y-3 pt-2 border-t border-slate-100">
-        <div class="text-xs font-black text-[#162238]">✏️ 調整排程參數、預算與訂位備忘</div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-500 mb-1">停留時長（點選快調）</label>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${[0.5, 1, 1.5, 2, 2.5, 3]
-              .map(
-                (h) => `
-                <button type="button" data-quick-dur="${h}" class="quick-dur-btn px-3 py-1.5 rounded-xl text-xs font-extrabold ${
-                  Number(spot.duration) === h ? 'bg-[#162238] text-[#edd6a3]' : 'bg-[#f4f3ee] text-slate-700'
-                }">${h}h</button>
-              `
-              )
-              .join('')}
-            <input id="editSpotDuration" type="number" step="0.5" min="0.5" max="10" value="${spot.duration}" class="w-16 px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-black text-center" />
-          </div>
-        </div>
+      ${
+        adminMode
+          ? `<!-- Quick Editable Form (Admin Only) -->
+            <form id="spotEditForm" data-edit-spot-id="${escapeHtml(spot.id)}" class="space-y-3 pt-2 border-t border-slate-100">
+              <div class="text-xs font-black text-[#162238]">✏️ 調整排程參數、預算與訂位備忘</div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">停留時長（點選快調）</label>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${[0.5, 1, 1.5, 2, 2.5, 3]
+                    .map(
+                      (h) => `
+                      <button type="button" data-quick-dur="${h}" class="quick-dur-btn px-3 py-1.5 rounded-xl text-xs font-extrabold ${
+                        Number(spot.duration) === h ? 'bg-[#162238] text-[#edd6a3]' : 'bg-[#f4f3ee] text-slate-700'
+                      }">${h}h</button>
+                    `
+                    )
+                    .join('')}
+                  <input id="editSpotDuration" type="number" step="0.5" min="0.5" max="10" value="${spot.duration}" class="w-16 px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-black text-center" />
+                </div>
+              </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 mb-1">鎖定開始時間（選填）</label>
-            <input id="editSpotCustomTime" type="time" value="${escapeHtml(spot.customStartTime || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 mb-1">預估花費（日圓 ¥）</label>
-            <input id="editSpotCost" type="number" inputmode="numeric" min="0" step="100" value="${escapeHtml(spot.estimatedCostJpy || '')}" placeholder="例：2500" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 mb-1">預約確認編號</label>
-            <input id="editSpotBookingRef" type="text" value="${escapeHtml(spot.bookingRef || '')}" placeholder="例：RES-8821" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
-          </div>
-        </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">鎖定開始時間（選填）</label>
+                  <input id="editSpotCustomTime" type="time" value="${escapeHtml(spot.customStartTime || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">預估花費（日圓 ¥）</label>
+                  <input id="editSpotCost" type="number" inputmode="numeric" min="0" step="100" value="${escapeHtml(spot.estimatedCostJpy || '')}" placeholder="例：2500" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">預約確認編號</label>
+                  <input id="editSpotBookingRef" type="text" value="${escapeHtml(spot.bookingRef || '')}" placeholder="例：RES-8821" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
+                </div>
+              </div>
 
-        <div>
-          <label class="block text-[11px] font-bold text-slate-500 mb-1">個人旅遊筆記（會一併印在旅行書）</label>
-          <textarea id="editSpotMemo" rows="2" placeholder="例：已預訂 18:00 靠窗席、記得帶護照免稅..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">${escapeHtml(spot.userMemo || '')}</textarea>
-        </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">個人旅遊筆記（會一併印在旅行書）</label>
+                <textarea id="editSpotMemo" rows="2" placeholder="例：已預訂 18:00 靠窗席、記得帶護照免稅..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">${escapeHtml(spot.userMemo || '')}</textarea>
+              </div>
 
-        <div class="flex items-center justify-between gap-2 pt-2">
-          <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(spot.id)}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50">🗑️ 刪除此景點</button>
-          <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">儲存修改</button>
-        </div>
-      </form>
+              <div class="flex items-center justify-between gap-2 pt-2">
+                <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(spot.id)}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50">🗑️ 刪除此景點</button>
+                <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">儲存修改</button>
+              </div>
+            </form>`
+          : `<div class="text-center text-[11px] text-slate-400 pt-2 border-t border-slate-100">🧳 旅行者唯讀模式 · 如需調整行程請通知管理者</div>`
+      }
     `;
 
     document.getElementById('spotDetailSheet').classList.remove('hidden');
@@ -2732,6 +2875,83 @@
   }
 
   // =========================================================================
+  // Admin Account Management Sheet (Traveler CRUD + Admin Password)
+  // =========================================================================
+  async function openAccountsSheet() {
+    if (!isAdmin()) return;
+    document.getElementById('accountsSheet')?.classList.remove('hidden');
+    resetTravelerForm();
+    try {
+      const res = await fetch('/api/admin/users', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok) {
+        appState.adminUsers = data.users || [];
+        renderAccountsSheet();
+      }
+    } catch {
+      showToast('無法載入帳號清單', true);
+    }
+  }
+
+  function resetTravelerForm() {
+    document.getElementById('travEditId').value = '';
+    document.getElementById('travUsername').value = '';
+    document.getElementById('travPassword').value = '';
+    document.getElementById('travDisplayName').value = '';
+    document.getElementById('travFlightSeat').value = '';
+    document.getElementById('travRoomInfo').value = '';
+    document.getElementById('travPassInfo').value = '';
+    document.getElementById('travPersonalNote').value = '';
+    document.getElementById('travFormHeading').textContent = '➕ 新增旅行者帳號';
+  }
+
+  function renderAccountsSheet() {
+    const adminUser = appState.adminUsers.find((u) => u.role === 'admin');
+    const travelers = appState.adminUsers.filter((u) => u.role !== 'admin');
+
+    const warnEl = document.getElementById('adminDefaultPassWarn');
+    if (warnEl) warnEl.classList.toggle('hidden', !adminUser?.usingDefaultPassword);
+
+    if (adminUser) {
+      document.getElementById('adminUsernameInput').value = adminUser.username || 'admin';
+      document.getElementById('adminDisplayNameInput').value = adminUser.displayName || '行程管理者';
+    }
+
+    const listEl = document.getElementById('travelerAccountsList');
+    if (!listEl) return;
+    if (travelers.length === 0) {
+      listEl.innerHTML = `<div class="p-4 rounded-2xl bg-[#f7f6f1] border border-dashed border-slate-300 text-center text-slate-500">尚未建立任何旅行者帳號，請在下方新增旅伴帳號與密碼！</div>`;
+      return;
+    }
+
+    listEl.innerHTML = travelers
+      .map(
+        (u) => `
+          <div class="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black">${escapeHtml(u.username)}</span>
+                <span class="text-sm font-black text-[#141c2b]">${escapeHtml(u.displayName)}</span>
+              </div>
+              <div class="text-[11px] text-slate-600 space-y-0.5">
+                ${u.flightSeat ? `<div>✈️ ${escapeHtml(u.flightSeat)}</div>` : ''}
+                ${u.roomInfo ? `<div>🏨 ${escapeHtml(u.roomInfo)}</div>` : ''}
+                ${u.passInfo ? `<div>🎫 ${escapeHtml(u.passInfo)}</div>` : ''}
+                ${u.personalNote ? `<div class="text-[#8a621c]">📝 ${escapeHtml(u.personalNote)}</div>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-copy-invite="${escapeHtml(u.username)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">📋 複製網址</button>
+              <button type="button" data-edit-traveler="${escapeHtml(u.id)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">✏️ 編輯</button>
+              <button type="button" data-delete-traveler="${escapeHtml(u.id)}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100">刪除</button>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  // =========================================================================
   // Master Render
   // =========================================================================
   function renderAll() {
@@ -2763,6 +2983,10 @@
 
   function bindDragAndDrop() {
     document.addEventListener('dragstart', (e) => {
+      if (!isAdmin()) {
+        e.preventDefault();
+        return;
+      }
       if (e.target.closest('input, button, select, textarea, a')) {
         e.preventDefault();
         return;
@@ -3200,6 +3424,117 @@
   // Event Binding
   // =========================================================================
   function bindEvents() {
+    // Auth Login & Logout Controls
+    document.getElementById('authLoginForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('authUsernameInput').value.trim();
+      const password = document.getElementById('authPasswordInput').value;
+      const btn = document.getElementById('btnAuthLoginSubmit');
+      const errEl = document.getElementById('authErrorMsg');
+      errEl?.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>驗證身分中...</span>';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || '帳號或密碼錯誤');
+        }
+        document.getElementById('authPasswordInput').value = '';
+        await enterAuthenticatedApp(data.user);
+        showToast(`✨ 歡迎回來，${data.user.displayName}！`);
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = `⚠️ ${err.message}`;
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🔐</span><span>驗證身分並進入手帖</span>';
+      }
+    });
+
+    document.getElementById('btnLogout')?.addEventListener('click', async () => {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+      } catch {}
+      appState.currentUser = null;
+      appState.items = [];
+      appState.days = [];
+      showAuthGate('');
+      showToast('已安全登出帳號');
+    });
+
+    // Admin Account Management Sheet Events
+    document.getElementById('btnOpenAccountsSheet')?.addEventListener('click', openAccountsSheet);
+    document.getElementById('btnCloseAccountsSheet')?.addEventListener('click', () => document.getElementById('accountsSheet')?.classList.add('hidden'));
+    document.getElementById('accountsSheet')?.addEventListener('click', (e) => {
+      if (e.target.id === 'accountsSheet') document.getElementById('accountsSheet')?.classList.add('hidden');
+    });
+    document.getElementById('btnResetTravelerForm')?.addEventListener('click', resetTravelerForm);
+
+    document.getElementById('travelerAccountForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('travEditId').value.trim(),
+        username: document.getElementById('travUsername').value.trim(),
+        password: document.getElementById('travPassword').value,
+        displayName: document.getElementById('travDisplayName').value.trim(),
+        flightSeat: document.getElementById('travFlightSeat').value.trim(),
+        roomInfo: document.getElementById('travRoomInfo').value.trim(),
+        passInfo: document.getElementById('travPassInfo').value.trim(),
+        personalNote: document.getElementById('travPersonalNote').value.trim()
+      };
+      try {
+        const res = await fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '儲存失敗');
+        appState.adminUsers = data.users || [];
+        resetTravelerForm();
+        renderAccountsSheet();
+        showToast(`✅ 已儲存旅行者帳號：${data.user.displayName}（${data.user.username}）`);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('adminPasswordForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newUsername = document.getElementById('adminUsernameInput').value.trim();
+      const displayName = document.getElementById('adminDisplayNameInput').value.trim();
+      const newPassword = document.getElementById('adminNewPasswordInput').value;
+      try {
+        const res = await fetch('/api/admin/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newUsername, displayName, newPassword })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '更新失敗');
+        appState.adminUsers = data.users || [];
+        applyRoleUI(data.user);
+        document.getElementById('adminNewPasswordInput').value = '';
+        renderAccountsSheet();
+        showToast('🔐 已更新管理者帳號與密碼！');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('btnTravelerDayRoute')?.addEventListener('click', () => {
+      const day = appState.days.find((d) => d.id === appState.ui.activeDayId);
+      window.open(buildGoogleMapsDayRouteUrl(day), '_blank', 'noopener');
+    });
+
     // Push Notification Sheet Controls
     document.getElementById('btnOpenPushSheet')?.addEventListener('click', () => {
       document.getElementById('pushSheet')?.classList.remove('hidden');
@@ -3434,7 +3769,7 @@
       persistState(`💴 已記帳：${title} ${formatYen(amountJpy)}`);
     });
 
-    // Checklist Add
+    // Checklist Add (Admin updates shared list; Traveler updates personal isolated list)
     document.getElementById('checklistAddForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = document.getElementById('checklistNewInput');
@@ -3442,12 +3777,12 @@
       if (!text) return;
       appState.checklist.unshift({
         id: `chk_${Date.now().toString(36)}`,
-        category: '自訂備品',
+        category: isAdmin() ? '自訂備品' : '個人備品',
         text,
         checked: false
       });
       input.value = '';
-      persistState('🎒 已新增至打包清單');
+      persistChecklistChange('🎒 已新增至打包清單');
     });
 
     // Vault Editor
@@ -3735,11 +4070,51 @@
         return;
       }
 
+      // Admin Account Management Row Buttons
+      const editTravBtn = e.target.closest('[data-edit-traveler]');
+      if (editTravBtn && isAdmin()) {
+        const u = appState.adminUsers.find((x) => x.id === editTravBtn.dataset.editTraveler);
+        if (u) {
+          document.getElementById('travEditId').value = u.id;
+          document.getElementById('travUsername').value = u.username;
+          document.getElementById('travPassword').value = '';
+          document.getElementById('travDisplayName').value = u.displayName || '';
+          document.getElementById('travFlightSeat').value = u.flightSeat || '';
+          document.getElementById('travRoomInfo').value = u.roomInfo || '';
+          document.getElementById('travPassInfo').value = u.passInfo || '';
+          document.getElementById('travPersonalNote').value = u.personalNote || '';
+          document.getElementById('travFormHeading').textContent = `✏️ 編輯旅行者：${u.displayName}（${u.username}）`;
+        }
+        return;
+      }
+
+      const delTravBtn = e.target.closest('[data-delete-traveler]');
+      if (delTravBtn && isAdmin()) {
+        try {
+          const res = await fetch(`/api/admin/users/${encodeURIComponent(delTravBtn.dataset.deleteTraveler)}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || '刪除失敗');
+          appState.adminUsers = data.users || [];
+          renderAccountsSheet();
+          showToast('已移除該旅行者帳號');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+
+      const copyInviteBtn = e.target.closest('[data-copy-invite]');
+      if (copyInviteBtn) {
+        const uname = copyInviteBtn.dataset.copyInvite;
+        copyText(`❄️ 2026 冬日日本旅拾手帖\n網址：${window.location.origin}\n您的登入帳號：${uname}\n（請向管理者確認您的專屬密碼）`, '📋 已複製旅伴登入邀請資訊');
+        return;
+      }
+
       // Delete Checklist item
       const delChk = e.target.closest('[data-delete-check]');
       if (delChk) {
         appState.checklist = appState.checklist.filter((c) => c.id !== delChk.dataset.deleteCheck);
-        persistState('已移除打包項目');
+        persistChecklistChange('已移除打包項目');
         return;
       }
 
@@ -3840,29 +4215,46 @@
       const item = appState.checklist.find((c) => c.id === chk.dataset.toggleCheck);
       if (item) {
         item.checked = chk.checked;
-        persistState();
+        persistChecklistChange();
       }
     });
   }
 
   // =========================================================================
-  // Bootstrap
+  // Bootstrap (Auth Gate First — Zero Data Leak Before Login)
   // =========================================================================
-  async function init() {
-    bindEvents();
-    bindDragAndDrop();
-    initSnowfall();
-    initMusicBox();
-    initServiceWorkerAndPush();
+  async function enterAuthenticatedApp(user) {
+    applyRoleUI(user);
+    document.getElementById('authGateScreen')?.classList.add('hidden');
+    document.getElementById('appShell')?.classList.remove('hidden');
 
-    // Respect ?tab=inbox when opened from a Push Notification click
+    if (!appState.appBooted) {
+      appState.appBooted = true;
+      initMusicBox();
+      initServiceWorkerAndPush();
+
+      appState.clockTimerId = setInterval(() => {
+        if (!appState.currentUser) return;
+        renderLiveNowBanner();
+        if (appState.ui.activeTab === 'planner' && appState.ui.plannerMode === 'timeline') {
+          renderActiveDayTimeline();
+        }
+      }, 30000);
+
+      appState.pollTimerId = setInterval(() => {
+        if (!appState.currentUser) return;
+        fetchState({ silent: true });
+      }, 8000);
+    }
+
     const urlTab = new URLSearchParams(window.location.search).get('tab');
     if (urlTab && ['planner', 'inbox', 'guide', 'book', 'instagram'].includes(urlTab)) {
       switchTab(urlTab);
+    } else {
+      switchTab('planner');
     }
 
     await fetchState({ silent: false });
-    // Auto-focus to today's day & current time slot if currently during the trip!
     const initialMoment = analyzeLiveTripMoment();
     if (initialMoment.todayDay) {
       focusCurrentTimeSlot({ autoSwitchDay: true, scroll: true });
@@ -3873,16 +4265,26 @@
     fetchLiveWeather();
     fetchLiveExchangeRate();
 
-    // Refresh live JST clock & current-slot highlight every 30 seconds
-    setInterval(() => {
-      renderLiveNowBanner();
-      if (appState.ui.activeTab === 'planner' && appState.ui.plannerMode === 'timeline') {
-        renderActiveDayTimeline();
-      }
-    }, 30000);
+    if (user.role === 'admin' && user.usingDefaultPassword) {
+      showToast('🔐 提醒：您正使用預設密碼，建議點右上角「👥 帳號」更改管理者密碼！');
+    }
+  }
 
-    // Auto-poll every 8 seconds for incoming IG Webhook Reels
-    setInterval(() => fetchState({ silent: true }), 8000);
+  async function init() {
+    bindEvents();
+    bindDragAndDrop();
+    initSnowfall();
+
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok && data.authenticated && data.user) {
+        await enterAuthenticatedApp(data.user);
+        return;
+      }
+    } catch {}
+
+    showAuthGate('');
   }
 
   document.addEventListener('DOMContentLoaded', init);

@@ -572,6 +572,7 @@ function createInitialState() {
     expenses: [],
     pushConfig: {},
     pushSubscriptions: [],
+    authConfig: {},
     recentWebhooks: [
       {
         id: 'wh_demo_1',
@@ -764,6 +765,7 @@ function ensureConsistentState(raw) {
     expenses: Array.isArray(raw?.expenses) ? raw.expenses : [],
     pushConfig: raw?.pushConfig && typeof raw.pushConfig === 'object' ? raw.pushConfig : {},
     pushSubscriptions: Array.isArray(raw?.pushSubscriptions) ? raw.pushSubscriptions : [],
+    authConfig: raw?.authConfig && typeof raw.authConfig === 'object' ? raw.authConfig : {},
     recentWebhooks: Array.isArray(raw?.recentWebhooks) ? raw.recentWebhooks : fallback.recentWebhooks
   };
 

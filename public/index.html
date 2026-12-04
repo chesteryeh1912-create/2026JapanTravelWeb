@@ -33,6 +33,59 @@
   <!-- Toast Container -->
   <div id="toastContainer"></div>
 
+  <!-- ==================== FULLSCREEN AUTH LOGIN GATE (Shown when not logged in) ==================== -->
+  <div id="authGateScreen" class="auth-gate-bg fixed inset-0 z-[90] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white/98 rounded-3xl shadow-2xl border border-[#c59b4e]/50 overflow-hidden my-auto">
+      <div class="indigo-hero text-white px-6 py-7 text-center space-y-2 border-b border-[#c59b4e]/40">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-2xl shadow-lg font-serif-editorial">
+          旅
+        </div>
+        <div class="text-[11px] font-black tracking-[0.26em] uppercase text-[#edd6a3]">REELSTRIP AI · PRIVATE ACCESS</div>
+        <h1 class="text-2xl font-black font-serif-editorial tracking-wide">旅拾手帖 · 專屬登入</h1>
+        <p class="text-xs text-slate-300">2026 冬日日本 12 日行程與隨身導遊系統<br/>本手帖為私人行程，請輸入帳號密碼後瀏覽</p>
+      </div>
+
+      <form id="authLoginForm" class="p-6 space-y-4">
+        <div id="authErrorMsg" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700"></div>
+
+        <div>
+          <label for="authUsernameInput" class="block text-xs font-extrabold text-[#141c2b] mb-1.5">帳號（Username）</label>
+          <input
+            id="authUsernameInput"
+            type="text"
+            autocomplete="username"
+            required
+            placeholder="請輸入管理者或旅行者帳號"
+            class="w-full px-4 py-3 rounded-xl bg-[#f5f4ef] border border-slate-200 text-sm font-bold text-[#141c2b] focus:outline-none focus:border-[#c59b4e] focus:bg-white"
+          />
+        </div>
+
+        <div>
+          <label for="authPasswordInput" class="block text-xs font-extrabold text-[#141c2b] mb-1.5">密碼（Password）</label>
+          <input
+            id="authPasswordInput"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="請輸入密碼"
+            class="w-full px-4 py-3 rounded-xl bg-[#f5f4ef] border border-slate-200 text-sm font-bold text-[#141c2b] focus:outline-none focus:border-[#c59b4e] focus:bg-white"
+          />
+        </div>
+
+        <button id="btnAuthLoginSubmit" type="submit" class="w-full btn-gold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
+          <span>🔐</span><span>驗證身分並進入手帖</span>
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 text-center leading-relaxed">
+          管理者登入可完整編輯行程與管理旅伴帳號；<br/>旅伴登入後可查看專屬資訊、即時導航與下載離線旅行書（不可更動行程）。
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PROTECTED APP SHELL (Hidden until authenticated) ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+
   <!-- ==================== TOP BAR (Mobile Compact + Desktop Full Nav) ==================== -->
   <header class="glass-header text-white sticky top-0 z-50">
     <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 h-14 lg:h-16 flex items-center justify-between gap-3">
@@ -56,7 +109,7 @@
           <span>🗓️</span><span>排行程</span>
           <span data-badge="scheduled" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0</span>
         </button>
-        <button data-tab="inbox" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+        <button data-tab="inbox" class="admin-only desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
           <span>🗂️</span><span>靈感箱</span>
           <span data-badge="inbox" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0</span>
         </button>
@@ -66,7 +119,7 @@
         <button data-tab="book" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
           <span>📖</span><span>匯出旅行書</span>
         </button>
-        <button data-tab="instagram" class="desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 relative">
+        <button data-tab="instagram" class="admin-only desktop-nav-tab px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 relative">
           <span>✈️</span><span>IG 小飛機</span>
           <span data-badge="pending-dot" class="hidden w-2 h-2 rounded-full bg-[#e7ca8f] animate-pulse"></span>
         </button>
@@ -74,13 +127,17 @@
 
       <!-- Right Compact Utility Buttons -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <div id="syncIndicator" class="hidden md:flex items-center gap-1.5 text-[11px] text-slate-200 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-full">
+        <div id="headerUserBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-[#edd6a3] bg-white/10 border border-[#c59b4e]/35 px-2.5 py-1.5 rounded-full">
+          <span id="headerUserRoleIcon">👑</span>
+          <span id="headerUserName" class="max-w-[90px] truncate">管理者</span>
+        </div>
+        <button id="btnOpenAccountsSheet" type="button" title="旅伴帳號與權限管理" class="admin-only h-9 px-2.5 rounded-xl bg-[#c59b4e]/25 hover:bg-[#c59b4e]/40 text-[#edd6a3] border border-[#c59b4e]/45 text-xs font-extrabold flex items-center gap-1 transition">
+          <span>👥</span><span class="hidden sm:inline">帳號</span>
+        </button>
+        <div id="syncIndicator" class="hidden xl:flex items-center gap-1.5 text-[11px] text-slate-200 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-full">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span id="syncText">已同步</span>
         </div>
-        <button id="btnOpenQuickExport" type="button" title="一鍵匯出旅行書" class="hidden sm:inline-flex lg:hidden items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#c59b4e] text-[#121a2a]">
-          <span>📖</span><span>旅行書</span>
-        </button>
         <button id="btnOpenPushSheet" type="button" title="iPhone / 網頁新行程推播通知設定" class="relative w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
           <span>🔔</span>
           <span id="headerPushStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -88,8 +145,11 @@
         <button id="btnHeaderMusicToggle" type="button" title="開啟／收合音樂盒" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
           <span id="headerMusicIcon">🎵</span>
         </button>
-        <button id="btnToggleSnow" type="button" title="開關飄雪特效" class="h-9 px-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-[#edd6a3] border border-white/10 transition">
+        <button id="btnToggleSnow" type="button" title="開關飄雪特效" class="hidden sm:flex items-center justify-center h-9 px-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-[#edd6a3] border border-white/10 transition">
           ❄️
+        </button>
+        <button id="btnLogout" type="button" title="登出帳號" class="h-9 px-2.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-red-500/30 text-slate-200 border border-white/10 transition">
+          登出
         </button>
       </div>
     </div>
@@ -139,6 +199,9 @@
         <div id="liveNowBody" class="p-3.5 sm:p-4 bg-white"></div>
       </div>
 
+      <!-- Traveler Personal Welcome & Info Card (Traveler Role Only) -->
+      <div id="travelerProfileCard" class="traveler-only washi-card overflow-hidden border-[#c59b4e]/50"></div>
+
       <!-- Sticky Horizontal D1–D12 Day Selector -->
       <div class="washi-card p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
@@ -167,8 +230,8 @@
 
       <!-- Single Day Workspace (Mobile stacked/switched; Desktop 3-col) -->
       <div id="plannerSingleView" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <!-- Desktop Left Column: Unscheduled Want Cards (hidden on mobile; accessed via Bottom Sheet!) -->
-        <aside class="hidden lg:flex lg:col-span-3 washi-card p-4 flex-col max-h-[840px]">
+        <!-- Desktop Left Column: Unscheduled Want Cards (Admin Only; hidden on mobile & traveler) -->
+        <aside class="admin-only hidden lg:flex lg:col-span-3 washi-card p-4 flex-col max-h-[840px]">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h3 class="text-sm font-extrabold text-[#141c2b]">待排靈感小卡</h3>
@@ -217,17 +280,20 @@
 
               <!-- Mobile & Desktop Quick Action Buttons (Large Touch Targets) -->
               <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button id="btnOpenQuickAddSheet" type="button" class="btn-gold py-2.5 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+                <button id="btnOpenQuickAddSheet" type="button" class="admin-only btn-gold py-2.5 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
                   <span>＋</span><span>挑景點排入</span>
                 </button>
-                <button id="btnOpenInterleave" type="button" class="bg-white/12 hover:bg-white/20 text-white border border-white/20 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
+                <button id="btnOpenInterleave" type="button" class="admin-only bg-white/12 hover:bg-white/20 text-white border border-white/20 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
                   <span>📌</span><span>穿插時段</span>
                 </button>
-                <button id="btnReorderRoute" type="button" class="bg-white/12 hover:bg-white/20 text-[#edd6a3] border border-[#c59b4e]/40 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
+                <button id="btnReorderRoute" type="button" class="admin-only bg-white/12 hover:bg-white/20 text-[#edd6a3] border border-[#c59b4e]/40 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
                   <span>🔄</span><span>順路重排</span>
                 </button>
+                <button id="btnTravelerDayRoute" type="button" class="traveler-only btn-gold py-2.5 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+                  <span>🗺️</span><span>整日 Google 路線</span>
+                </button>
                 <button id="btnAskGuideForDay" type="button" class="bg-white/12 hover:bg-white/20 text-white border border-white/20 py-2.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition">
-                  <span>🧭</span><span>導遊健檢</span>
+                  <span>🧭</span><span>問導遊今日建議</span>
                 </button>
               </div>
             </div>
@@ -458,8 +524,8 @@
             <div id="budgetTotalBadge" class="text-right"></div>
           </div>
 
-          <!-- Quick Add Expense Form -->
-          <form id="expenseForm" class="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#f5f4ef] p-3 rounded-2xl">
+          <!-- Quick Add Expense Form (Admin Only) -->
+          <form id="expenseForm" class="admin-only grid grid-cols-2 sm:grid-cols-12 gap-2 bg-[#f5f4ef] p-3 rounded-2xl">
             <select id="expenseDaySelect" class="col-span-1 sm:col-span-3 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold"></select>
             <select id="expenseCatSelect" class="col-span-1 sm:col-span-2 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">
               <option value="餐飲">🍽️ 餐飲</option>
@@ -497,7 +563,7 @@
           <div class="washi-card p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="text-base font-extrabold text-[#141c2b]">✈️ 航班、住宿與交通票券卡夾</h3>
-              <button id="btnEditVault" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-xs">✏️ 編輯卡夾</button>
+              <button id="btnEditVault" type="button" class="admin-only btn-gold px-3 py-1.5 rounded-xl text-xs">✏️ 編輯卡夾</button>
             </div>
             <p class="text-xs text-slate-500">資料會自動同步至雲端，並一鍵收錄進您的「精品旅行書」中！點飯店旁的「🚕 司機卡」可直接給日本計程車司機看。</p>
             <div id="vaultDisplayArea" class="space-y-4"></div>
@@ -551,10 +617,10 @@
             <button id="btnExportMarkdown" type="button" class="btn-soft px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
               <span>📝</span><span>複製 Markdown</span>
             </button>
-            <button id="btnDownloadJsonBackup" type="button" class="btn-soft px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+            <button id="btnDownloadJsonBackup" type="button" class="admin-only btn-soft px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
               <span>💾</span><span>備份 JSON</span>
             </button>
-            <button id="btnTriggerJsonRestore" type="button" class="btn-soft px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
+            <button id="btnTriggerJsonRestore" type="button" class="admin-only btn-soft px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1">
               <span>📂</span><span>還原備份</span>
             </button>
             <input id="jsonRestoreFileInput" type="file" accept=".json,application/json" class="hidden" />
@@ -689,14 +755,14 @@
     </section>
   </main>
 
-  <!-- ==================== MOBILE BOTTOM NAVIGATION (Thumb-Friendly 5 Tabs) ==================== -->
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (Adapts 5 tabs for Admin / 3 tabs for Traveler) ==================== -->
   <nav class="mobile-bottom-nav lg:hidden" aria-label="主要導覽">
-    <div class="grid grid-cols-5 max-w-lg mx-auto px-1.5 pt-1.5">
+    <div id="mobileBottomNavGrid" class="grid grid-cols-5 max-w-lg mx-auto px-1.5 pt-1.5">
       <button data-tab="planner" class="bottom-nav-btn active flex flex-col items-center justify-center gap-0.5 py-1">
         <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">🗓️</span>
         <span class="text-[10px] font-extrabold">行程</span>
       </button>
-      <button data-tab="inbox" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
+      <button data-tab="inbox" class="admin-only bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
         <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">🗂️</span>
         <span class="text-[10px] font-extrabold">靈感</span>
         <span data-badge="inbox" class="absolute top-0.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#162238] text-[#edd6a3] text-[9px] font-black flex items-center justify-center">0</span>
@@ -709,7 +775,7 @@
         <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">📖</span>
         <span class="text-[10px] font-extrabold">旅行書</span>
       </button>
-      <button data-tab="instagram" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
+      <button data-tab="instagram" class="admin-only bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
         <span class="bottom-nav-pill px-3 py-0.5 rounded-full border border-transparent text-lg leading-none">✈️</span>
         <span class="text-[10px] font-extrabold">IG</span>
         <span data-badge="pending-dot" class="hidden absolute top-1 right-3.5 w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
@@ -934,6 +1000,106 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 9: 管理者專用 — 旅伴帳號與權限管理 ==================== -->
+  <div id="accountsSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-2xl">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">ADMIN ACCESS CONTROL</div>
+          <h3 class="text-base font-extrabold mt-0.5">👥 旅伴帳號與管理者密碼設定</h3>
+        </div>
+        <button id="btnCloseAccountsSheet" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-5 text-xs">
+        <!-- Default Admin Password Warning Banner -->
+        <div id="adminDefaultPassWarn" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 font-bold">
+          ⚠️ 您目前仍使用預設管理者密碼（2026japan），建議立即於下方更改成您的專屬密碼！
+        </div>
+
+        <!-- Existing Traveler Accounts List -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-black text-[#162238]">🧳 旅行者帳號清單（登入後唯讀看行程＋看個人專屬資訊）</h4>
+            <button id="btnResetTravelerForm" type="button" class="text-[11px] font-extrabold text-[#a87e34] hover:underline">＋ 新增旅伴</button>
+          </div>
+          <div id="travelerAccountsList" class="space-y-2"></div>
+        </div>
+
+        <!-- Add / Edit Traveler Form -->
+        <form id="travelerAccountForm" class="p-4 rounded-2xl bg-[#f7f6f1] border border-slate-200 space-y-3">
+          <input id="travEditId" type="hidden" value="" />
+          <div class="flex items-center justify-between">
+            <div id="travFormHeading" class="text-xs font-black text-[#162238]">➕ 新增旅行者帳號</div>
+            <span class="text-[10px] text-slate-500">旅伴登入後僅能檢視，無法修改主行程</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">登入帳號 *</label>
+              <input id="travUsername" type="text" required placeholder="例：alice" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">密碼（編輯留空不改）</label>
+              <input id="travPassword" type="text" placeholder="至少 4 碼" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">旅伴顯示名稱 *</label>
+              <input id="travDisplayName" type="text" required placeholder="例：小美" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">✈️ 個人航班座位／訂位代號（選填）</label>
+              <input id="travFlightSeat" type="text" placeholder="例：去程 18A / 回程 22K · 代號 XYZ123" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">🏨 個人房號／同房旅伴（選填）</label>
+              <input id="travRoomInfo" type="text" placeholder="例：雙人房（與小明同房）" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">🎫 個人票券／JR Pass／入場預約備註（選填）</label>
+            <input id="travPassInfo" type="text" placeholder="例：JR Pass 序號 #88912、SHIBUYA SKY 15:40 場次" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 給這位旅伴的專屬提醒（選填）</label>
+            <input id="travPersonalNote" type="text" placeholder="例：已幫你預訂不吃牛機上餐、記得帶保暖手套！" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" />
+          </div>
+
+          <div class="flex justify-end gap-2">
+            <button id="btnSaveTravelerAccount" type="submit" class="btn-gold px-4 py-2 rounded-xl text-xs">儲存旅伴帳號</button>
+          </div>
+        </form>
+
+        <!-- Admin Password Update Form -->
+        <form id="adminPasswordForm" class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
+          <div class="text-xs font-black text-[#162238]">🔐 修改管理者帳號與密碼</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">管理者帳號</label>
+              <input id="adminUsernameInput" type="text" placeholder="admin" class="w-full px-3 py-2 rounded-xl bg-[#f7f6f1] border border-slate-200 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">管理者名稱</label>
+              <input id="adminDisplayNameInput" type="text" placeholder="行程管理者" class="w-full px-3 py-2 rounded-xl bg-[#f7f6f1] border border-slate-200 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">新密碼（至少 4 碼）</label>
+              <input id="adminNewPasswordInput" type="password" placeholder="輸入新密碼" class="w-full px-3 py-2 rounded-xl bg-[#f7f6f1] border border-slate-200 text-xs font-bold" />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="btn-indigo px-4 py-2 rounded-xl text-xs">更新管理者憑證</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
   <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>
@@ -974,6 +1140,8 @@
       </div>
     </div>
   </div>
+
+  </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
   <script src="/guide-data.js"></script>

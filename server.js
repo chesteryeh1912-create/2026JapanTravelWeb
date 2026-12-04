@@ -22,6 +22,19 @@ const {
   notifySpotsAnalyzed
 } = require('./src/push');
 const {
+  ensureAuthInitialized,
+  getAuthenticatedUser,
+  setSessionCookie,
+  clearSessionCookie,
+  sanitizeUserPublic,
+  authenticateCredentials,
+  listAllUsersSanitized,
+  upsertTravelerAccount,
+  deleteTravelerAccount,
+  updateAdminCredentials,
+  updateTravelerChecklist
+} = require('./src/auth');
+const {
   verifyMetaSignature,
   extractInstagramItems,
   sendInstagramReply,
@@ -76,22 +89,146 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api', async (req, res, next) => {
   try {
     await ensureHydrated();
+    ensureAuthInitialized();
   } catch (err) {
     console.error('[Server] ensureHydrated warning:', err.message);
   }
   next();
 });
 
-function sanitizeStateForClient(state) {
+// ---------------------------------------------------------------------------
+// Authentication & Account Management APIs
+// ---------------------------------------------------------------------------
+
+app.get('/api/auth/me', (req, res) => {
+  const user = getAuthenticatedUser(req);
+  if (!user) {
+    return res.json({ ok: true, authenticated: false, user: null });
+  }
+  return res.json({ ok: true, authenticated: true, user: sanitizeUserPublic(user) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+  if (!username || !password) {
+    return res.status(400).json({ ok: false, error: '請輸入帳號與密碼' });
+  }
+
+  const user = authenticateCredentials(username, password);
+  if (!user) {
+    return res.status(401).json({ ok: false, error: '帳號或密碼錯誤，請重新確認' });
+  }
+
+  setSessionCookie(req, res, user);
+  return res.json({ ok: true, user: sanitizeUserPublic(user) });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  clearSessionCookie(res);
+  return res.json({ ok: true });
+});
+
+// Traveler personal packing checklist endpoint (isolated per account; never edits itinerary)
+app.post('/api/traveler/checklist', requireAuth, (req, res) => {
+  try {
+    const checklist = updateTravelerChecklist(req.user.id, req.body?.checklist);
+    return res.json({ ok: true, checklist });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// Admin-only traveler & password management
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  return res.json({ ok: true, users: listAllUsersSanitized() });
+});
+
+app.post('/api/admin/users', requireAdmin, (req, res) => {
+  try {
+    const saved = upsertTravelerAccount(req.body || {});
+    return res.json({ ok: true, user: saved, users: listAllUsersSanitized() });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+  try {
+    deleteTravelerAccount(req.params.id);
+    return res.json({ ok: true, users: listAllUsersSanitized() });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/password', requireAdmin, (req, res) => {
+  try {
+    const updatedAdmin = updateAdminCredentials(req.body || {});
+    setSessionCookie(req, res, updatedAdmin);
+    return res.json({ ok: true, user: sanitizeUserPublic(updatedAdmin), users: listAllUsersSanitized() });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+function sanitizeStateForClient(state, sessionUser = null) {
   if (!state) return {};
-  const { pushConfig, pushSubscriptions, ...publicState } = state;
+  const { pushConfig, pushSubscriptions, authConfig, ...publicState } = state;
+  const isAdmin = sessionUser?.role === 'admin';
+  const currentUser = sanitizeUserPublic(sessionUser);
+
+  if (!isAdmin) {
+    // Traveler view: read-only itinerary + own personal profile & own personal checklist; no webhook logs or pending admin queue
+    return {
+      version: publicState.version,
+      isSeedState: publicState.isSeedState,
+      updatedAt: publicState.updatedAt,
+      items: (publicState.items || []).filter((i) => i.status !== 'pending'),
+      days: publicState.days || [],
+      tripMeta: publicState.tripMeta || {},
+      checklist: Array.isArray(currentUser?.personalChecklist) && currentUser.personalChecklist.length > 0
+        ? currentUser.personalChecklist
+        : publicState.checklist || [],
+      expenses: publicState.expenses || [],
+      recentWebhooks: [],
+      currentUser,
+      meta: {
+        ...buildSystemMeta(),
+        pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0
+      }
+    };
+  }
+
   return {
     ...publicState,
+    currentUser,
     meta: {
       ...buildSystemMeta(),
       pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0
     }
   };
+}
+
+function requireAuth(req, res, next) {
+  const user = getAuthenticatedUser(req);
+  if (!user) {
+    return res.status(401).json({ ok: false, requireLogin: true, error: '請先登入帳號密碼後再瀏覽行程' });
+  }
+  req.user = user;
+  return next();
+}
+
+function requireAdmin(req, res, next) {
+  const user = getAuthenticatedUser(req);
+  if (!user) {
+    return res.status(401).json({ ok: false, requireLogin: true, error: '請先登入帳號密碼' });
+  }
+  if (user.role !== 'admin') {
+    return res.status(403).json({ ok: false, error: '目前為旅行者唯讀模式，僅限管理者修改行程' });
+  }
+  req.user = user;
+  return next();
 }
 
 function buildSystemMeta() {
@@ -248,7 +385,7 @@ app.post('/api/webhooks/instagram', (req, res) => {
 });
 
 // 一鍵呼叫 Meta Graph API 啟用 IG 專業帳號的 messages Webhook 訂閱（subscribed_apps）
-app.post('/api/webhooks/instagram/subscribe-account', async (req, res) => {
+app.post('/api/webhooks/instagram/subscribe-account', requireAdmin, async (req, res) => {
   const manualIgId = String(req.body?.igAccountId || '').trim();
   const result = await subscribeInstagramAccountWebhook(manualIgId);
   console.log('[Webhook] subscribe-account result:', JSON.stringify(result));
@@ -256,7 +393,7 @@ app.post('/api/webhooks/instagram/subscribe-account', async (req, res) => {
 });
 
 // 模擬 IG 小飛機 Webhook 測試端點（方便前端一鍵驗證端到端流程）
-app.post('/api/webhooks/instagram/simulate', async (req, res) => {
+app.post('/api/webhooks/instagram/simulate', requireAdmin, async (req, res) => {
   try {
     const {
       mode = 'analyze',
@@ -280,7 +417,7 @@ app.post('/api/webhooks/instagram/simulate', async (req, res) => {
       ok: true,
       mode,
       result,
-      state: sanitizeStateForClient(state)
+      state: sanitizeStateForClient(state, req.user)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -291,12 +428,12 @@ app.post('/api/webhooks/instagram/simulate', async (req, res) => {
 // State & Spot Analysis APIs
 // ---------------------------------------------------------------------------
 
-app.get('/api/state', (req, res) => {
+app.get('/api/state', requireAuth, (req, res) => {
   const state = loadState();
-  res.json(sanitizeStateForClient(state));
+  res.json(sanitizeStateForClient(state, req.user));
 });
 
-app.post('/api/state', (req, res) => {
+app.post('/api/state', requireAdmin, (req, res) => {
   try {
     const current = loadState();
     const payload = req.body || {};
@@ -312,14 +449,14 @@ app.post('/api/state', (req, res) => {
 
     res.json({
       ok: true,
-      ...sanitizeStateForClient(nextState)
+      ...sanitizeStateForClient(nextState, req.user)
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/spots/analyze-pending/:id', async (req, res) => {
+app.post('/api/spots/analyze-pending/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const state = loadState();
@@ -342,7 +479,7 @@ app.post('/api/spots/analyze-pending/:id', async (req, res) => {
         ok: false,
         error: analysis.error || '解析失敗',
         attemptLog: analysis.attemptLog,
-        state: sanitizeStateForClient(updated)
+        state: sanitizeStateForClient(updated, req.user)
       });
     }
 
@@ -354,14 +491,14 @@ app.post('/api/spots/analyze-pending/:id', async (req, res) => {
       spots: createdSpots,
       modelUsed: analysis.modelUsed,
       pushResult,
-      state: sanitizeStateForClient(updated)
+      state: sanitizeStateForClient(updated, req.user)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/spots/import', async (req, res) => {
+app.post('/api/spots/import', requireAdmin, async (req, res) => {
   try {
     const rawInput = String(req.body?.input || '').trim();
     if (!rawInput) {
@@ -392,7 +529,7 @@ app.post('/api/spots/import', async (req, res) => {
         ok: false,
         savedAsPending: true,
         error: analysis.error,
-        state: sanitizeStateForClient(state)
+        state: sanitizeStateForClient(state, req.user)
       });
     }
 
@@ -404,7 +541,7 @@ app.post('/api/spots/import', async (req, res) => {
       spots,
       modelUsed: analysis.modelUsed,
       pushResult,
-      state: sanitizeStateForClient(state)
+      state: sanitizeStateForClient(state, req.user)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -415,7 +552,7 @@ app.post('/api/spots/import', async (req, res) => {
 // Web Push Notifications (iOS 16.4+ PWA & Desktop Push via VAPID)
 // ---------------------------------------------------------------------------
 
-app.get('/api/push/public-key', (req, res) => {
+app.get('/api/push/public-key', requireAuth, (req, res) => {
   try {
     return res.json(getPushStatus());
   } catch (err) {
@@ -423,7 +560,7 @@ app.get('/api/push/public-key', (req, res) => {
   }
 });
 
-app.post('/api/push/subscribe', (req, res) => {
+app.post('/api/push/subscribe', requireAuth, (req, res) => {
   try {
     const subscription = req.body?.subscription || req.body;
     const count = savePushSubscription(subscription, req.get('user-agent') || '');
@@ -433,7 +570,7 @@ app.post('/api/push/subscribe', (req, res) => {
   }
 });
 
-app.post('/api/push/unsubscribe', (req, res) => {
+app.post('/api/push/unsubscribe', requireAuth, (req, res) => {
   try {
     const endpoint = String(req.body?.endpoint || '').trim();
     const count = removePushSubscription(endpoint);
@@ -443,7 +580,7 @@ app.post('/api/push/unsubscribe', (req, res) => {
   }
 });
 
-app.post('/api/push/test', async (req, res) => {
+app.post('/api/push/test', requireAuth, async (req, res) => {
   const result = await sendPushNotification({
     title: '✨ 旅拾手帖推播測試成功！',
     body: '之後每次 IG 小飛機或 AI 解析出新行程攻略，您的手機都會第一時間跳出通知 ✈️',
@@ -457,7 +594,7 @@ app.post('/api/push/test', async (req, res) => {
 // AI Travel Concierge, Live Weather & Exchange Rate APIs
 // ---------------------------------------------------------------------------
 
-app.post('/api/concierge/chat', async (req, res) => {
+app.post('/api/concierge/chat', requireAuth, async (req, res) => {
   try {
     const question = String(req.body?.question || '').trim();
     const activeDayId = String(req.body?.activeDayId || '').trim();
@@ -506,7 +643,7 @@ function describeWeatherCode(code) {
   return { label: '多雲', icon: '🌤️' };
 }
 
-app.get('/api/weather', async (req, res) => {
+app.get('/api/weather', requireAuth, async (req, res) => {
   const now = Date.now();
   if (weatherCache.data && now - weatherCache.fetchedAt < 30 * 60 * 1000) {
     return res.json({ ok: true, cached: true, cities: weatherCache.data });
@@ -558,7 +695,7 @@ app.get('/api/weather', async (req, res) => {
 });
 
 let rateCache = { fetchedAt: 0, rate: 0.215, source: '預設參考匯率' };
-app.get('/api/exchange-rate', async (req, res) => {
+app.get('/api/exchange-rate', requireAuth, async (req, res) => {
   const now = Date.now();
   if (now - rateCache.fetchedAt < 6 * 60 * 60 * 1000 && rateCache.fetchedAt > 0) {
     return res.json({ ok: true, ...rateCache, cached: true });
@@ -583,7 +720,7 @@ app.get('/api/exchange-rate', async (req, res) => {
 // OpenStreetMap Nominatim Geocoding Proxy
 // ---------------------------------------------------------------------------
 
-app.get('/api/geocode', async (req, res) => {
+app.get('/api/geocode', requireAuth, async (req, res) => {
   const q = String(req.query.q || '').trim();
   const city = String(req.query.city || '').trim();
   if (!q) {
@@ -634,7 +771,7 @@ app.get('/api/geocode', async (req, res) => {
 // Built-in Winter Background Music Track Listing
 // ---------------------------------------------------------------------------
 
-app.get('/api/music', (req, res) => {
+app.get('/api/music', requireAuth, (req, res) => {
   const musicDir = path.join(__dirname, 'public', 'music');
   const titles = {
     'song1.mp3': '雪國初航 · Winter Nocturne',
@@ -669,6 +806,7 @@ app.get('*', (req, res) => {
 
 app.listen(PORT, async () => {
   await ensureHydrated();
+  ensureAuthInitialized();
   console.log(`\n✨ ReelsTrip AI（旅拾手帖）已啟動：http://localhost:${PORT}`);
   console.log(`   Storage Mode: ${getStorageMode()}`);
   console.log(`   Webhook Endpoint: http://localhost:${PORT}/api/webhooks/instagram`);
