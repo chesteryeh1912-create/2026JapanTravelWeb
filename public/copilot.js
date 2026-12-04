@@ -192,7 +192,7 @@
     const arrivalBox = document.getElementById('gpsArrivalAlert');
     const arrivalText = document.getElementById('gpsArrivalText');
 
-    if (btnLabel) btnLabel.textContent = gpsState.active ? 'GPS 追蹤中' : 'GPS 定位';
+    if (btnLabel) btnLabel.textContent = gpsState.active ? '追蹤中' : 'GPS';
     if (!strip) return;
     strip.classList.toggle('hidden', !gpsState.active);
     if (!gpsState.active || !bridge) return;
@@ -246,10 +246,13 @@
         if (arrivalText) {
           arrivalText.textContent = `🎯 您已抵達「${bestSpot.title}」（距離僅 ${Math.round(bestKm * 1000)}m）！`;
         }
+        const checkinBtn = document.getElementById('btnArrivalCheckin');
+        if (checkinBtn) {
+          checkinBtn.textContent = bestSpot.visited ? '↩ 取消打卡' : '✅ 打卡';
+        }
         if (!gpsState.celebratedSpotIds.has(bestSpot.id)) {
           gpsState.celebratedSpotIds.add(bestSpot.id);
-          launchConfetti();
-          bridge.showToast(`🎯 已抵達「${bestSpot.title}」附近！可隨時展開攻略或打卡`);
+          bridge.showToast(`🎯 已抵達「${bestSpot.title}」附近！可查看攻略或打卡`);
         }
       } else {
         gpsState.arrivedSpotId = null;

@@ -20,11 +20,13 @@
     },
     checklist: [],
     expenses: [],
+    announcements: [],
     recentWebhooks: [],
     weatherCities: [],
     chatHistory: [],
     currentUser: null,
     adminUsers: [],
+    pendingUpdateSummary: '',
     appBooted: false,
     pollTimerId: null,
     clockTimerId: null,
@@ -672,6 +674,7 @@
     if (data.tripMeta && typeof data.tripMeta === 'object') appState.tripMeta = data.tripMeta;
     if (Array.isArray(data.checklist)) appState.checklist = data.checklist;
     if (Array.isArray(data.expenses)) appState.expenses = data.expenses;
+    if (Array.isArray(data.announcements)) appState.announcements = data.announcements;
     appState.recentWebhooks = Array.isArray(data.recentWebhooks) ? data.recentWebhooks : [];
     if (data.currentUser) applyRoleUI(data.currentUser);
     if (data.meta) appState.meta = data.meta;
@@ -771,6 +774,15 @@
   // =========================================================================
   // Core Mutations
   // =========================================================================
+  function flagItineraryUpdated(summaryText = '') {
+    if (!isAdmin()) return;
+    appState.pendingUpdateSummary = summaryText || '行程安排已更新，請開啟查看最新時間軸！';
+    const bar = document.getElementById('itineraryUpdatePromptBar');
+    const txt = document.getElementById('itineraryUpdatePromptText');
+    if (txt) txt.textContent = `行程已更新（${appState.pendingUpdateSummary.slice(0, 26)}）！要推播通知旅伴嗎？`;
+    bar?.classList.remove('hidden');
+  }
+
   function assignSpotToDay(spotId, targetDayId, insertIndex = null) {
     const item = appState.items.find((i) => i.id === spotId);
     const targetDay = appState.days.find((d) => d.id === targetDayId);
@@ -786,6 +798,7 @@
     } else {
       targetDay.spots.push(spotCopy);
     }
+    flagItineraryUpdated(`D${targetDay.dayNum}（${targetDay.subLabel}）新增「${item.title}」`);
     persistState(`✅ 已排入 D${targetDay.dayNum}（${targetDay.subLabel}）：${item.title}`);
   }
 
@@ -803,27 +816,34 @@
       item.customStartTime = '';
       if (!removedTitle) removedTitle = item.title;
     }
+    flagItineraryUpdated(`已調整行程（移出「${removedTitle}」）`);
     persistState(`↩ 已將「${removedTitle}」移回靈感箱`);
   }
 
   function toggleSpotVisited(spotId) {
-    let nextVal = false;
+    if (!isAdmin()) {
+      showToast('目前為旅行者唯讀模式', true);
+      return;
+    }
+    let nextVal = null;
     let title = '';
     appState.days.forEach((d) => {
       const s = d.spots.find((sp) => sp.id === spotId);
       if (s) {
-        s.visited = !s.visited;
-        nextVal = s.visited;
+        nextVal = !Boolean(s.visited);
+        s.visited = nextVal;
         title = s.title;
       }
     });
     const item = appState.items.find((i) => i.id === spotId);
     if (item) {
+      if (nextVal === null) nextVal = !Boolean(item.visited);
       item.visited = nextVal;
       if (!title) title = item.title;
     }
     if (nextVal) window.TravelCopilot?.launchConfetti();
-    persistState(nextVal ? `🎉 已蓋章打卡：${title}` : `已取消打卡：${title}`);
+    persistState(nextVal ? `✅ 已打卡：${title}（點「取消打卡」可隨時取消）` : `↩ 已取消打卡：${title}`);
+    window.TravelCopilot?.updateGpsUiAndProximity();
   }
 
   function deleteSpotCompletely(spotId) {
@@ -854,6 +874,7 @@
     if (idx < 0 || nextIdx < 0 || nextIdx >= day.spots.length) return;
     const [moved] = day.spots.splice(idx, 1);
     day.spots.splice(nextIdx, 0, moved);
+    flagItineraryUpdated(`D${day.dayNum} 景點順序已調整`);
     persistState(`已調至 D${day.dayNum} 第 ${nextIdx + 1} 站：${moved.title}`);
   }
 
@@ -1191,13 +1212,23 @@
 
     const moment = analyzeLiveTripMoment();
     const { now } = moment;
-    clockEl.textContent = `🕒 ${now.displayLabel}`;
+    const countdownSuffix = moment.phase === 'pre_trip' ? ` · 距出發 ${moment.diffDays} 天` : '';
+    clockEl.textContent = `🕒 ${now.displayLabel}${countdownSuffix}`;
     if (modeBadge) {
-      modeBadge.textContent = now.isSimulated ? '模擬預覽中' : '日本時間 JST';
+      modeBadge.textContent = now.isSimulated ? '模擬中' : 'JST';
       modeBadge.className = now.isSimulated
-        ? 'text-[10px] px-2 py-0.5 rounded-full bg-[#c59b4e] text-[#121a2a] font-black'
-        : 'text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold';
+        ? 'text-[10px] px-2 py-0.5 rounded-full bg-[#c59b4e] text-[#121a2a] font-black shrink-0'
+        : 'hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold shrink-0';
     }
+
+    // Keep pre-trip / post-trip body collapsed so it NEVER wastes mobile screen space!
+    if (moment.phase === 'pre_trip' || moment.phase === 'post_trip') {
+      bodyEl.classList.add('hidden');
+      bodyEl.innerHTML = '';
+      return;
+    }
+
+    bodyEl.classList.remove('hidden');
 
     if (moment.phase === 'in_spot') {
       const cur = moment.activeEntry;
@@ -1295,56 +1326,107 @@
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
             <span class="px-2 py-0.5 rounded-full bg-[#fbf4e4] text-[#a87e34] font-black">📍 今天是 D${moment.todayDay.dayNum}（${escapeHtml(moment.todayDay.subLabel)}）</span>
-            <span class="font-bold text-[#141c2b] ml-1.5">目前還沒有排入景點，隨時可挑想去的靈感加入！</span>
+            <span class="font-bold text-[#141c2b] ml-1.5">今日為自由彈性日</span>
           </div>
-          <button type="button" id="btnLiveQuickAdd" class="btn-gold px-3 py-1.5 rounded-xl text-xs">＋ 挑今日景點</button>
+          ${isAdmin() ? `<button type="button" id="btnLiveQuickAdd" class="btn-gold px-3 py-1.5 rounded-xl text-xs">＋ 挑景點</button>` : ''}
         </div>
       `;
       document.getElementById('btnLiveQuickAdd')?.addEventListener('click', openQuickAddSheet);
       return;
     }
+  }
 
-    if (moment.phase === 'pre_trip') {
-      const doneChk = (appState.checklist || []).filter((c) => c.checked).length;
-      const totalChk = (appState.checklist || []).length;
-      bodyEl.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="px-2.5 py-0.5 rounded-full bg-[#fbf4e4] text-[#9a7228] text-[11px] font-black">✈️ 距離 12/22 東京出發還有 ${moment.diffDays} 天</span>
-              <span class="text-[11px] font-bold text-slate-500">行前打包：${doneChk}/${totalChk}</span>
+  // =========================================================================
+  // Announcements Board & Admin Publisher
+  // =========================================================================
+  function renderAnnouncementsBoard() {
+    const board = document.getElementById('announcementBoard');
+    const manageList = document.getElementById('annManageList');
+    const list = Array.isArray(appState.announcements) ? appState.announcements : [];
+
+    if (board) {
+      if (list.length === 0) {
+        board.classList.add('hidden');
+        board.innerHTML = '';
+      } else {
+        board.classList.remove('hidden');
+        const latest = list[0];
+        const rest = list.slice(1, 5);
+        const levelStyle = {
+          urgent: { bg: 'bg-red-50 border-red-300', badge: 'bg-red-600 text-white', icon: '🚨', label: '緊急公告' },
+          important: { bg: 'bg-[#fffdf6] border-[#c59b4e]', badge: 'bg-[#162238] text-[#edd6a3]', icon: '📢', label: '重要公告' },
+          info: { bg: 'bg-sky-50/70 border-sky-200', badge: 'bg-sky-700 text-white', icon: '📌', label: '行程公告' }
+        };
+        const st = levelStyle[latest.level] || levelStyle.important;
+        board.innerHTML = `
+          <div class="washi-card p-3.5 border ${st.bg} space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${st.badge}">${st.icon} ${st.label}</span>
+                <span class="text-xs sm:text-sm font-black text-[#141c2b]">${escapeHtml(latest.title)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[10px] text-slate-400 font-mono">${formatDateTimeShort(latest.createdAt)}</span>
+                ${isAdmin() ? `<button type="button" data-delete-ann="${escapeHtml(latest.id)}" title="移除此公告" class="w-6 h-6 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 font-bold">×</button>` : ''}
+              </div>
             </div>
-            <p class="text-xs text-slate-600 leading-relaxed">
-              出發後系統會自動依<strong>日本當地日期與時間</strong>跳轉至當日該時段並高亮顯示！現在也可以點右上方「<strong>🎮 模擬時間</strong>」搶先體驗定位效果。
-            </p>
+            <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(latest.message)}</p>
+            ${
+              rest.length > 0
+                ? `<details class="pt-1 text-[11px] text-slate-600">
+                    <summary class="cursor-pointer font-bold text-[#a87e34]">查看先前 ${rest.length} 則公告</summary>
+                    <div class="space-y-1.5 mt-2 border-t border-slate-200/70 pt-2">
+                      ${rest
+                        .map(
+                          (a) => `
+                          <div class="flex items-start justify-between gap-2">
+                            <div><strong>${escapeHtml(a.title)}</strong>：${escapeHtml(a.message)} <span class="text-[10px] text-slate-400">(${formatDateTimeShort(a.createdAt)})</span></div>
+                            ${isAdmin() ? `<button type="button" data-delete-ann="${escapeHtml(a.id)}" class="text-slate-400 hover:text-red-600 font-bold">×</button>` : ''}
+                          </div>
+                        `
+                        )
+                        .join('')}
+                    </div>
+                  </details>`
+                : ''
+            }
           </div>
-          <button type="button" id="btnTrySimNow" class="btn-indigo px-3.5 py-2 rounded-xl text-xs shrink-0">🎮 模擬 D1 10:15 定位</button>
-        </div>
-      `;
-      document.getElementById('btnTrySimNow')?.addEventListener('click', () => {
-        appState.ui.simTimeEnabled = true;
-        appState.ui.simDate = appState.days[0]?.date || '2026-12-22';
-        appState.ui.simTime = '10:15';
-        const bar = document.getElementById('simTimeControlBar');
-        bar?.classList.remove('hidden');
-        const sel = document.getElementById('simDateSelect');
-        if (sel) sel.value = appState.ui.simDate;
-        const tIn = document.getElementById('simTimeInput');
-        if (tIn) tIn.value = appState.ui.simTime;
-        focusCurrentTimeSlot({ autoSwitchDay: true, scroll: true });
-      });
-      return;
+        `;
+      }
     }
 
-    // post_trip
-    const visitedCount = appState.days.reduce((a, d) => a + d.spots.filter((s) => s.visited).length, 0);
-    const totalCount = appState.days.reduce((a, d) => a + d.spots.length, 0);
-    bodyEl.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="font-bold text-[#141c2b]">🎌 2026 冬日日本 12 日旅程回憶手帖（已打卡 ${visitedCount} / ${totalCount} 站）</div>
-        <button type="button" data-tab-jump="book" class="btn-gold px-3 py-1.5 rounded-xl text-xs">📖 匯出回憶旅行書</button>
-      </div>
-    `;
+    if (manageList) {
+      if (list.length === 0) {
+        manageList.innerHTML = `<div class="text-center py-4 text-slate-400">尚無已發佈的公告</div>`;
+      } else {
+        manageList.innerHTML = list
+          .map(
+            (a) => `
+              <div class="p-3 rounded-xl bg-[#f7f6f1] border border-slate-200 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-extrabold text-[#141c2b]">${escapeHtml(a.title)} <span class="text-[10px] text-slate-400 font-mono">${formatDateTimeShort(a.createdAt)}</span></div>
+                  <div class="text-slate-600 mt-0.5">${escapeHtml(a.message)}</div>
+                </div>
+                <button type="button" data-delete-ann="${escapeHtml(a.id)}" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold text-[11px] shrink-0">刪除</button>
+              </div>
+            `
+          )
+          .join('');
+      }
+    }
+  }
+
+  function openAnnouncementSheet(prefillTitle = '', prefillMessage = '', prefillLevel = 'important') {
+    if (!isAdmin()) return;
+    document.getElementById('annTitleInput').value = prefillTitle;
+    document.getElementById('annMessageInput').value = prefillMessage;
+    document.getElementById('annLevelSelect').value = prefillLevel;
+    document.getElementById('annSendPushCheck').checked = true;
+    const tCount = appState.meta?.travelerSubscriberCount || 0;
+    const infoEl = document.getElementById('annTravelerSubInfo');
+    if (infoEl) infoEl.textContent = `📡 目前已訂閱推播的旅伴裝置：${tCount} 台（發佈後會立即推播給旅伴）`;
+    renderAnnouncementsBoard();
+    document.getElementById('announcementSheet')?.classList.remove('hidden');
   }
 
   function focusCurrentTimeSlot({ autoSwitchDay = true, scroll = true } = {}) {
@@ -1655,9 +1737,9 @@
               <div class="flex flex-col items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  data-action="focus-map-spot"
+                  data-action="${adminMode && isVisited ? 'toggle-visited' : 'focus-map-spot'}"
                   data-spot-id="${escapeHtml(s.id)}"
-                  title="在地圖檢視"
+                  title="${adminMode && isVisited ? '點擊取消打卡' : '在地圖檢視'}"
                   class="w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shadow ${
                     isVisited
                       ? 'bg-emerald-600 text-white'
@@ -1672,11 +1754,13 @@
                         type="button"
                         data-action="toggle-visited"
                         data-spot-id="${escapeHtml(s.id)}"
-                        title="標記已造訪打卡"
-                        class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                          isVisited ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                        title="${isVisited ? '點擊取消打卡' : '點擊標記已造訪'}"
+                        class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border transition ${
+                          isVisited
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-red-50 hover:text-red-700 hover:border-red-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700'
                         }"
-                      >${isVisited ? '已逛' : '打卡'}</button>`
+                      >${isVisited ? '取消' : '打卡'}</button>`
                     : ''
                 }
               </div>
@@ -2635,7 +2719,13 @@
         <a href="${buildGoogleMapsSpotUrl(spot)}" target="_blank" rel="noopener noreferrer" class="btn-indigo py-2.5 rounded-xl text-xs text-center">🗺️ Google 導航</a>
         <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(spot.id)}" class="btn-gold py-2.5 rounded-xl text-xs">🚕 司機大字卡</button>
         <button type="button" data-copy-addr="${escapeHtml(spot.address || spot.title)}" class="btn-soft py-2.5 rounded-xl text-xs">📋 複製地址</button>
-        ${adminMode ? `<button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(spot.id)}" class="btn-soft py-2.5 rounded-xl text-xs">🗓️ ${scheduledDay ? `換日 (D${scheduledDay.dayNum})` : '排入日期'}</button>` : ''}
+        ${
+          adminMode
+            ? `<button type="button" data-action="toggle-visited-detail" data-spot-id="${escapeHtml(spot.id)}" class="py-2.5 rounded-xl text-xs font-extrabold border ${
+                spot.visited ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-700 border-slate-200'
+              }">${spot.visited ? '↩ 取消已打卡' : '✅ 標記已打卡'}</button>`
+            : ''
+        }
       </div>
 
       <!-- Full Guide Info -->
@@ -2866,6 +2956,7 @@
     btn.textContent = '確認插入時間軸';
     document.getElementById('interleaveModal').classList.add('hidden');
     await persistState(`📌 已於 D${day.dayNum} ${customStartTime} 插入「${title}」`);
+    flagItineraryUpdated(`D${day.dayNum} ${customStartTime} 新增「${title}」`);
     switchTab('planner');
   }
 
@@ -3015,6 +3106,7 @@
   // =========================================================================
   function renderAll() {
     renderHeaderMeta();
+    renderAnnouncementsBoard();
     renderLiveNowBanner();
     renderDaySelectorStrip();
     renderUnscheduledSidebar();
@@ -3308,15 +3400,19 @@
 
     toggleBtn.disabled = false;
     if (isSubscribed) {
-      titleEl.textContent = '✅ 已開啟新行程推播通知！';
-      descEl.textContent = `此裝置正在接收自動推播（目前全站已綁定 ${serverSubCount} 台裝置）。每次 IG Reels 或 AI 拆解完成都會立即通知您！`;
+      titleEl.textContent = isAdmin() ? '✅ 已開啟管理者推播通知！' : '✅ 已開啟旅伴行程公告通知！';
+      descEl.textContent = isAdmin()
+        ? '靈感箱收到新 IG Reels 並解析完成時，會通知您的手機（不會打擾旅伴）。'
+        : '管理者發佈重要行程公告或手動推送行程更新時，您的手機會第一時間收到通知！';
       toggleBtn.className = 'btn-soft py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5';
       toggleBtn.innerHTML = '<span>🔕</span><span>關閉此裝置推播</span>';
     } else {
       titleEl.textContent = '🔔 尚未開啟此裝置推播通知';
-      descEl.textContent = `點擊下方按鈕允許通知（目前已有 ${serverSubCount} 台裝置訂閱），每次 AI 分析完新行程會立即跳出手機通知。`;
+      descEl.textContent = isAdmin()
+        ? '開啟後，只有管理者本人會收到 IG 小飛機／靈感箱新景點解析通知。'
+        : '開啟後，管理者發佈重要集合公告或更新行程通知時，會即時推播到您的手機！';
       toggleBtn.className = 'btn-gold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5';
-      toggleBtn.innerHTML = '<span>🔔</span><span>開啟新行程推播通知</span>';
+      toggleBtn.innerHTML = '<span>🔔</span><span>開啟推播通知</span>';
     }
   }
 
@@ -3609,6 +3705,76 @@
       showToast('已安全登出帳號');
     });
 
+    // Admin Announcement Sheet & Itinerary Update Push Prompt Controls
+    document.getElementById('btnOpenAnnouncementSheet')?.addEventListener('click', () => openAnnouncementSheet());
+    document.getElementById('btnCloseAnnouncementSheet')?.addEventListener('click', () => {
+      document.getElementById('announcementSheet')?.classList.add('hidden');
+    });
+    document.getElementById('announcementSheet')?.addEventListener('click', (e) => {
+      if (e.target.id === 'announcementSheet') document.getElementById('announcementSheet')?.classList.add('hidden');
+    });
+    document.getElementById('btnPromptDismissUpdate')?.addEventListener('click', () => {
+      document.getElementById('itineraryUpdatePromptBar')?.classList.add('hidden');
+      appState.pendingUpdateSummary = '';
+    });
+    document.getElementById('btnPromptSendUpdatePush')?.addEventListener('click', () => {
+      document.getElementById('itineraryUpdatePromptBar')?.classList.add('hidden');
+      openAnnouncementSheet(
+        '🗓️ 行程已更新，請查看最新安排！',
+        appState.pendingUpdateSummary || '管理者剛調整了行程時間與順序，打開旅拾手帖即可查看最新路線。',
+        'info'
+      );
+    });
+    document.querySelectorAll('.ann-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.annPreset;
+        if (p === 'update') {
+          document.getElementById('annTitleInput').value = '🗓️ 行程時間已更新！';
+          document.getElementById('annMessageInput').value = '管理者已更新最新每日行程與時間軸，請打開旅拾手帖確認喔！';
+          document.getElementById('annLevelSelect').value = 'info';
+        } else if (p === 'meet') {
+          document.getElementById('annTitleInput').value = '⏰ 集合時間提醒';
+          document.getElementById('annMessageInput').value = '請大家準時於飯店大廳集合出發，記得帶護照、Suica 與暖暖包！';
+          document.getElementById('annLevelSelect').value = 'urgent';
+        } else if (p === 'weather') {
+          document.getElementById('annTitleInput').value = '❄️ 今日氣溫與防滑提醒';
+          document.getElementById('annMessageInput').value = '今日氣溫偏低且路面易結冰，出門記得穿防滑鞋、戴毛帽手套並備妥暖暖包。';
+          document.getElementById('annLevelSelect').value = 'important';
+        }
+      });
+    });
+    document.getElementById('announcementForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitAnnouncement');
+      const title = document.getElementById('annTitleInput').value.trim();
+      const message = document.getElementById('annMessageInput').value.trim();
+      const level = document.getElementById('annLevelSelect').value;
+      const sendPush = document.getElementById('annSendPushCheck').checked;
+      if (!title && !message) return;
+
+      btn.disabled = true;
+      btn.textContent = '發佈與推播中...';
+      try {
+        const res = await fetch('/api/admin/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, message, level, sendPush })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '發佈失敗');
+        if (data.state) applyServerState(data.state, { silent: true });
+        document.getElementById('announcementSheet')?.classList.add('hidden');
+        document.getElementById('itineraryUpdatePromptBar')?.classList.add('hidden');
+        const sent = data.pushResult?.sent || 0;
+        showToast(sendPush ? `📢 公告已發佈，並同步推播給 ${sent} 台旅伴裝置！` : '📢 公告已發佈至行程首頁！');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📢 發佈公告並推播給旅伴';
+      }
+    });
+
     // Admin Account Management Sheet Events
     document.getElementById('btnOpenAccountsSheet')?.addEventListener('click', openAccountsSheet);
     document.getElementById('btnCloseAccountsSheet')?.addEventListener('click', () => document.getElementById('accountsSheet')?.classList.add('hidden'));
@@ -3819,6 +3985,7 @@
         return;
       }
       reorderDaySpotsSmart(day);
+      flagItineraryUpdated(`D${day.dayNum} 路線已順路重排`);
       persistState(`🔄 已完成 D${day.dayNum} 順路最佳化排序`);
     });
     document.getElementById('btnAskGuideForDay')?.addEventListener('click', () => {
@@ -4248,6 +4415,20 @@
         return;
       }
 
+      // Delete Announcement (Admin Only)
+      const delAnnBtn = e.target.closest('[data-delete-ann]');
+      if (delAnnBtn && isAdmin()) {
+        try {
+          const res = await fetch(`/api/admin/announcements/${encodeURIComponent(delAnnBtn.dataset.deleteAnn)}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (data.state) applyServerState(data.state, { silent: true });
+          showToast('已移除該則公告');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+        return;
+      }
+
       // Admin Account Management Row Buttons
       const editTravBtn = e.target.closest('[data-edit-traveler]');
       if (editTravBtn && isAdmin()) {
@@ -4327,6 +4508,9 @@
         }
       } else if (action === 'toggle-visited') {
         toggleSpotVisited(spotId);
+      } else if (action === 'toggle-visited-detail') {
+        toggleSpotVisited(spotId);
+        openSpotDetailSheet(spotId);
       } else if (action === 'delete-spot') {
         document.getElementById('spotDetailSheet').classList.add('hidden');
         deleteSpotCompletely(spotId);

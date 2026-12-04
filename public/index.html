@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261204c" />
+  <link rel="stylesheet" href="/styles.css?v=20261204d" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
@@ -137,6 +137,9 @@
         <button id="btnOpenSpotlight" type="button" title="超級旅神快捷中樞（GPS／拍照翻譯／回飯店司機卡／找超商置物櫃）" class="btn-spotlight-glow h-9 px-2.5 rounded-xl text-xs font-black flex items-center gap-1">
           <span>⚡</span><span class="hidden xs:inline sm:inline">快捷</span>
         </button>
+        <button id="btnOpenAnnouncementSheet" type="button" title="發佈行程公告並同步推播給旅行者" class="admin-only h-9 px-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 text-[#edd6a3] border border-[#c59b4e]/45 text-xs font-extrabold flex items-center gap-1 transition">
+          <span>📢</span><span class="hidden sm:inline">公告</span>
+        </button>
         <button id="btnOpenAccountsSheet" type="button" title="旅伴帳號與權限管理" class="admin-only h-9 px-2.5 rounded-xl bg-[#c59b4e]/25 hover:bg-[#c59b4e]/40 text-[#edd6a3] border border-[#c59b4e]/45 text-xs font-extrabold flex items-center gap-1 transition">
           <span>👥</span><span class="hidden sm:inline">帳號</span>
         </button>
@@ -165,72 +168,81 @@
   <main id="appMainScroll" class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 pb-6 lg:pb-12">
 
     <!-- ==================== TAB 1: 排行程 (Mobile-First Default) ==================== -->
-    <section id="tab-planner" class="space-y-3.5">
-      <!-- Live Now Radar Banner (Auto-Focus Current Date / Weekday / Time Slot) -->
-      <div id="liveNowBanner" class="washi-card overflow-hidden border-[#c59b4e]/45">
-        <div class="bg-gradient-to-r from-[#162238] via-[#1f3050] to-[#162238] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <section id="tab-planner" class="space-y-3">
+      <!-- Announcements Board (Only shown when announcements exist) -->
+      <div id="announcementBoard" class="hidden space-y-2"></div>
+
+      <!-- Admin Itinerary-Updated Prompt Bar (Asks Admin whether to push to travelers after editing itinerary) -->
+      <div id="itineraryUpdatePromptBar" class="admin-only hidden washi-card p-3 bg-[#fffdf6] border-[#c59b4e] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-base shrink-0">📣</span>
+          <span id="itineraryUpdatePromptText" class="font-extrabold text-[#141c2b]">行程已更新！要發送推播通知給旅伴嗎？</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnPromptSendUpdatePush" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-xs">🔔 通知旅伴</button>
+          <button id="btnPromptDismissUpdate" type="button" class="btn-soft px-2.5 py-1.5 rounded-xl text-xs">先不用</button>
+        </div>
+      </div>
+
+      <!-- Compact Live Clock & GPS Strip (Slim 1-line before trip; expands automatically during trip!) -->
+      <div id="liveNowBanner" class="washi-card overflow-hidden border-[#c59b4e]/35">
+        <div class="bg-[#162238] text-white px-3.5 py-2 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="live-dot-pulse shrink-0"></span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span id="liveNowClockText" class="text-xs sm:text-sm font-black tracking-wide text-[#edd6a3]">載入日本時間中...</span>
-                <span id="liveNowModeBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold">日本時間 JST</span>
-              </div>
-            </div>
+            <span id="liveNowClockText" class="text-xs font-extrabold tracking-wide text-[#edd6a3] truncate">載入日本時間中...</span>
+            <span id="liveNowModeBadge" class="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold shrink-0">JST</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btnToggleGpsRadar" type="button" title="開啟即時 GPS 定位與距離雷達" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 flex items-center gap-1 transition">
-              <span>📡</span><span id="gpsBtnLabel">GPS 定位</span>
+            <button id="btnToggleGpsRadar" type="button" title="開啟即時 GPS 定位與距離雷達" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 flex items-center gap-1 transition">
+              <span>📡</span><span id="gpsBtnLabel">GPS</span>
             </button>
-            <button id="btnFocusNowSlot" type="button" class="btn-gold px-2.5 py-1.5 rounded-xl text-[11px] flex items-center gap-1">
-              <span>🎯</span><span class="hidden sm:inline">定位時段</span><span class="sm:hidden">現在</span>
+            <button id="btnFocusNowSlot" type="button" title="定位至現在時段" class="btn-gold px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-1">
+              <span>🎯</span><span>現在</span>
             </button>
-            <button id="btnToggleSimTime" type="button" title="預覽旅途中任一日期時間的定位效果" class="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white/12 hover:bg-white/20 text-slate-100 border border-white/15 transition">
+            <button id="btnToggleSimTime" type="button" title="管理者預覽模擬時間（預設收合）" class="admin-only px-2 py-1 rounded-lg text-[11px] font-bold bg-white/10 hover:bg-white/20 text-slate-200 border border-white/15 transition">
               🎮
             </button>
           </div>
         </div>
 
-        <!-- Live GPS Co-Pilot Strip (Appears when GPS Radar is active) -->
-        <div id="gpsLiveStrip" class="hidden bg-gradient-to-r from-[#0f2942] via-[#153657] to-[#0f2942] text-white px-4 py-2.5 border-b border-sky-400/25 space-y-2">
+        <!-- Live GPS Co-Pilot Strip (Hidden until user turns on GPS) -->
+        <div id="gpsLiveStrip" class="hidden bg-gradient-to-r from-[#0f2942] via-[#153657] to-[#0f2942] text-white px-3.5 py-2.5 border-b border-sky-400/25 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2 min-w-0">
               <span id="gpsCompassArrow" class="compass-arrow w-7 h-7 rounded-full bg-sky-500/30 border border-sky-300/60 text-sm shrink-0">🧭</span>
               <div class="min-w-0">
                 <div id="gpsNearestTitle" class="font-extrabold text-sky-100 truncate">正在取得您的 GPS 座標...</div>
-                <div id="gpsNearestMeta" class="text-[11px] text-sky-200/85 truncate">請允許瀏覽器存取位置權限以顯示真實距離與方向</div>
+                <div id="gpsNearestMeta" class="text-[11px] text-sky-200/85 truncate">請允許位置權限以顯示真實距離</div>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button id="btnGpsTeleportDemo" type="button" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold text-sky-100">✨ 模擬人在日本</button>
+              <button id="btnGpsTeleportDemo" type="button" class="admin-only px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold text-sky-100">模擬當地</button>
               <button id="btnGpsStop" type="button" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-red-500/30 text-[10px] font-bold text-slate-200">關閉</button>
             </div>
           </div>
-          <!-- Proximity Arrival Celebration Alert (< 120m!) -->
+          <!-- Proximity Arrival Alert (< 120m!) -->
           <div id="gpsArrivalAlert" class="hidden p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-300/50 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span id="gpsArrivalText" class="font-extrabold text-emerald-100">🎯 您已抵達景點範圍內！</span>
             <div class="flex items-center gap-1.5">
-              <button id="btnArrivalCheckin" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-400 text-[#0f172a] font-black text-[11px]">✅ 立即打卡</button>
+              <button id="btnArrivalCheckin" type="button" class="admin-only px-2.5 py-1 rounded-lg bg-emerald-400 text-[#0f172a] font-black text-[11px]">✅ 打卡</button>
               <button id="btnArrivalOpenGuide" type="button" class="px-2.5 py-1 rounded-lg bg-white/20 text-white font-bold text-[11px]">📖 看攻略</button>
             </div>
           </div>
         </div>
 
-        <!-- Optional Simulation Time Picker Bar (Collapsed by default) -->
-        <div id="simTimeControlBar" class="hidden bg-[#fbf4e4] border-b border-[#c59b4e]/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Optional Simulation Time Picker Bar (Collapsed by default; Admin Only) -->
+        <div id="simTimeControlBar" class="hidden bg-[#fbf4e4] border-b border-[#c59b4e]/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-black text-[#8c631c]">🎮 旅途中時間預覽：</span>
-            <select id="simDateSelect" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#c59b4e]/50 text-xs font-bold text-[#141c2b]"></select>
-            <input id="simTimeInput" type="time" value="10:15" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#c59b4e]/50 text-xs font-black text-[#141c2b]" />
-            <button id="btnApplySimTime" type="button" class="btn-indigo px-3 py-1.5 rounded-lg text-xs">套用並定位</button>
+            <span class="font-black text-[#8c631c]">🎮 模擬時間：</span>
+            <select id="simDateSelect" class="px-2 py-1.5 rounded-lg bg-white border border-[#c59b4e]/50 text-xs font-bold text-[#141c2b]"></select>
+            <input id="simTimeInput" type="time" value="10:15" class="px-2 py-1.5 rounded-lg bg-white border border-[#c59b4e]/50 text-xs font-black text-[#141c2b]" />
+            <button id="btnApplySimTime" type="button" class="btn-indigo px-3 py-1.5 rounded-lg text-xs">套用</button>
           </div>
-          <button id="btnResetRealTime" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
-            ⏱️ 恢復真實時間
-          </button>
+          <button id="btnResetRealTime" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700">恢復真實時間</button>
         </div>
 
-        <!-- Dynamic Current-Slot Concierge Card Body -->
-        <div id="liveNowBody" class="p-3.5 sm:p-4 bg-white"></div>
+        <!-- Dynamic Current-Slot Card Body (Hidden when pre-trip to save mobile screen space!) -->
+        <div id="liveNowBody" class="hidden p-3.5 bg-white"></div>
       </div>
 
       <!-- Traveler Personal Welcome & Info Card (Traveler Role Only) -->
@@ -1070,10 +1082,9 @@
         </div>
 
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1 leading-relaxed">
-          <div class="font-extrabold text-[#162238]">✨ 何時會自動推播通知您？</div>
-          <div>• IG 小飛機傳送 Reels，Gemini AI 拆解出新景點小卡完成時</div>
-          <div>• 靈感箱手動匯入或「待辨認小卡」重新解析完成時</div>
-          <div>• 即使 iPhone 鎖屏或關閉 App，也會像原生 App 一樣跳出通知，點通知直接開啟新小卡！</div>
+          <div class="font-extrabold text-[#162238]">✨ 角色分流通知規則</div>
+          <div>• <strong>管理者</strong>：靈感箱有新 IG Reels / AI 拆解景點完成時，僅通知管理者，不打擾旅伴。</div>
+          <div>• <strong>旅行者</strong>：僅在管理者主動發送「行程更新通知」或「行程公告」時收到通知！</div>
         </div>
       </div>
     </div>
@@ -1309,6 +1320,69 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 12: 管理者發佈公告 ＆ 發送行程更新推播給旅行者 ==================== -->
+  <div id="announcementSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg">
+      <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">BROADCAST TO TRAVELERS</div>
+          <h3 id="annSheetHeading" class="text-base font-extrabold mt-0.5">📢 發佈行程公告並推播給旅伴</h3>
+        </div>
+        <button id="btnCloseAnnouncementSheet" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-4 text-xs">
+        <div id="annTravelerSubInfo" class="p-2.5 rounded-xl bg-[#fbf4e4] border border-[#c59b4e]/40 text-[#75541a] font-bold">
+          📡 目前已訂閱推播的旅伴裝置：0 台
+        </div>
+
+        <!-- Quick Preset Templates -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-ann-preset="update" class="ann-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">🗓️ 行程已更新</button>
+          <button type="button" data-ann-preset="meet" class="ann-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">⏰ 集合時間提醒</button>
+          <button type="button" data-ann-preset="weather" class="ann-preset-btn btn-soft px-2.5 py-1.5 rounded-lg text-[11px]">❄️ 天氣穿搭提醒</button>
+        </div>
+
+        <form id="announcementForm" class="space-y-3">
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">標題 *</label>
+              <input id="annTitleInput" type="text" required placeholder="例：明天早上 08:30 飯店大廳集合！" class="w-full px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">重要等級</label>
+              <select id="annLevelSelect" class="w-full px-2.5 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-bold">
+                <option value="important">📢 重要公告</option>
+                <option value="urgent">🚨 緊急集合</option>
+                <option value="info">📌 一般更新</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">公告內容（也會顯示在手機通知上）*</label>
+            <textarea id="annMessageInput" rows="3" required placeholder="輸入想通知旅伴的重點資訊..." class="w-full px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-medium"></textarea>
+          </div>
+
+          <label class="flex items-center gap-2 font-bold text-[#141c2b] cursor-pointer">
+            <input id="annSendPushCheck" type="checkbox" checked class="w-4 h-4 accent-[#162238]" />
+            <span>同步發送 Web 推播通知給所有已訂閱的旅行者</span>
+          </label>
+
+          <button id="btnSubmitAnnouncement" type="submit" class="w-full btn-gold py-3 rounded-xl text-xs sm:text-sm font-black">
+            📢 發佈公告並推播給旅伴
+          </button>
+        </form>
+
+        <!-- Existing Announcements Management List -->
+        <div class="space-y-2 pt-3 border-t border-slate-100">
+          <div class="font-black text-[#162238]">已發佈公告紀錄</div>
+          <div id="annManageList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
   <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>
@@ -1353,9 +1427,9 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/guide-data.js?v=20261204c"></script>
-  <script src="/travel-book.js?v=20261204c"></script>
-  <script src="/copilot.js?v=20261204c"></script>
-  <script src="/app.js?v=20261204c"></script>
+  <script src="/guide-data.js?v=20261204d"></script>
+  <script src="/travel-book.js?v=20261204d"></script>
+  <script src="/copilot.js?v=20261204d"></script>
+  <script src="/app.js?v=20261204d"></script>
 </body>
 </html>

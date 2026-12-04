@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 
 const {
+  createUuid,
   loadState,
   saveState,
   ensureHydrated,
@@ -174,6 +175,107 @@ app.post('/api/admin/password', requireAdmin, (req, res) => {
   }
 });
 
+// Admin Announcements & Manual Itinerary Update Push to Travelers
+app.post('/api/admin/announcements', requireAdmin, async (req, res) => {
+  try {
+    const title = String(req.body?.title || '').trim();
+    const message = String(req.body?.message || '').trim();
+    const level = ['info', 'important', 'urgent'].includes(req.body?.level) ? req.body.level : 'important';
+    const sendPush = req.body?.sendPush !== false;
+    if (!title && !message) {
+      return res.status(400).json({ ok: false, error: '請輸入公告標題或內容' });
+    }
+
+    const state = loadState();
+    const item = {
+      id: createUuid('ann'),
+      title: title || '行程最新公告',
+      message: message || title,
+      level,
+      authorName: req.user.displayName || '管理者',
+      createdAt: new Date().toISOString()
+    };
+
+    state.announcements = [item, ...(Array.isArray(state.announcements) ? state.announcements : [])].slice(0, 20);
+    saveState(state);
+    await syncCloudNow();
+
+    let pushResult = { ok: true, sent: 0 };
+    if (sendPush) {
+      const icon = level === 'urgent' ? '🚨' : level === 'important' ? '📢' : '📌';
+      pushResult = await sendPushNotification({
+        title: `${icon} ${item.title}`,
+        body: item.message,
+        url: '/?tab=planner',
+        tag: `reelstrip-ann-${item.id}`,
+        targetRole: 'traveler'
+      });
+    }
+
+    return res.json({
+      ok: true,
+      announcement: item,
+      pushResult,
+      state: sanitizeStateForClient(loadState(), req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/admin/announcements/:id', requireAdmin, async (req, res) => {
+  try {
+    const state = loadState();
+    state.announcements = (state.announcements || []).filter((a) => a.id !== req.params.id);
+    saveState(state);
+    await syncCloudNow();
+    return res.json({ ok: true, state: sanitizeStateForClient(loadState(), req.user) });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/notify-itinerary-update', requireAdmin, async (req, res) => {
+  try {
+    const title = String(req.body?.title || '🗓️ 行程已更新！').trim();
+    const message = String(req.body?.message || '管理者已更新最新日本行程安排，點此開啟旅拾手帖查看最新時間軸！').trim();
+    const alsoPostAnnouncement = Boolean(req.body?.alsoPostAnnouncement);
+
+    if (alsoPostAnnouncement) {
+      const state = loadState();
+      state.announcements = [
+        {
+          id: createUuid('ann'),
+          title,
+          message,
+          level: 'info',
+          authorName: req.user.displayName || '管理者',
+          createdAt: new Date().toISOString()
+        },
+        ...(state.announcements || [])
+      ].slice(0, 20);
+      saveState(state);
+      await syncCloudNow();
+    }
+
+    const pushResult = await sendPushNotification({
+      title,
+      body: message,
+      url: '/?tab=planner',
+      tag: `reelstrip-itinerary-${Date.now()}`,
+      targetRole: 'traveler'
+    });
+
+    return res.json({
+      ok: true,
+      pushResult,
+      state: sanitizeStateForClient(loadState(), req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 function sanitizeStateForClient(state, sessionUser = null) {
   if (!state) return {};
   const { pushConfig, pushSubscriptions, authConfig, ...publicState } = state;
@@ -193,21 +295,25 @@ function sanitizeStateForClient(state, sessionUser = null) {
         ? currentUser.personalChecklist
         : publicState.checklist || [],
       expenses: publicState.expenses || [],
+      announcements: Array.isArray(publicState.announcements) ? publicState.announcements : [],
       recentWebhooks: [],
       currentUser,
       meta: {
         ...buildSystemMeta(),
-        pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0
+        pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0,
+        travelerSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.filter((s) => s.role === 'traveler').length : 0
       }
     };
   }
 
   return {
     ...publicState,
+    announcements: Array.isArray(publicState.announcements) ? publicState.announcements : [],
     currentUser,
     meta: {
       ...buildSystemMeta(),
-      pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0
+      pushSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.length : 0,
+      travelerSubscriberCount: Array.isArray(pushSubscriptions) ? pushSubscriptions.filter((s) => s.role === 'traveler').length : 0
     }
   };
 }
@@ -565,20 +671,22 @@ app.get('/api/push/public-key', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/push/subscribe', requireAuth, (req, res) => {
+app.post('/api/push/subscribe', requireAuth, async (req, res) => {
   try {
     const subscription = req.body?.subscription || req.body;
-    const count = savePushSubscription(subscription, req.get('user-agent') || '');
+    const count = savePushSubscription(subscription, req.get('user-agent') || '', req.user);
+    await syncCloudNow();
     return res.json({ ok: true, subscriberCount: count });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/push/unsubscribe', requireAuth, (req, res) => {
+app.post('/api/push/unsubscribe', requireAuth, async (req, res) => {
   try {
     const endpoint = String(req.body?.endpoint || '').trim();
     const count = removePushSubscription(endpoint);
+    await syncCloudNow();
     return res.json({ ok: true, subscriberCount: count });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message });
@@ -586,11 +694,15 @@ app.post('/api/push/unsubscribe', requireAuth, (req, res) => {
 });
 
 app.post('/api/push/test', requireAuth, async (req, res) => {
+  const isAdminUser = req.user.role === 'admin';
   const result = await sendPushNotification({
     title: '✨ 旅拾手帖推播測試成功！',
-    body: '之後每次 IG 小飛機或 AI 解析出新行程攻略，您的手機都會第一時間跳出通知 ✈️',
-    url: '/?tab=inbox',
-    tag: `reelstrip-test-${Date.now()}`
+    body: isAdminUser
+      ? '您已綁定管理者推播：靈感箱有新 IG Reels 解析完成會通知您。'
+      : '您已綁定旅伴推播：管理者發布行程更新或重要公告時會第一時間通知您！',
+    url: isAdminUser ? '/?tab=inbox' : '/?tab=planner',
+    tag: `reelstrip-test-${Date.now()}`,
+    targetUserId: req.user.id
   });
   return res.status(result.ok ? 200 : 500).json(result);
 });

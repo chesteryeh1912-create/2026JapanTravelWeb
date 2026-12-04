@@ -24,8 +24,7 @@ function getOrCreateVapidConfig() {
       ...(state.pushConfig || {}),
       vapidKeys: keys
     };
-    saveState(state);
-    console.log('[Push] Generated temporary VAPID keys. Tip: set VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY in Render env vars to keep iPhone subscriptions across redeploys.');
+    saveState(state, { keepSeedFlag: state.isSeedState });
   }
 
   if (configuredPublicKey !== keys.publicKey) {
@@ -40,15 +39,19 @@ function getPushStatus() {
   const cfg = getOrCreateVapidConfig();
   const state = loadState();
   const subs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
+  const adminCount = subs.filter((s) => (s.role || 'admin') === 'admin').length;
+  const travelerCount = subs.filter((s) => s.role === 'traveler').length;
   return {
     ok: true,
     publicKey: cfg.publicKey,
     fromEnv: cfg.fromEnv,
-    subscriberCount: subs.length
+    subscriberCount: subs.length,
+    adminSubscriberCount: adminCount,
+    travelerSubscriberCount: travelerCount
   };
 }
 
-function savePushSubscription(subscription, userAgent = '') {
+function savePushSubscription(subscription, userAgent = '', userMeta = null) {
   if (!subscription || !subscription.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
     throw new Error('無效的推播訂閱物件（缺少 endpoint 或 keys）');
   }
@@ -62,6 +65,9 @@ function savePushSubscription(subscription, userAgent = '') {
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth
     },
+    userId: userMeta?.id || '',
+    username: userMeta?.username || '',
+    role: userMeta?.role || 'admin',
     userAgent: String(userAgent || '').slice(0, 160),
     updatedAt: new Date().toISOString()
   };
@@ -69,7 +75,7 @@ function savePushSubscription(subscription, userAgent = '') {
   if (existingIdx >= 0) subs[existingIdx] = record;
   else subs.unshift(record);
 
-  state.pushSubscriptions = subs.slice(0, 30);
+  state.pushSubscriptions = subs.slice(0, 40);
   saveState(state);
   return state.pushSubscriptions.length;
 }
@@ -83,13 +89,40 @@ function removePushSubscription(endpoint) {
   return state.pushSubscriptions.length;
 }
 
-async function sendPushNotification({ title, body, url = '/?tab=inbox', tag = 'reelstrip-new-spot' }) {
+/**
+ * 發送 Web Push 通知，支援依角色或使用者精準分流：
+ * - targetRole: 'admin' | 'traveler' | 'all'
+ * - targetUserId: 若指定則僅推播給該位使用者的裝置（例如測試推播）
+ */
+async function sendPushNotification({
+  title,
+  body,
+  url = '/?tab=planner',
+  tag = 'reelstrip-update',
+  targetRole = 'all',
+  targetUserId = ''
+}) {
   try {
     getOrCreateVapidConfig();
     const state = loadState();
-    const subs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
+    const allSubs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
+
+    const subs = allSubs.filter((s) => {
+      if (targetUserId) {
+        return s.userId === targetUserId;
+      }
+      if (targetRole === 'admin') {
+        // Legacy subscriptions without a role field belong to admin
+        return !s.role || s.role === 'admin';
+      }
+      if (targetRole === 'traveler') {
+        return s.role === 'traveler';
+      }
+      return true;
+    });
+
     if (subs.length === 0) {
-      return { ok: true, sent: 0, failed: 0, removed: 0, note: '尚無已訂閱推播的裝置' };
+      return { ok: true, sent: 0, failed: 0, removed: 0, note: '目前沒有符合條件的已訂閱裝置' };
     }
 
     const payload = JSON.stringify({ title, body, url, tag });
@@ -135,6 +168,7 @@ async function sendPushNotification({ title, body, url = '/?tab=inbox', tag = 'r
   }
 }
 
+// 靈感箱新增景點只通知管理者，絕不打擾旅行者！
 async function notifySpotsAnalyzed(createdSpots = [], sourceLabel = 'AI 解析完成') {
   if (!Array.isArray(createdSpots) || createdSpots.length === 0) return { ok: true, sent: 0 };
   const names = createdSpots
@@ -143,10 +177,11 @@ async function notifySpotsAnalyzed(createdSpots = [], sourceLabel = 'AI 解析�
     .join('、');
   const more = createdSpots.length > 3 ? ` 等 ${createdSpots.length} 處` : '';
   return sendPushNotification({
-    title: `✨ 新行程攻略已就緒（+${createdSpots.length} 站）`,
-    body: `${names}${more} — ${sourceLabel}，點此開啟旅拾手帖排入行程！`,
+    title: `🗂️ 靈感箱新景點已解析（+${createdSpots.length}）`,
+    body: `${names}${more} — ${sourceLabel}，點此進靈感箱排入行程。`,
     url: '/?tab=inbox',
-    tag: `reelstrip-spot-${Date.now()}`
+    tag: `reelstrip-inbox-${Date.now()}`,
+    targetRole: 'admin'
   });
 }
 
