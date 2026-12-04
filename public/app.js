@@ -62,6 +62,24 @@
   let mapLayerGroup = null;
   let mapMarkersById = {};
 
+  // =========================================================================
+  // Luxury Visual Theme Switcher (aurora | midnight | sakura)
+  // =========================================================================
+  function applyVisualTheme(themeName = 'aurora', save = true) {
+    const valid = ['aurora', 'midnight', 'sakura'].includes(themeName) ? themeName : 'aurora';
+    document.documentElement.setAttribute('data-theme', valid);
+    if (save) localStorage.setItem('reelstrip_theme', valid);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', valid === 'midnight' ? '#0b1120' : valid === 'sakura' ? '#331f2e' : '#111b31');
+    }
+    document.querySelectorAll('.theme-choice-btn').forEach((btn) => {
+      const active = btn.dataset.themeChoice === valid;
+      btn.style.boxShadow = active ? '0 0 0 2.5px #cca256' : 'none';
+      btn.style.transform = active ? 'scale(1.03)' : 'scale(1)';
+    });
+  }
+
   function isAdmin() {
     return appState.currentUser?.role === 'admin';
   }
@@ -1358,11 +1376,16 @@
           info: { bg: 'bg-sky-50/70 border-sky-200', badge: 'bg-sky-700 text-white', icon: '📌', label: '行程公告' }
         };
         const st = levelStyle[latest.level] || levelStyle.important;
+        const targetPill =
+          isAdmin() && latest.targetLabel
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">對象：${escapeHtml(latest.targetLabel)}</span>`
+            : '';
         board.innerHTML = `
           <div class="washi-card p-3.5 border ${st.bg} space-y-1.5">
             <div class="flex items-start justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${st.badge}">${st.icon} ${st.label}</span>
+                ${targetPill}
                 <span class="text-xs sm:text-sm font-black text-[#141c2b]">${escapeHtml(latest.title)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -1416,17 +1439,49 @@
     }
   }
 
-  function openAnnouncementSheet(prefillTitle = '', prefillMessage = '', prefillLevel = 'important') {
+  async function openAnnouncementSheet(prefillTitle = '', prefillMessage = '', prefillLevel = 'important') {
     if (!isAdmin()) return;
     document.getElementById('annTitleInput').value = prefillTitle;
     document.getElementById('annMessageInput').value = prefillMessage;
     document.getElementById('annLevelSelect').value = prefillLevel;
+    document.getElementById('annTargetScopeSelect').value = 'travelers';
+    document.getElementById('annTargetUsersWrap')?.classList.add('hidden');
     document.getElementById('annSendPushCheck').checked = true;
     const tCount = appState.meta?.travelerSubscriberCount || 0;
     const infoEl = document.getElementById('annTravelerSubInfo');
-    if (infoEl) infoEl.textContent = `📡 目前已訂閱推播的旅伴裝置：${tCount} 台（發佈後會立即推播給旅伴）`;
+    if (infoEl) infoEl.textContent = `📡 目前已訂閱推播的旅伴裝置：${tCount} 台（可選全部或指定特定使用者）`;
     renderAnnouncementsBoard();
     document.getElementById('announcementSheet')?.classList.remove('hidden');
+
+    // Load all users so Admin can pick exact recipients for targeted announcements!
+    try {
+      const res = await fetch('/api/admin/users', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok) {
+        appState.adminUsers = data.users || [];
+        renderAnnTargetUsersList();
+      }
+    } catch {}
+  }
+
+  function renderAnnTargetUsersList() {
+    const listEl = document.getElementById('annTargetUsersList');
+    if (!listEl) return;
+    if (!appState.adminUsers || appState.adminUsers.length === 0) {
+      listEl.innerHTML = `<span class="text-slate-400">尚無其他帳號，請先至「👥 帳號」建立成員</span>`;
+      return;
+    }
+    listEl.innerHTML = appState.adminUsers
+      .map(
+        (u) => `
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer text-[11px] font-bold text-[#141c2b] hover:border-[#c59b4e]">
+            <input type="checkbox" class="ann-user-chk accent-[#162238]" value="${escapeHtml(u.id)}" ${u.role === 'traveler' ? 'checked' : ''} />
+            <span>${u.role === 'admin' ? '👑' : '🧳'} ${escapeHtml(u.displayName)}</span>
+            <span class="text-[10px] text-slate-400">(${escapeHtml(u.username)})</span>
+          </label>
+        `
+      )
+      .join('');
   }
 
   function focusCurrentTimeSlot({ autoSwitchDay = true, scroll = true } = {}) {
@@ -3046,18 +3101,19 @@
   function resetTravelerForm() {
     document.getElementById('travEditId').value = '';
     document.getElementById('travUsername').value = '';
+    document.getElementById('travRole').value = 'traveler';
     document.getElementById('travPassword').value = '';
     document.getElementById('travDisplayName').value = '';
     document.getElementById('travFlightSeat').value = '';
     document.getElementById('travRoomInfo').value = '';
     document.getElementById('travPassInfo').value = '';
     document.getElementById('travPersonalNote').value = '';
-    document.getElementById('travFormHeading').textContent = '➕ 新增旅行者帳號';
+    document.getElementById('travFormHeading').textContent = '➕ 新增成員帳號';
   }
 
   function renderAccountsSheet() {
-    const adminUser = appState.adminUsers.find((u) => u.role === 'admin');
-    const travelers = appState.adminUsers.filter((u) => u.role !== 'admin');
+    const adminUser = appState.adminUsers.find((u) => u.id === appState.currentUser?.id) || appState.adminUsers.find((u) => u.role === 'admin');
+    const allMembers = appState.adminUsers || [];
 
     const warnEl = document.getElementById('adminDefaultPassWarn');
     if (warnEl) warnEl.classList.toggle('hidden', !adminUser?.usingDefaultPassword);
@@ -3069,19 +3125,22 @@
 
     const listEl = document.getElementById('travelerAccountsList');
     if (!listEl) return;
-    if (travelers.length === 0) {
-      listEl.innerHTML = `<div class="p-4 rounded-2xl bg-[#f7f6f1] border border-dashed border-slate-300 text-center text-slate-500">尚未建立任何旅行者帳號，請在下方新增旅伴帳號與密碼！</div>`;
+    if (allMembers.length === 0) {
+      listEl.innerHTML = `<div class="p-4 rounded-2xl bg-[#f7f6f1] border border-dashed border-slate-300 text-center text-slate-500">尚未建立成員帳號</div>`;
       return;
     }
 
-    listEl.innerHTML = travelers
-      .map(
-        (u) => `
-          <div class="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-start justify-between gap-2">
+    listEl.innerHTML = allMembers
+      .map((u) => {
+        const isSelf = u.id === appState.currentUser?.id;
+        const isAdm = u.role === 'admin';
+        return `
+          <div class="p-3.5 rounded-2xl bg-white border ${isAdm ? 'border-[#c59b4e]/60' : 'border-slate-200'} flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black">${escapeHtml(u.username)}</span>
-                <span class="text-sm font-black text-[#141c2b]">${escapeHtml(u.displayName)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isAdm ? 'bg-[#c59b4e] text-[#121a2a]' : 'bg-[#162238] text-[#edd6a3]'}">${isAdm ? '👑 管理者' : '🧳 旅行者'}</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-mono font-bold">${escapeHtml(u.username)}</span>
+                <span class="text-sm font-black text-[#141c2b]">${escapeHtml(u.displayName)}${isSelf ? '（目前登入）' : ''}</span>
               </div>
               <div class="text-[11px] text-slate-600 space-y-0.5">
                 ${u.flightSeat ? `<div>✈️ ${escapeHtml(u.flightSeat)}</div>` : ''}
@@ -3091,13 +3150,13 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-copy-invite="${escapeHtml(u.username)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">📋 複製網址</button>
-              <button type="button" data-edit-traveler="${escapeHtml(u.id)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">✏️ 編輯</button>
-              <button type="button" data-delete-traveler="${escapeHtml(u.id)}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100">刪除</button>
+              <button type="button" data-copy-invite="${escapeHtml(u.username)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">📋 複製</button>
+              <button type="button" data-edit-traveler="${escapeHtml(u.id)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">✏️ 編輯/改角色</button>
+              ${!isSelf ? `<button type="button" data-delete-traveler="${escapeHtml(u.id)}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100">刪除</button>` : ''}
             </div>
           </div>
-        `
-      )
+        `;
+      })
       .join('');
   }
 
@@ -3705,6 +3764,24 @@
       showToast('已安全登出帳號');
     });
 
+    // Theme Switcher inside Spotlight
+    document.getElementById('themeSwitcherGroup')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-theme-choice]');
+      if (!btn) return;
+      applyVisualTheme(btn.dataset.themeChoice, true);
+      window.TravelCopilot?.haptic(10);
+      const names = { aurora: '✨ 琉璃雪金', midnight: '🌌 暗夜極光 OLED', sakura: '🌸 京都暖櫻' };
+      showToast(`🎨 已切換視覺主題：${names[btn.dataset.themeChoice] || btn.dataset.themeChoice}`);
+    });
+
+    // Admin Announcement Target Scope Toggle & Select All
+    document.getElementById('annTargetScopeSelect')?.addEventListener('change', (e) => {
+      document.getElementById('annTargetUsersWrap')?.classList.toggle('hidden', e.target.value !== 'selected');
+    });
+    document.getElementById('btnAnnSelectAllUsers')?.addEventListener('click', () => {
+      document.querySelectorAll('.ann-user-chk').forEach((c) => (c.checked = true));
+    });
+
     // Admin Announcement Sheet & Itinerary Update Push Prompt Controls
     document.getElementById('btnOpenAnnouncementSheet')?.addEventListener('click', () => openAnnouncementSheet());
     document.getElementById('btnCloseAnnouncementSheet')?.addEventListener('click', () => {
@@ -3749,8 +3826,16 @@
       const title = document.getElementById('annTitleInput').value.trim();
       const message = document.getElementById('annMessageInput').value.trim();
       const level = document.getElementById('annLevelSelect').value;
+      const targetScope = document.getElementById('annTargetScopeSelect')?.value || 'travelers';
+      const targetUserIds =
+        targetScope === 'selected'
+          ? Array.from(document.querySelectorAll('.ann-user-chk:checked')).map((c) => c.value)
+          : [];
       const sendPush = document.getElementById('annSendPushCheck').checked;
       if (!title && !message) return;
+      if (targetScope === 'selected' && targetUserIds.length === 0) {
+        return showToast('請至少勾選 1 位要接收公告的成員', true);
+      }
 
       btn.disabled = true;
       btn.textContent = '發佈與推播中...';
@@ -3758,7 +3843,7 @@
         const res = await fetch('/api/admin/announcements', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, message, level, sendPush })
+          body: JSON.stringify({ title, message, level, targetScope, targetUserIds, sendPush })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || '發佈失敗');
@@ -3766,7 +3851,7 @@
         document.getElementById('announcementSheet')?.classList.add('hidden');
         document.getElementById('itineraryUpdatePromptBar')?.classList.add('hidden');
         const sent = data.pushResult?.sent || 0;
-        showToast(sendPush ? `📢 公告已發佈，並同步推播給 ${sent} 台旅伴裝置！` : '📢 公告已發佈至行程首頁！');
+        showToast(sendPush ? `📢 公告已發佈（對象：${data.announcement.targetLabel}），並推播給 ${sent} 台裝置！` : `📢 公告已發佈給 ${data.announcement.targetLabel}！`);
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -3788,6 +3873,7 @@
       const payload = {
         id: document.getElementById('travEditId').value.trim(),
         username: document.getElementById('travUsername').value.trim(),
+        role: document.getElementById('travRole')?.value || 'traveler',
         password: document.getElementById('travPassword').value,
         displayName: document.getElementById('travDisplayName').value.trim(),
         flightSeat: document.getElementById('travFlightSeat').value.trim(),
@@ -3806,7 +3892,8 @@
         appState.adminUsers = data.users || [];
         resetTravelerForm();
         renderAccountsSheet();
-        showToast(`✅ 已儲存旅行者帳號：${data.user.displayName}（${data.user.username}）`);
+        const roleLabel = data.user.role === 'admin' ? '👑 管理者' : '🧳 旅行者';
+        showToast(`✅ 已儲存 ${roleLabel}：${data.user.displayName}（${data.user.username}）`);
       } catch (err) {
         showToast(err.message, true);
       }
@@ -4436,13 +4523,14 @@
         if (u) {
           document.getElementById('travEditId').value = u.id;
           document.getElementById('travUsername').value = u.username;
+          document.getElementById('travRole').value = u.role === 'admin' ? 'admin' : 'traveler';
           document.getElementById('travPassword').value = '';
           document.getElementById('travDisplayName').value = u.displayName || '';
           document.getElementById('travFlightSeat').value = u.flightSeat || '';
           document.getElementById('travRoomInfo').value = u.roomInfo || '';
           document.getElementById('travPassInfo').value = u.passInfo || '';
           document.getElementById('travPersonalNote').value = u.personalNote || '';
-          document.getElementById('travFormHeading').textContent = `✏️ 編輯旅行者：${u.displayName}（${u.username}）`;
+          document.getElementById('travFormHeading').textContent = `✏️ 編輯成員：${u.displayName}（${u.username}）`;
         }
         return;
       }
@@ -4638,6 +4726,7 @@
   }
 
   async function init() {
+    applyVisualTheme(localStorage.getItem('reelstrip_theme') || 'aurora', false);
     window.TravelCopilot?.init({
       getState: () => appState,
       showToast,

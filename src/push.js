@@ -100,7 +100,8 @@ async function sendPushNotification({
   url = '/?tab=planner',
   tag = 'reelstrip-update',
   targetRole = 'all',
-  targetUserId = ''
+  targetUserId = '',
+  targetUserIds = null
 }) {
   try {
     getOrCreateVapidConfig();
@@ -108,6 +109,9 @@ async function sendPushNotification({
     const allSubs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
 
     const subs = allSubs.filter((s) => {
+      if (Array.isArray(targetUserIds) && targetUserIds.length > 0) {
+        return targetUserIds.includes(s.userId);
+      }
       if (targetUserId) {
         return s.userId === targetUserId;
       }

@@ -147,44 +147,64 @@ app.get('/api/admin/users', requireAdmin, (req, res) => {
   return res.json({ ok: true, users: listAllUsersSanitized() });
 });
 
-app.post('/api/admin/users', requireAdmin, (req, res) => {
+app.post('/api/admin/users', requireAdmin, async (req, res) => {
   try {
     const saved = upsertTravelerAccount(req.body || {});
+    await syncCloudNow();
     return res.json({ ok: true, user: saved, users: listAllUsersSanitized() });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   try {
-    deleteTravelerAccount(req.params.id);
+    deleteTravelerAccount(req.params.id, req.user.id);
+    await syncCloudNow();
     return res.json({ ok: true, users: listAllUsersSanitized() });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/admin/password', requireAdmin, (req, res) => {
+app.post('/api/admin/password', requireAdmin, async (req, res) => {
   try {
     const updatedAdmin = updateAdminCredentials(req.body || {});
     setSessionCookie(req, res, updatedAdmin);
+    await syncCloudNow();
     return res.json({ ok: true, user: sanitizeUserPublic(updatedAdmin), users: listAllUsersSanitized() });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-// Admin Announcements & Manual Itinerary Update Push to Travelers
+// Admin Announcements & Targeted Push to Selected Users
 app.post('/api/admin/announcements', requireAdmin, async (req, res) => {
   try {
     const title = String(req.body?.title || '').trim();
     const message = String(req.body?.message || '').trim();
     const level = ['info', 'important', 'urgent'].includes(req.body?.level) ? req.body.level : 'important';
     const sendPush = req.body?.sendPush !== false;
+    const rawScope = String(req.body?.targetScope || 'travelers');
+    const targetScope = ['all', 'travelers', 'selected'].includes(rawScope) ? rawScope : 'travelers';
+    const targetUserIds = Array.isArray(req.body?.targetUserIds) ? req.body.targetUserIds.map(String).filter(Boolean) : [];
+
     if (!title && !message) {
       return res.status(400).json({ ok: false, error: '請輸入公告標題或內容' });
     }
+    if (targetScope === 'selected' && targetUserIds.length === 0) {
+      return res.status(400).json({ ok: false, error: '請至少勾選 1 位要接收公告的使用者' });
+    }
+
+    const allUsers = listAllUsersSanitized();
+    const targetLabel =
+      targetScope === 'all'
+        ? '全部成員'
+        : targetScope === 'travelers'
+          ? '全部旅行者'
+          : targetUserIds
+              .map((uid) => allUsers.find((u) => u.id === uid)?.displayName || uid)
+              .join('、');
 
     const state = loadState();
     const item = {
@@ -192,6 +212,9 @@ app.post('/api/admin/announcements', requireAdmin, async (req, res) => {
       title: title || '行程最新公告',
       message: message || title,
       level,
+      targetScope,
+      targetUserIds: targetScope === 'selected' ? targetUserIds : [],
+      targetLabel,
       authorName: req.user.displayName || '管理者',
       createdAt: new Date().toISOString()
     };
@@ -208,7 +231,8 @@ app.post('/api/admin/announcements', requireAdmin, async (req, res) => {
         body: item.message,
         url: '/?tab=planner',
         tag: `reelstrip-ann-${item.id}`,
-        targetRole: 'traveler'
+        targetRole: targetScope === 'all' ? 'all' : 'traveler',
+        targetUserIds: targetScope === 'selected' ? targetUserIds : null
       });
     }
 
@@ -283,6 +307,16 @@ function sanitizeStateForClient(state, sessionUser = null) {
   const currentUser = sanitizeUserPublic(sessionUser);
 
   if (!isAdmin) {
+    // Filter announcements so traveler ONLY sees announcements intended for everyone, travelers, or explicitly including them
+    const visibleAnnouncements = (Array.isArray(publicState.announcements) ? publicState.announcements : []).filter((a) => {
+      const scope = a.targetScope || 'travelers';
+      if (scope === 'all' || scope === 'travelers') return true;
+      if (scope === 'selected' && Array.isArray(a.targetUserIds)) {
+        return a.targetUserIds.includes(currentUser?.id);
+      }
+      return false;
+    });
+
     // Traveler view: read-only itinerary + own personal profile & own personal checklist; no webhook logs or pending admin queue
     return {
       version: publicState.version,
@@ -295,7 +329,7 @@ function sanitizeStateForClient(state, sessionUser = null) {
         ? currentUser.personalChecklist
         : publicState.checklist || [],
       expenses: publicState.expenses || [],
-      announcements: Array.isArray(publicState.announcements) ? publicState.announcements : [],
+      announcements: visibleAnnouncements,
       recentWebhooks: [],
       currentUser,
       meta: {

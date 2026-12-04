@@ -192,11 +192,13 @@ function listAllUsersSanitized() {
   return (auth.users || []).map(sanitizeUserPublic);
 }
 
-function upsertTravelerAccount({ id, username, password, displayName, flightSeat, roomInfo, passInfo, personalNote }) {
+function upsertTravelerAccount({ id, username, password, displayName, role, flightSeat, roomInfo, passInfo, personalNote }) {
   ensureAuthInitialized();
   const state = loadState();
   const users = state.authConfig.users;
   const cleanUsername = String(username || '').trim().toLowerCase();
+  const nextRole = role === 'admin' ? 'admin' : 'traveler';
+
   if (!cleanUsername || !/^[a-z0-9._-]{2,32}$/i.test(cleanUsername)) {
     throw new Error('帳號需為 2～32 字元的英文、數字、點或底線');
   }
@@ -208,11 +210,15 @@ function upsertTravelerAccount({ id, username, password, displayName, flightSeat
   }
 
   if (existing) {
-    if (existing.role === 'admin') {
-      throw new Error('請使用「修改管理者密碼」功能調整管理者帳號');
+    // Prevent demoting the last remaining admin so you can never lock yourself out!
+    const adminCount = users.filter((u) => u.role === 'admin').length;
+    if (existing.role === 'admin' && nextRole !== 'admin' && adminCount <= 1) {
+      throw new Error('系統至少必須保留 1 位管理者，請先將另一位帳號設為管理者再降級');
     }
+
     existing.username = cleanUsername;
     existing.displayName = String(displayName || cleanUsername).trim();
+    existing.role = nextRole;
     existing.flightSeat = String(flightSeat || '').trim();
     existing.roomInfo = String(roomInfo || '').trim();
     existing.passInfo = String(passInfo || '').trim();
@@ -220,21 +226,33 @@ function upsertTravelerAccount({ id, username, password, displayName, flightSeat
     if (password && String(password).trim()) {
       if (String(password).trim().length < 4) throw new Error('密碼長度至少需要 4 個字元');
       existing.passwordHash = hashPassword(String(password).trim());
+      existing.usingDefaultPassword = false;
       existing.passwordVersion = (existing.passwordVersion || 1) + 1;
     }
+
+    // Keep push subscription role in sync if this user already subscribed
+    if (Array.isArray(state.pushSubscriptions)) {
+      state.pushSubscriptions.forEach((sub) => {
+        if (sub.userId === existing.id) {
+          sub.role = nextRole;
+          sub.username = cleanUsername;
+        }
+      });
+    }
+
     saveState(state);
     return sanitizeUserPublic(existing);
   }
 
   if (!password || String(password).trim().length < 4) {
-    throw new Error('新增旅行者帳號時，密碼長度至少需要 4 個字元');
+    throw new Error('新增帳號時，密碼長度至少需要 4 個字元');
   }
 
   const newUser = {
     id: createUuid('usr'),
     username: cleanUsername,
     displayName: String(displayName || cleanUsername).trim(),
-    role: 'traveler',
+    role: nextRole,
     passwordHash: hashPassword(String(password).trim()),
     passwordVersion: 1,
     flightSeat: String(flightSeat || '').trim(),
@@ -250,13 +268,22 @@ function upsertTravelerAccount({ id, username, password, displayName, flightSeat
   return sanitizeUserPublic(newUser);
 }
 
-function deleteTravelerAccount(userId) {
+function deleteTravelerAccount(userId, requesterId = '') {
   ensureAuthInitialized();
   const state = loadState();
   const target = state.authConfig.users.find((u) => u.id === userId);
-  if (!target) throw new Error('找不到指定的旅行者帳號');
-  if (target.role === 'admin') throw new Error('無法刪除管理者帳號');
+  if (!target) throw new Error('找不到指定的帳號');
+  if (requesterId && target.id === requesterId) {
+    throw new Error('無法刪除您目前正在登入的帳號');
+  }
+  const adminCount = state.authConfig.users.filter((u) => u.role === 'admin').length;
+  if (target.role === 'admin' && adminCount <= 1) {
+    throw new Error('系統至少必須保留 1 位管理者帳號，無法刪除最後一位管理者');
+  }
   state.authConfig.users = state.authConfig.users.filter((u) => u.id !== userId);
+  if (Array.isArray(state.pushSubscriptions)) {
+    state.pushSubscriptions = state.pushSubscriptions.filter((s) => s.userId !== userId);
+  }
   saveState(state);
   return true;
 }
