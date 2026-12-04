@@ -17,7 +17,15 @@ const {
   markPendingError,
   recordWebhookLog
 } = require('./src/store');
-const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini, analyzeImageWithGemini, parseHotelBookingWithGemini } = require('./src/gemini');
+const {
+  getModelChain,
+  analyzeSpotsWithGemini,
+  askConciergeWithGemini,
+  analyzeImageWithGemini,
+  parseHotelBookingWithGemini,
+  parseUniversalBookingWithGemini,
+  enrichSpotWithGemini
+} = require('./src/gemini');
 const {
   getPushStatus,
   savePushSubscription,
@@ -746,114 +754,290 @@ app.post('/api/push/test', requireAuth, async (req, res) => {
 // AI Travel Concierge, Live Weather & Exchange Rate APIs
 // ---------------------------------------------------------------------------
 
-// Admin AI Hotel Booking Screenshot / Text Import (+ optional auto-insert Check-in into Day Timeline)
-app.post('/api/admin/hotels/import-ai', requireAdmin, async (req, res) => {
+async function geocodeBestEffort(query, fallbackLat, fallbackLng) {
   try {
-    const { imageBase64 = '', mimeType = 'image/jpeg', rawText = '', addToTimeline = true } = req.body || {};
-    const parsed = await parseHotelBookingWithGemini({ imageBase64, mimeType, rawText });
-    if (!parsed.ok || !Array.isArray(parsed.hotels) || parsed.hotels.length === 0) {
-      return res.status(400).json({ ok: false, error: parsed.error || '未能解析出住宿訂單' });
+    const geoRes = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
+      { headers: { 'User-Agent': 'ReelsTripAI/1.0' }, signal: AbortSignal.timeout(4000) }
+    );
+    if (geoRes.ok) {
+      const list = await geoRes.json();
+      if (Array.isArray(list) && list[0]) {
+        return {
+          lat: Number(list[0].lat) || fallbackLat,
+          lng: Number(list[0].lon) || fallbackLng
+        };
+      }
+    }
+  } catch {}
+  return { lat: fallbackLat, lng: fallbackLng };
+}
+
+function getBookingMetaStyle(type) {
+  const map = {
+    hotel: { prefix: '🏨 入住：', areaSuffix: '住宿飯店', category: '必訪景點', source: 'AI 訂單匯入（住宿）', label: '住宿飯店' },
+    flight: { prefix: '✈️ 航班：', areaSuffix: '航班行程', category: '必訪景點', source: 'AI 訂單匯入（航班）', label: '航班行程' },
+    train: { prefix: '🚄 車票：', areaSuffix: 'JR／新幹線', category: '必訪景點', source: 'AI 訂單匯入（車票）', label: 'JR／車票' },
+    luggage: { prefix: '🧳 行李：', areaSuffix: '行李寄送', category: '必訪景點', source: 'AI 訂單匯入（行李寄送）', label: '行李寄送' },
+    ticket: { prefix: '🎢 門票：', areaSuffix: '門票預約', category: '必訪景點', source: 'AI 訂單匯入（門票）', label: '樂園／門票' },
+    restaurant: { prefix: '🍽️ 訂位：', areaSuffix: '餐廳訂位', category: '美食咖啡', source: 'AI 訂單匯入（餐廳訂位）', label: '餐廳訂位' },
+    activity: { prefix: '🎿 活動：', areaSuffix: '體驗預約', category: '必訪景點', source: 'AI 訂單匯入（活動預約）', label: '活動預約' }
+  };
+  return map[type] || map.activity;
+}
+
+// Universal AI Travel Booking Screenshot / Text Import (Hotels, Flights, JR/Trains, Luggage, Tickets, Restaurants, Activities)
+async function handleUniversalBookingImport(req, res) {
+  try {
+    const {
+      imageBase64 = '',
+      mimeType = 'image/jpeg',
+      rawText = '',
+      bookingTypeHint = 'auto',
+      addToTimeline = true
+    } = req.body || {};
+
+    const parsed = await parseUniversalBookingWithGemini({ imageBase64, mimeType, rawText, bookingTypeHint });
+    if (!parsed.ok || !Array.isArray(parsed.bookings) || parsed.bookings.length === 0) {
+      return res.status(400).json({ ok: false, error: parsed.error || '未能解析出訂單或票券內容' });
     }
 
     const state = loadState();
     const currentHotels = Array.isArray(state.tripMeta?.hotels) ? [...state.tripMeta.hotels] : [];
+    const currentFlights = Array.isArray(state.tripMeta?.flights) ? [...state.tripMeta.flights] : [];
+    const currentPasses = Array.isArray(state.tripMeta?.passes) ? [...state.tripMeta.passes] : [];
     const importedHotels = [];
+    const importedBookings = [];
 
-    for (const h of parsed.hotels) {
-      const hotelRecord = {
-        id: createUuid('htl'),
-        ...h
+    for (const b of parsed.bookings) {
+      const style = getBookingMetaStyle(b.bookingType);
+      const recordId = createUuid(b.bookingType === 'hotel' ? 'htl' : 'bkg');
+
+      // 1) Sync into Trip Vault (Hotels / Flights / Passes)
+      if (b.bookingType === 'hotel') {
+        const hotelRecord = {
+          id: recordId,
+          city: b.city,
+          checkInDate: b.date,
+          checkOutDate: b.endDate,
+          dates: b.dates,
+          name: b.title,
+          address: b.address,
+          phone: b.phone,
+          bookingRef: b.bookingRef,
+          roomType: b.subInfo,
+          checkIn: b.startTime || '15:00',
+          checkOut: b.endTime || '11:00',
+          platform: b.platform,
+          note: b.note
+        };
+        currentHotels.push(hotelRecord);
+        importedHotels.push(hotelRecord);
+      } else if (b.bookingType === 'flight') {
+        const dir = b.direction || (/2027-01/.test(b.date) ? '回程' : '去程');
+        const flightRecord = {
+          id: recordId,
+          direction: dir,
+          date: b.date || (dir === '回程' ? '2027-01-02' : '2026-12-22'),
+          code: b.bookingRef || b.title,
+          route: b.route || b.title,
+          time: b.endTime ? `${b.startTime} → ${b.endTime}` : b.startTime || '待確認',
+          note: [b.subInfo, b.platform, b.note].filter(Boolean).join(' · ')
+        };
+        const placeholderIdx = currentFlights.findIndex(
+          (f) => f.direction === dir && /待填寫/.test(f.code || '')
+        );
+        if (placeholderIdx >= 0) {
+          flightRecord.id = currentFlights[placeholderIdx].id;
+          currentFlights[placeholderIdx] = flightRecord;
+        } else {
+          currentFlights.push(flightRecord);
+        }
+      } else if (['train', 'luggage', 'ticket'].includes(b.bookingType)) {
+        const passName = `${style.prefix.replace('：', '')} ${b.title}`;
+        const detailParts = [
+          b.date ? `${b.date}${b.startTime ? ` ${b.startTime}` : ''}${b.endTime ? `–${b.endTime}` : ''}` : '',
+          b.route || '',
+          b.subInfo || '',
+          b.bookingRef ? `編號：${b.bookingRef}` : '',
+          b.note || ''
+        ].filter(Boolean);
+        currentPasses.unshift({
+          id: recordId,
+          bookingType: b.bookingType,
+          name: passName,
+          detail: detailParts.join(' · ') || b.address || '已匯入票券／憑證'
+        });
+      }
+
+      // 2) Create enriched Spot card (inserted into matching Day timeline AND saved in Inbox!)
+      const center = getCityCenter(b.city);
+      let lat = Number.isFinite(Number(b.lat)) ? Number(b.lat) : center.lat;
+      let lng = Number.isFinite(Number(b.lng)) ? Number(b.lng) : center.lng;
+      const isDefaultCenter = Math.abs(lat - center.lat) < 0.0005 && Math.abs(lng - center.lng) < 0.0005;
+      if (isDefaultCenter && (b.address || b.title)) {
+        const geo = await geocodeBestEffort(`${b.title} ${b.address || b.city || ''} Japan`, lat, lng);
+        lat = geo.lat;
+        lng = geo.lng;
+      }
+
+      const startHour = Number((b.startTime || '12:00').split(':')[0]) || 12;
+      const bestTime = startHour < 12 ? '上午' : startHour < 16 ? '下午' : startHour < 19 ? '傍晚' : '晚上';
+      const targetDay = addToTimeline && b.date ? (state.days || []).find((d) => d.date === b.date) : null;
+
+      const cleanTitle = b.title.startsWith(style.prefix.slice(0, 2)) ? b.title : `${style.prefix}${b.title}`;
+      const combinedTips = [
+        ...(Array.isArray(b.tips) ? b.tips : []),
+        b.subInfo ? `預訂細節：${b.subInfo}` : '',
+        b.route ? `路線／航段：${b.route}` : ''
+      ]
+        .filter(Boolean)
+        .slice(0, 4);
+
+      const spotCard = {
+        id: createUuid('bkgspot'),
+        bookingId: recordId,
+        bookingType: b.bookingType,
+        status: targetDay ? 'scheduled' : 'want',
+        ...(targetDay ? { scheduledDayId: targetDay.id } : {}),
+        title: cleanTitle,
+        city: targetDay ? targetDay.city : b.city,
+        area: `${targetDay ? targetDay.city : b.city}・${style.areaSuffix}`,
+        address: b.address || b.route || b.city,
+        category: style.category,
+        duration: b.duration,
+        bestTime,
+        openHours:
+          b.openHours ||
+          (b.bookingType === 'hotel'
+            ? `入住 ${b.startTime || '15:00'} ／ 退房 ${b.endTime || '11:00'}`
+            : b.startTime
+              ? `預約時段 ${b.startTime}${b.endTime ? `–${b.endTime}` : ''}`
+              : '依預訂憑證時間'),
+        transitTip: b.transitTip || (b.phone ? `聯絡電話：${b.phone}` : b.route || '請依訂單憑證時間提前報到'),
+        tips: combinedTips.length > 0 ? combinedTips : ['請提前備妥訂單編號或 QR Code 截圖以利快速報到'],
+        trivia: b.trivia || '',
+        note: [b.dates !== b.date ? b.dates : '', b.subInfo, b.platform, b.note].filter(Boolean).join(' · ') || style.label,
+        estimatedCostJpy: b.estimatedCostJpy || 0,
+        bookingRef: b.bookingRef || '',
+        userMemo: [b.phone ? `📞 ${b.phone}` : '', b.note].filter(Boolean).join(' · '),
+        lat,
+        lng,
+        customStartTime: targetDay && b.startTime ? b.startTime : '',
+        source: style.source,
+        reelUrl: '',
+        createdAt: new Date().toISOString()
       };
 
-      // Replace placeholder hotel with matching date/city, otherwise append
-      const placeholderIdx = currentHotels.findIndex(
-        (ex) =>
-          (/點擊編輯/.test(ex.name || '') &&
-            ((hotelRecord.checkInDate && ex.checkInDate === hotelRecord.checkInDate) ||
-              (hotelRecord.city && (ex.city || '').includes(hotelRecord.city))))
-      );
-
-      if (placeholderIdx >= 0) {
-        hotelRecord.id = currentHotels[placeholderIdx].id;
-        currentHotels[placeholderIdx] = hotelRecord;
-      } else {
-        currentHotels.push(hotelRecord);
-      }
-      importedHotels.push(hotelRecord);
-
-      // Optionally insert a Hotel Check-in spot into the matching Day's timeline!
-      if (addToTimeline && hotelRecord.checkInDate) {
-        const targetDay = (state.days || []).find((d) => d.date === hotelRecord.checkInDate);
-        if (targetDay) {
-          const alreadyExists = (targetDay.spots || []).some(
-            (sp) => sp.hotelId === hotelRecord.id || (sp.title && sp.title.includes(hotelRecord.name))
-          );
-          if (!alreadyExists) {
-            const center = getCityCenter(hotelRecord.city || targetDay.city);
-            let lat = center.lat;
-            let lng = center.lng;
-            // Best-effort quick Nominatim geocode for accurate map pin
-            try {
-              const q = `${hotelRecord.name} ${hotelRecord.address || hotelRecord.city || ''} Japan`;
-              const geoRes = await fetch(
-                `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-                { headers: { 'User-Agent': 'ReelsTripAI/1.0' }, signal: AbortSignal.timeout(4000) }
-              );
-              if (geoRes.ok) {
-                const list = await geoRes.json();
-                if (Array.isArray(list) && list[0]) {
-                  lat = Number(list[0].lat) || lat;
-                  lng = Number(list[0].lon) || lng;
-                }
-              }
-            } catch {}
-
-            const checkInSpot = {
-              id: createUuid('hotelspot'),
-              hotelId: hotelRecord.id,
-              status: 'scheduled',
-              scheduledDayId: targetDay.id,
-              title: `🏨 入住：${hotelRecord.name}`,
-              city: targetDay.city,
-              area: `${targetDay.city}・住宿飯店`,
-              address: hotelRecord.address || targetDay.city,
-              category: '必訪景點',
-              duration: 0.5,
-              bestTime: '下午',
-              openHours: `入住 ${hotelRecord.checkIn || '15:00'} ／ 退房 ${hotelRecord.checkOut || '11:00'}`,
-              transitTip: hotelRecord.phone ? `飯店電話：${hotelRecord.phone}` : '辦理入住與寄放行李',
-              tips: [
-                hotelRecord.roomType ? `房型：${hotelRecord.roomType}` : '出示護照與訂房編號辦理 Check-in',
-                hotelRecord.note || '如需提早抵達可先至櫃檯免費寄放行李'
-              ].filter(Boolean),
-              note: `${hotelRecord.dates}${hotelRecord.roomType ? ` · ${hotelRecord.roomType}` : ''}`,
-              bookingRef: hotelRecord.bookingRef || '',
-              userMemo: hotelRecord.phone ? `📞 ${hotelRecord.phone}${hotelRecord.note ? ` · ${hotelRecord.note}` : ''}` : hotelRecord.note || '',
-              lat,
-              lng,
-              customStartTime: hotelRecord.checkIn && /^\d{1,2}:\d{2}$/.test(hotelRecord.checkIn) ? hotelRecord.checkIn : '15:00',
-              source: 'AI 住宿訂單匯入',
-              reelUrl: '',
-              createdAt: new Date().toISOString()
-            };
-            targetDay.spots.push(checkInSpot);
-            state.items.unshift({ ...checkInSpot });
+      if (targetDay) {
+        const alreadyExists = (targetDay.spots || []).some(
+          (sp) => sp.bookingId === recordId || (sp.title === cleanTitle && sp.bookingRef && sp.bookingRef === spotCard.bookingRef)
+        );
+        if (!alreadyExists) {
+          // Insert chronologically by customStartTime if possible
+          const toMin = (t) => {
+            if (!t || !t.includes(':')) return 9999;
+            const [hh, mm] = t.split(':').map(Number);
+            return (hh || 0) * 60 + (mm || 0);
+          };
+          const newMin = toMin(spotCard.customStartTime);
+          let insertIdx = targetDay.spots.length;
+          if (newMin < 9999) {
+            const idx = targetDay.spots.findIndex((sp) => toMin(sp.customStartTime) > newMin);
+            if (idx >= 0) insertIdx = idx;
           }
+          targetDay.spots.splice(insertIdx, 0, spotCard);
+          state.items.unshift({ ...spotCard });
         }
+      } else {
+        state.items.unshift({ ...spotCard });
       }
+
+      importedBookings.push({ ...b, typeLabel: style.label, scheduledDayNum: targetDay ? targetDay.dayNum : null });
     }
 
-    // Keep hotels sorted chronologically by checkInDate
     currentHotels.sort((a, b) => String(a.checkInDate || '9999').localeCompare(String(b.checkInDate || '9999')));
     state.tripMeta.hotels = currentHotels;
+    state.tripMeta.flights = currentFlights;
+    state.tripMeta.passes = currentPasses;
     saveState(state);
     await syncCloudNow();
 
     return res.json({
       ok: true,
+      bookings: importedBookings,
       hotels: importedHotels,
       modelUsed: parsed.modelUsed,
       state: sanitizeStateForClient(loadState(), req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
+app.post('/api/admin/bookings/import-ai', requireAdmin, handleUniversalBookingImport);
+app.post('/api/admin/hotels/import-ai', requireAdmin, handleUniversalBookingImport);
+
+// Admin AI Spot Enrichment (Auto-search tips, transit, hours, address & fun trivia/local story for manually inserted or existing spots!)
+app.post('/api/admin/spots/enrich', requireAdmin, async (req, res) => {
+  try {
+    const { spotId = '', title = '', city = '東京', address = '', date = '', customStartTime = '', note = '', category = '' } = req.body || {};
+    if (!String(title || '').trim()) {
+      return res.status(400).json({ ok: false, error: '請提供景點或活動名稱' });
+    }
+
+    const result = await enrichSpotWithGemini({ title, city, address, date, customStartTime, note, category });
+    if (!result.ok || !result.enriched) {
+      return res.status(503).json({ ok: false, error: result.error || 'AI 補全暫時不可用' });
+    }
+
+    const enriched = { ...result.enriched };
+    // Best-effort Nominatim coordinate refinement when address was discovered
+    const center = getCityCenter(city);
+    const looksGeneric = Math.abs((enriched.lat || 0) - center.lat) < 0.0005 && Math.abs((enriched.lng || 0) - center.lng) < 0.0005;
+    if (looksGeneric) {
+      const geo = await geocodeBestEffort(`${title} ${enriched.address || city} Japan`, enriched.lat, enriched.lng);
+      enriched.lat = geo.lat;
+      enriched.lng = geo.lng;
+    }
+
+    // If spotId is provided, update existing spot in both Inbox (items) and Day Timeline & sync cloud immediately!
+    if (spotId) {
+      const state = loadState();
+      const applyEnrich = (sp) => {
+        if (!sp) return;
+        if (enriched.area) sp.area = enriched.area;
+        if (enriched.address && (!sp.address || sp.address === sp.city || sp.address.includes('詳見地圖'))) {
+          sp.address = enriched.address;
+        }
+        if (enriched.category) sp.category = enriched.category;
+        if (enriched.openHours) sp.openHours = enriched.openHours;
+        if (enriched.transitTip) sp.transitTip = enriched.transitTip;
+        if (enriched.note) sp.note = enriched.note;
+        if (Array.isArray(enriched.tips) && enriched.tips.length > 0) sp.tips = enriched.tips;
+        if (enriched.trivia) sp.trivia = enriched.trivia;
+        if (Number.isFinite(Number(enriched.lat)) && Number.isFinite(Number(enriched.lng))) {
+          sp.lat = Number(enriched.lat);
+          sp.lng = Number(enriched.lng);
+        }
+      };
+      applyEnrich(state.items.find((i) => i.id === spotId));
+      state.days.forEach((d) => applyEnrich(d.spots.find((s) => s.id === spotId)));
+      saveState(state);
+      await syncCloudNow();
+
+      return res.json({
+        ok: true,
+        enriched,
+        modelUsed: result.modelUsed,
+        state: sanitizeStateForClient(loadState(), req.user)
+      });
+    }
+
+    return res.json({
+      ok: true,
+      enriched,
+      modelUsed: result.modelUsed
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });

@@ -256,6 +256,7 @@
                               .join('')}</ul>`
                           : ''
                       }
+                      ${s.trivia ? `<div class="ml-8 text-[11.5px] bg-indigo-50/80 text-indigo-950 px-2.5 py-1.5 rounded-lg border border-indigo-200/70"><strong>💡 冷知識：</strong>${esc(s.trivia)}</div>` : ''}
                       ${s.userMemo ? `<div class="ml-8 text-[11.5px] bg-[#fbf4e4] text-[#6f5019] px-2.5 py-1.5 rounded-lg font-medium">📝 個人筆記：${esc(s.userMemo)}</div>` : ''}
                     </div>
                   `;

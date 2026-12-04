@@ -54,7 +54,8 @@ function buildSpotPrompt({ reelUrl, caption, userText }) {
 4. bestTime 只能是以下四選一："上午"、"下午"、"傍晚"、"晚上"。
 5. duration 為建議停留小時數（數字，如 1、1.5、2、2.5）。
 6. tips 為 2 到 3 條具體實用的「Reels 攻略重點」（避坑、拍照時段、必點菜色、預約提醒等）。
-7. 務必填寫合理的日本精確經緯度 lat 與 lng（浮點數）。
+7. trivia 為一則關於此地點、美食或區域的「有趣冷知識或在地小故事」（35–85 字，像精品旅遊雜誌的導覽彩蛋）。
+8. 務必填寫合理的日本精確經緯度 lat 與 lng（浮點數）。
 
 每個 spot 物件的 JSON 結構必須包含：
 {
@@ -68,6 +69,7 @@ function buildSpotPrompt({ reelUrl, caption, userText }) {
   "openHours": "營業時間與公休提醒",
   "transitTip": "最近車站出口與步行分鐘數",
   "tips": ["Reels 攻略重點 1", "Reels 攻略重點 2"],
+  "trivia": "一則有趣的在地冷知識或歷史小故事",
   "note": "一句話精煉總結此景點亮點",
   "lat": 35.7148,
   "lng": 139.7967
@@ -361,6 +363,7 @@ async function analyzeSpotsWithGemini({ reelUrl = '', caption = '', userText = '
             tips: Array.isArray(s.tips) && s.tips.length > 0
               ? s.tips.map((t) => String(t).trim()).filter(Boolean).slice(0, 4)
               : ['建議提前查詢冬季開放時間與預約規定'],
+            trivia: String(s.trivia || '').trim(),
             note: String(s.note || '精選旅遊攻略亮點').trim(),
             lat: Number.isFinite(Number(s.lat)) ? Number(s.lat) : center.lat,
             lng: Number.isFinite(Number(s.lng)) ? Number(s.lng) : center.lng
@@ -793,6 +796,340 @@ ${cleanText ? `\n使用者貼上的訂單文字：\n${cleanText}` : ''}`;
   return { ok: false, error: 'AI 目前忙碌，無法解析此住宿訂單，請稍後再試或改用手動填入' };
 }
 
+const ALLOWED_BOOKING_TYPES = ['hotel', 'flight', 'train', 'luggage', 'ticket', 'restaurant', 'activity'];
+
+function inferBookingTypeFromText(text = '', hint = 'auto') {
+  if (ALLOWED_BOOKING_TYPES.includes(hint)) return hint;
+  const t = String(text || '');
+  if (/航空|班機|航班|登機|機場|TPE|NRT|HND|CTS|JX\d|BR\d|CI\d|JL\d|NH\d|flight|boarding/i.test(t)) return 'flight';
+  if (/新幹線|JR|車票|指定席|特急|えきねっと|乘車券|車廂|shinkansen|hayabusa|toki|train/i.test(t)) return 'train';
+  if (/行李|宅急便|黑貓|yamato|佐川|寄送|配送|luggage|delivery|airporter|takuhaibin/i.test(t)) return 'luggage';
+  if (/樂園|迪士尼|環球|門票|展望台|SHIBUYA SKY|美術館|水族館|入場券|ticket|disney|usj|teamlab/i.test(t)) return 'ticket';
+  if (/餐廳|訂位|燒肉|壽司|拉麵|居酒屋|懷石|tabelog|tablecheck|omakase|hotpepper|restaurant|人數|席/i.test(t)) return 'restaurant';
+  if (/滑雪|課程|租借|和服|包車|一日遊|體驗|klook|kkday|tour|activity|ski|rental/i.test(t)) return 'activity';
+  return 'hotel';
+}
+
+function normalizeBookingRecord(b = {}, hint = 'auto') {
+  const combined = `${b.title || ''} ${b.name || ''} ${b.subInfo || ''} ${b.route || ''} ${b.platform || ''} ${b.note || ''}`;
+  const bookingType = ALLOWED_BOOKING_TYPES.includes(b.bookingType)
+    ? b.bookingType
+    : inferBookingTypeFromText(combined, hint);
+  const city = normalizeCity(b.city || '', b.address || '', combined);
+  const center = getCityCenter(city);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || b.checkInDate || '').trim())
+    ? String(b.date || b.checkInDate).trim()
+    : '';
+  const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || b.checkOutDate || '').trim())
+    ? String(b.endDate || b.checkOutDate).trim()
+    : '';
+  const startTime = /^\d{1,2}:\d{2}$/.test(String(b.startTime || b.checkIn || '').trim())
+    ? String(b.startTime || b.checkIn).trim().padStart(5, '0')
+    : bookingType === 'hotel'
+      ? '15:00'
+      : '10:00';
+  const endTime = /^\d{1,2}:\d{2}$/.test(String(b.endTime || b.checkOut || '').trim())
+    ? String(b.endTime || b.checkOut).trim().padStart(5, '0')
+    : bookingType === 'hotel'
+      ? '11:00'
+      : '';
+
+  return {
+    bookingType,
+    title: String(b.title || b.name || '未命名預訂項目').trim(),
+    city,
+    date,
+    endDate,
+    dates: bookingType === 'hotel' ? computeNightsLabel(date, endDate) || String(b.dates || '').trim() || '待確認日期' : date || '待確認日期',
+    startTime,
+    endTime,
+    duration: Number(b.duration) > 0 && Number(b.duration) <= 10 ? Number(b.duration) : bookingType === 'hotel' ? 0.5 : bookingType === 'ticket' ? 3.0 : 1.5,
+    address: String(b.address || '').trim(),
+    phone: String(b.phone || '').trim(),
+    bookingRef: String(b.bookingRef || '').trim(),
+    subInfo: String(b.subInfo || b.roomType || '').trim(),
+    platform: String(b.platform || '').trim(),
+    route: String(b.route || '').trim(),
+    direction: String(b.direction || '').trim(),
+    estimatedCostJpy: Math.max(0, Math.round(Number(b.estimatedCostJpy) || 0)),
+    openHours: String(b.openHours || '').trim(),
+    transitTip: String(b.transitTip || '').trim(),
+    tips: Array.isArray(b.tips) ? b.tips.map((t) => String(t).trim()).filter(Boolean).slice(0, 4) : [],
+    trivia: String(b.trivia || '').trim(),
+    note: String(b.note || '').trim(),
+    lat: Number.isFinite(Number(b.lat)) ? Number(b.lat) : center.lat,
+    lng: Number.isFinite(Number(b.lng)) ? Number(b.lng) : center.lng
+  };
+}
+
+async function parseUniversalBookingWithGemini({ imageBase64 = '', mimeType = 'image/jpeg', rawText = '', bookingTypeHint = 'auto' }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+  const cleanBase64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  const cleanText = String(rawText || '').trim();
+
+  if (!cleanBase64 && !cleanText) {
+    return { ok: false, error: '請上傳訂單／票券截圖或貼上確認文字' };
+  }
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    const type = inferBookingTypeFromText(cleanText, bookingTypeHint);
+    const detectedCity = normalizeCity(cleanText, cleanText, cleanText);
+    const dateMatches = cleanText.match(/20\d{2}[-/]\d{1,2}[-/]\d{1,2}/g) || [];
+    const d1 = dateMatches[0] ? dateMatches[0].replace(/\//g, '-') : '2026-12-25';
+    const d2 = dateMatches[1] ? dateMatches[1].replace(/\//g, '-') : type === 'hotel' ? '2026-12-27' : '';
+    const timeMatch = cleanText.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
+    const titleFallbackMap = {
+      hotel: `${detectedCity}精選飯店（示範解析）`,
+      flight: '台北桃園 → 東京 航班（示範解析）',
+      train: `JR 新幹線往 ${detectedCity}（示範解析）`,
+      luggage: `黑貓宅急便行李寄送 → ${detectedCity}`,
+      ticket: `${detectedCity}熱門樂園／展望台電子門票`,
+      restaurant: `${detectedCity}精選預約餐廳`,
+      activity: `${detectedCity}雪國特色體驗活動`
+    };
+    const triviaMap = {
+      hotel: '日本商務與溫泉飯店多數提供免費「入住前＆退房後寄放行李」服務，報到前也能先空手開逛！',
+      flight: '日本入境前預先填好 Visit Japan Web 並截圖 QR Code，通關時間通常能省下一半以上。',
+      train: '東北／北海道新幹線「はやぶさ」最高時速達 320 公里，連通青函隧道更是世界最長海底鐵路隧道之一！',
+      luggage: '日本「手ぶら観光（空手觀光）」文化超發達，黑貓宅急便跨區寄送大行李通常隔日即可送達下一間飯店櫃檯。',
+      ticket: '日本大型樂園與展望台進場 QR Code 建議提前調高螢幕亮度並離線截圖，驗票感應最順暢！',
+      restaurant: '日本預約制名店非常重視準時與「不臨時放鳥（No-show）」，若行程延誤建議提早致電告知。',
+      activity: '北海道與雪國冬季活動日照時間短（16:15 左右日落），預約上午場通常光線最清澈好拍！'
+    };
+    const rec = normalizeBookingRecord(
+      {
+        bookingType: type,
+        title: cleanText ? cleanText.slice(0, 32) : titleFallbackMap[type],
+        city: detectedCity,
+        date: d1,
+        endDate: d2,
+        startTime: timeMatch ? timeMatch[0] : type === 'hotel' ? '15:00' : '11:00',
+        endTime: type === 'hotel' ? '11:00' : '',
+        address: `${detectedCity}市區`,
+        phone: type === 'hotel' || type === 'restaurant' ? '+81-3-0000-0000' : '',
+        bookingRef: 'DEMO-202612',
+        subInfo: type === 'train' ? '指定席 8號車 12A' : type === 'hotel' ? '雙人房（禁菸）' : type === 'luggage' ? '28吋行李箱 × 2 件' : '預約確認單',
+        platform: type === 'train' ? 'えきねっと / JR' : type === 'luggage' ? '黑貓宅急便' : '預訂確認單',
+        route: type === 'flight' ? 'TPE 台北桃園 → NRT 東京成田' : type === 'train' ? `東京 → ${detectedCity}` : '',
+        direction: type === 'flight' ? (/回程|2027-01/.test(cleanText) ? '回程' : '去程') : '',
+        tips: ['請提前 15 分鐘抵達現場並備妥預約編號／QR Code 截圖', '已由 AI 自動補齊實用攻略與小密技'],
+        trivia: triviaMap[type],
+        note: '本地示範模式解析結果'
+      },
+      bookingTypeHint
+    );
+    return { ok: true, bookings: [rec], modelUsed: 'local-universal-demo' };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const hintNote = bookingTypeHint && bookingTypeHint !== 'auto'
+    ? `使用者指定的訂單類型提示為：${bookingTypeHint}（若內容明顯不符再以實際內容為準）。`
+    : '請自動辨識這張截圖／文字屬於哪一種旅遊預訂類型。';
+
+  const instruction = `你是「ReelsTrip AI 旅拾手帖」的日本旅遊萬用訂單解析專家兼資深導遊。
+${hintNote}
+支援的所有訂單與票券類型（bookingType 必須為以下 7 種之一）：
+- "hotel"：住宿飯店／溫泉旅館／民宿訂單（Agoda、Booking、樂天、Jalan、Airbnb、官網等）
+- "flight"：航班機票行程（星宇、長榮、華航、JAL、ANA、廉航電子機票等）
+- "train"：車票／JR／新幹線／特急指定席／鐵路周遊券（えきねっと、SmartEX、Klook JR Pass 等）
+- "luggage"：行李寄送／宅急便／機場配送（黑貓 Yamato、佐川、Airporter、飯店代寄單等）
+- "ticket"：樂園門票／展望台／美術館／展覽電子票（迪士尼、USJ、SHIBUYA SKY、teamLab 等）
+- "restaurant"：餐廳訂位確認單（Tabelog、TableCheck、Omakase、HotPepper、官網預約等）
+- "activity"：活動／課程／租借／包車／一日遊預約（滑雪課、雪具租借、和服、KKday、Klook 等）
+
+請從提供的截圖或文字中，萃取出 1 筆或多筆預訂資料，並主動以你對日本旅遊的豐富知識「補充交通出口、實戰小密技 tips 與一則有趣的冷知識／在地小故事 trivia」。
+本次旅程日期範圍為 2026-12-22 至 2027-01-02（若截圖沒寫年份，請依此區間合理推斷 YYYY-MM-DD）。
+請回傳純 JSON：
+{
+  "bookings": [
+    {
+      "bookingType": "hotel | flight | train | luggage | ticket | restaurant | activity",
+      "title": "精準項目名稱（例如：札幌大通公園皇家花園飯店 / 東北新幹線はやぶさ15號 / 星宇航空 JX800 / 六歌仙燒肉 / 黑貓宅急便行李寄送）",
+      "city": "東京 | 越後湯澤 | 札幌 | 函館 | 青森（若為其他日本城市填真實城市名）",
+      "date": "YYYY-MM-DD（入住日／出發日／搭車日／用餐日／活動日）",
+      "endDate": "YYYY-MM-DD（退房日／領取日，無則留空字串）",
+      "startTime": "HH:mm（入住時間／發車起飛時間／預約時間）",
+      "endTime": "HH:mm（退房時間／抵達時間，無則留空字串）",
+      "duration": 1.5,
+      "address": "完整日文或英文地址／車站／航廈位置（方便司機卡與導航）",
+      "phone": "聯絡電話（含區碼或 +81，無則留空）",
+      "bookingRef": "訂單編號／預約代號／PIN／航班編號／宅配追蹤單號",
+      "subInfo": "房型與餐食／座位車廂（如 8號車 12A）／行李件數／人數／票種",
+      "platform": "Agoda / Booking / えきねっと / Klook / Tabelog / 黑貓宅急便 / 航空公司名稱等",
+      "route": "航班或車票起訖站（例：TPE 桃園 → NRT 成田 或 大宮 → 越後湯澤）",
+      "direction": "去程 | 回程（僅航班填寫，其餘留空）",
+      "estimatedCostJpy": 0,
+      "openHours": "使用時段／營業時間／入住退房時間摘要",
+      "transitTip": "最近車站出口、月台提醒或報到動線",
+      "tips": ["具體實戰小密技 1（如取票、提前到場、特大行李席、必點菜色、避坑）", "具體實戰小密技 2"],
+      "trivia": "一則 40–85 字的有趣日本冷知識或在地小故事（讓旅伴看了會心一笑的雜誌級彩蛋）",
+      "note": "其他重要提醒（金額、免費取消期限、是否已付款、集合點等）",
+      "lat": 35.6812,
+      "lng": 139.7671
+    }
+  ]
+}
+${cleanText ? `\n使用者補充或貼上的文字：\n${cleanText}` : ''}`;
+
+  const parts = [{ text: instruction }];
+  if (cleanBase64) {
+    parts.push({ inlineData: { mimeType: mimeType || 'image/jpeg', data: cleanBase64 } });
+  }
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 2) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts }],
+          config: { responseMimeType: 'application/json', temperature: 0.25 }
+        });
+
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        const rawList = Array.isArray(parsed?.bookings)
+          ? parsed.bookings
+          : Array.isArray(parsed?.hotels)
+            ? parsed.hotels.map((h) => ({ ...h, bookingType: 'hotel' }))
+            : parsed?.title || parsed?.name
+              ? [parsed]
+              : [];
+        if (rawList.length === 0) throw new Error('未能辨識出訂單或票券內容');
+
+        const bookings = rawList.map((b) => normalizeBookingRecord(b, bookingTypeHint));
+        return { ok: true, bookings, modelUsed: model };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 2) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return { ok: false, error: 'AI 目前忙碌，無法解析此訂單截圖，請稍後再試或改用手動填入' };
+}
+
+async function enrichSpotWithGemini({ title = '', city = '東京', address = '', date = '', customStartTime = '', note = '', category = '' }) {
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) return { ok: false, error: '請提供景點或活動名稱' };
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+  const normCity = normalizeCity(city, address, cleanTitle);
+  const center = getCityCenter(normCity);
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return {
+      ok: true,
+      enriched: {
+        area: `${normCity}・精選區域`,
+        address: address || `${normCity}市區`,
+        category: normalizeCategory(category || cleanTitle),
+        openHours: customStartTime ? `鎖定時段 ${customStartTime}（請留意日本年末年初營業公告）` : '10:00–20:00（冬季請留意公休日）',
+        transitTip: `建議從 ${normCity} 主要 JR／地鐵站搭乘大眾運輸或步行前往，並提前確認出口方向`,
+        note: note || `${normCity}不可錯過的精選旅途站點`,
+        tips: [
+          `小密技：建議提前 10–15 分鐘抵達「${cleanTitle}」，避開尖峰排隊人潮並預留拍照時間。`,
+          '冬日日本室內外溫差大，建議洋蔥式穿搭並將隨身行動電源放內袋保溫。'
+        ],
+        trivia: `冷知識：日本各地冬季（12 月下旬）天黑特別早（約 16:05–16:35），因此在日落前後 30 分鐘的「藍調時刻」往往是拍照最夢幻的黃金瞬間！`,
+        lat: center.lat,
+        lng: center.lng
+      },
+      modelUsed: 'local-enrich-demo'
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const prompt = `你是「ReelsTrip AI 旅拾手帖」的日本旅遊資深研究員與說書人。
+使用者剛在 2026 冬日日本行程中插入了一筆行程，請你針對此地點／活動進行深度整理，回傳完整實用的繁體中文旅遊情報、內行小密技，以及一則令人驚喜的「冷知識或在地小故事」！
+
+使用者輸入的行程資訊：
+- 名稱：${cleanTitle}
+- 城市：${normCity}
+- 已知地址：${address || '未提供，請補齊正確日文/中文地址'}
+- 預定日期與時間：${date || '2026年12月底'} ${customStartTime || ''}
+- 使用者備註：${note || '無'}
+
+請回傳純 JSON 格式：
+{
+  "area": "城市・區域（例如 東京・新宿 或 北海道・函館元町）",
+  "address": "正確且完整的日本地址（保留日文漢字方便司機看）",
+  "category": "必訪景點 | 美食咖啡 | 購物逛街 | 夜景體驗",
+  "openHours": "真實營業時間、公休日與 12 月底年末年始特別提醒",
+  "transitTip": "最近 JR／地鐵車站、最佳出口編號與步行分鐘數",
+  "note": "一句話精煉描述此站點最值得期待的亮點",
+  "tips": [
+    "內行小密技 1（必點招牌、最佳拍照角度、排隊避坑或冬日防寒建議）",
+    "內行小密技 2（預約、退稅、寄物或順路彩蛋）"
+  ],
+  "trivia": "一則 45–90 字與此地點、料理、建築或區域歷史相關的有趣冷知識或在地小故事（不要寫空泛廢話，要具體有趣！）",
+  "lat": 35.6812,
+  "lng": 139.7671
+}`;
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 2) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json', temperature: 0.4 }
+        });
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        if (!parsed || typeof parsed !== 'object') throw new Error('Empty enrich response');
+
+        return {
+          ok: true,
+          enriched: {
+            area: String(parsed.area || `${normCity}・市區`).trim(),
+            address: String(parsed.address || address || `${normCity}市區`).trim(),
+            category: normalizeCategory(parsed.category || category || cleanTitle),
+            openHours: String(parsed.openHours || '請依現場或官網公告為主').trim(),
+            transitTip: String(parsed.transitTip || '建議搭乘大眾運輸或步行前往').trim(),
+            note: String(parsed.note || note || '精選冬日日本行程亮點').trim(),
+            tips: Array.isArray(parsed.tips) && parsed.tips.length > 0
+              ? parsed.tips.map((t) => String(t).trim()).filter(Boolean).slice(0, 4)
+              : ['建議出發前確認冬季營業時間與現場預約狀況'],
+            trivia: String(parsed.trivia || '').trim(),
+            lat: Number.isFinite(Number(parsed.lat)) ? Number(parsed.lat) : center.lat,
+            lng: Number.isFinite(Number(parsed.lng)) ? Number(parsed.lng) : center.lng
+          },
+          modelUsed: model
+        };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 2) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return { ok: false, error: 'AI 攻略補全目前繁忙，已保留您的原始行程內容' };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
@@ -800,5 +1137,7 @@ module.exports = {
   buildHeuristicDemoSpots,
   askConciergeWithGemini,
   analyzeImageWithGemini,
-  parseHotelBookingWithGemini
+  parseHotelBookingWithGemini,
+  parseUniversalBookingWithGemini,
+  enrichSpotWithGemini
 };

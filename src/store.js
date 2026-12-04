@@ -729,6 +729,7 @@ function replacePendingWithSpots(pendingId, analyzedSpots) {
     openHours: spot.openHours || '請依現場或官網公告為主',
     transitTip: spot.transitTip || '建議搭乘地鐵或步行前往',
     tips: Array.isArray(spot.tips) && spot.tips.length > 0 ? spot.tips.slice(0, 4) : ['建議出發前確認冬季營業時間與預約規定'],
+    trivia: String(spot.trivia || '').trim(),
     note: spot.note || '精選冬日日本旅遊亮點',
     lat: Number.isFinite(Number(spot.lat)) ? Number(spot.lat) : getCityCenter(spot.city).lat,
     lng: Number.isFinite(Number(spot.lng)) ? Number(spot.lng) : getCityCenter(spot.city).lng,

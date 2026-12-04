@@ -1931,6 +1931,11 @@
                     ? `<div class="text-[11.5px] text-[#75541a] bg-[#fbf4e4]/80 rounded-xl px-2.5 py-1.5 mt-1.5 font-medium leading-relaxed">✦ ${escapeHtml(s.tips[0])}</div>`
                     : ''
                 }
+                ${
+                  s.trivia
+                    ? `<div class="text-[11px] text-indigo-900 bg-indigo-50/75 border border-indigo-200/70 rounded-xl px-2.5 py-1.5 mt-1.5 leading-relaxed"><strong class="text-indigo-700">💡 冷知識：</strong>${escapeHtml(s.trivia)}</div>`
+                    : ''
+                }
                 ${s.userMemo ? `<div class="text-[11px] text-slate-700 bg-slate-100 rounded-lg px-2.5 py-1 mt-1.5">📝 ${escapeHtml(s.userMemo)}</div>` : ''}
                 ${conflictHtml}
 
@@ -2082,6 +2087,11 @@
               ${
                 (item.tips || []).length > 0
                   ? `<div class="text-[11.5px] text-[#75541a] bg-[#fbf4e4]/70 rounded-xl px-3 py-2 leading-relaxed">✦ ${escapeHtml(item.tips[0])}</div>`
+                  : ''
+              }
+              ${
+                item.trivia
+                  ? `<div class="text-[11px] text-indigo-950 bg-indigo-50/75 border border-indigo-200/70 rounded-xl px-3 py-2 leading-relaxed"><strong class="text-indigo-700">💡 冷知識＆小故事：</strong>${escapeHtml(item.trivia)}</div>`
                   : ''
               }
             </div>
@@ -2905,7 +2915,23 @@
         ${spot.reelUrl ? `<div><strong>🎬 原始 Reels：</strong><a href="${escapeHtml(spot.reelUrl)}" target="_blank" rel="noopener" class="text-[#a87e34] font-bold underline">開啟 Instagram ↗</a></div>` : ''}
       </div>
 
-      ${tipsHtml ? `<div class="p-3.5 rounded-2xl bg-[#fbf4e4]/75 border border-[#c59b4e]/35 space-y-1.5"><div class="text-xs font-black text-[#8a621c]">Reels 攻略重點</div><ul class="space-y-1">${tipsHtml}</ul></div>` : ''}
+      ${tipsHtml ? `<div class="p-3.5 rounded-2xl bg-[#fbf4e4]/75 border border-[#c59b4e]/35 space-y-1.5"><div class="text-xs font-black text-[#8a621c]">✨ 攻略小密技</div><ul class="space-y-1">${tipsHtml}</ul></div>` : ''}
+
+      ${
+        spot.trivia
+          ? `<div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 space-y-1"><div class="text-xs font-black text-indigo-800">💡 在地冷知識 & 旅途小故事</div><p class="text-xs text-indigo-950 leading-relaxed">${escapeHtml(spot.trivia)}</p></div>`
+          : ''
+      }
+
+      ${
+        adminMode
+          ? `<div class="flex justify-end">
+               <button type="button" data-action="enrich-spot" data-spot-id="${escapeHtml(spot.id)}" class="btn-soft px-3.5 py-2 rounded-xl text-xs">
+                 ${ico('sparkles', 'w-3.5 h-3.5 text-[#a87e34]')}<span>${spot.trivia ? 'AI 重新搜尋攻略＆冷知識' : 'AI 補全攻略、小密技＆冷知識故事'}</span>
+               </button>
+             </div>`
+          : ''
+      }
 
       ${
         adminMode
@@ -3060,19 +3086,47 @@
     if (!day || !title) return;
 
     const btn = document.getElementById('btnSubmitInterleave');
+    const shouldEnrich = document.getElementById('interleaveAiEnrichCheck')?.checked !== false;
     btn.disabled = true;
-    btn.textContent = '定位插入中...';
+    btn.textContent = shouldEnrich ? '✨ AI 搜尋攻略與冷知識中...' : '定位插入中...';
 
-    let resolvedAddress = addressInput;
+    let enriched = null;
+    if (shouldEnrich) {
+      try {
+        const enRes = await fetch('/api/admin/spots/enrich', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            city: day.city,
+            address: addressInput,
+            date: day.date,
+            customStartTime,
+            note
+          })
+        });
+        const enData = await enRes.json();
+        if (enRes.ok && enData.ok && enData.enriched) {
+          enriched = enData.enriched;
+        }
+      } catch {}
+    }
+
+    let resolvedAddress = addressInput || enriched?.address || '';
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      const geo = await lookupNominatimCoords(addressInput || title, day.city);
-      if (geo) {
-        lat = geo.lat;
-        lng = geo.lng;
-        if (!resolvedAddress) resolvedAddress = geo.address;
+      if (enriched && Number.isFinite(Number(enriched.lat)) && Number.isFinite(Number(enriched.lng))) {
+        lat = Number(enriched.lat);
+        lng = Number(enriched.lng);
       } else {
-        lat = day.lat;
-        lng = day.lng;
+        const geo = await lookupNominatimCoords(resolvedAddress || title, day.city);
+        if (geo) {
+          lat = geo.lat;
+          lng = geo.lng;
+          if (!resolvedAddress) resolvedAddress = geo.address;
+        } else {
+          lat = day.lat;
+          lng = day.lng;
+        }
       }
     }
 
@@ -3084,22 +3138,26 @@
       scheduledDayId: day.id,
       title,
       city: day.city,
-      area: `${day.city}・自訂時段`,
+      area: enriched?.area || `${day.city}・自訂時段`,
       address: resolvedAddress || `${day.city}`,
-      category: '必訪景點',
+      category: enriched?.category || '必訪景點',
       duration,
       bestTime,
-      openHours: `鎖定時段 ${customStartTime}`,
-      transitTip: '已依座標自動計算前後站交通',
-      tips: [note || `指定時段：${customStartTime}（停留 ${duration} 小時）`],
-      note: note || `已鎖定 ${customStartTime} 穿插行程`,
+      openHours: enriched?.openHours || `鎖定時段 ${customStartTime}`,
+      transitTip: enriched?.transitTip || '已依座標自動計算前後站交通',
+      tips:
+        enriched?.tips && enriched.tips.length > 0
+          ? enriched.tips
+          : [note || `指定時段：${customStartTime}（停留 ${duration} 小時）`],
+      trivia: enriched?.trivia || '',
+      note: enriched?.note || note || `已鎖定 ${customStartTime} 穿插行程`,
       estimatedCostJpy,
       bookingRef,
       userMemo: note,
       lat,
       lng,
       customStartTime,
-      source: '手動穿插時段',
+      source: enriched ? '手動穿插 · AI 補全攻略' : '手動穿插時段',
       reelUrl: '',
       createdAt: new Date().toISOString()
     };
@@ -3120,7 +3178,11 @@
     btn.disabled = false;
     btn.textContent = '確認插入時間軸';
     document.getElementById('interleaveModal').classList.add('hidden');
-    await persistState(`📌 已於 D${day.dayNum} ${customStartTime} 插入「${title}」`);
+    await persistState(
+      enriched
+        ? `✨ 已插入 D${day.dayNum} ${customStartTime}「${title}」，AI 已自動補齊攻略小密技與冷知識並收錄靈感箱！`
+        : `📌 已於 D${day.dayNum} ${customStartTime} 插入「${title}」`
+    );
     flagItineraryUpdated(`D${day.dayNum} ${customStartTime} 新增「${title}」`);
     switchTab('planner');
   }
@@ -4497,15 +4559,47 @@
       persistChecklistChange('🎒 已新增至打包清單');
     });
 
-    // Vault Editor & Hotel AI Screenshot Import
+    // Vault Editor & Universal AI Booking Screenshot Import (Hotel, Flight, JR/Train, Luggage, Ticket, Restaurant, Activity)
     let pendingHotelScreenshotBase64 = '';
+    let selectedBookingTypeHint = 'auto';
     const closeHotelImport = () => document.getElementById('hotelAiImportModal')?.classList.add('hidden');
-    document.getElementById('btnOpenHotelAiImport')?.addEventListener('click', () => {
+    const openUniversalBookingImport = (presetHint = 'auto') => {
       pendingHotelScreenshotBase64 = '';
+      selectedBookingTypeHint = presetHint;
       document.getElementById('hotelRawTextInput').value = '';
       document.getElementById('hotelScreenshotPreviewWrap')?.classList.add('hidden');
-      document.getElementById('hotelScreenshotBtnLabel').textContent = '選擇住宿訂單截圖（可拍照或選相簿）';
+      document.getElementById('hotelScreenshotBtnLabel').textContent = '選擇訂單／車票／訂位截圖（可拍照或選相簿）';
+      document.querySelectorAll('.booking-hint-btn').forEach((b) => {
+        const active = b.dataset.bookingHint === selectedBookingTypeHint;
+        b.classList.toggle('bg-[#162238]', active);
+        b.classList.toggle('text-[#edd6a3]', active);
+        b.classList.toggle('font-extrabold', active);
+        b.classList.toggle('bg-[#f4f3ee]', !active);
+        b.classList.toggle('text-slate-700', !active);
+        b.classList.toggle('font-bold', !active);
+      });
       document.getElementById('hotelAiImportModal')?.classList.remove('hidden');
+    };
+
+    document.getElementById('btnOpenHotelAiImport')?.addEventListener('click', () => openUniversalBookingImport('auto'));
+    document.getElementById('btnOpenBookingAiFromInbox')?.addEventListener('click', () => openUniversalBookingImport('auto'));
+    document.getElementById('btnOpenBookingAiFromInterleave')?.addEventListener('click', () => {
+      document.getElementById('interleaveModal')?.classList.add('hidden');
+      openUniversalBookingImport('auto');
+    });
+    document.getElementById('bookingTypeHintGroup')?.addEventListener('click', (e) => {
+      const b = e.target.closest('.booking-hint-btn');
+      if (!b) return;
+      selectedBookingTypeHint = b.dataset.bookingHint || 'auto';
+      document.querySelectorAll('.booking-hint-btn').forEach((btn) => {
+        const active = btn === b;
+        btn.classList.toggle('bg-[#162238]', active);
+        btn.classList.toggle('text-[#edd6a3]', active);
+        btn.classList.toggle('font-extrabold', active);
+        btn.classList.toggle('bg-[#f4f3ee]', !active);
+        btn.classList.toggle('text-slate-700', !active);
+        btn.classList.toggle('font-bold', !active);
+      });
     });
     document.getElementById('btnCloseHotelAiImport')?.addEventListener('click', closeHotelImport);
     document.getElementById('hotelAiImportModal')?.addEventListener('click', (e) => {
@@ -4541,19 +4635,20 @@
       const rawText = document.getElementById('hotelRawTextInput').value.trim();
       const addToTimeline = document.getElementById('hotelAddToTimelineCheck').checked;
       if (!pendingHotelScreenshotBase64 && !rawText) {
-        return showToast('請上傳訂單截圖或貼上訂房確認文字', true);
+        return showToast('請上傳訂單／票券截圖或貼上確認文字', true);
       }
       const btn = document.getElementById('btnSubmitHotelAiImport');
       btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span><span>AI 正在解析訂單日期、地址、電話與房型...</span>';
+      btn.innerHTML = '<span>⏳</span><span>AI 正在辨識訂單並補齊攻略與冷知識...</span>';
       try {
-        const res = await fetch('/api/admin/hotels/import-ai', {
+        const res = await fetch('/api/admin/bookings/import-ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             imageBase64: pendingHotelScreenshotBase64,
             mimeType: 'image/jpeg',
             rawText,
+            bookingTypeHint: selectedBookingTypeHint,
             addToTimeline
           })
         });
@@ -4561,14 +4656,17 @@
         if (!res.ok || !data.ok) throw new Error(data.error || '解析失敗');
         if (data.state) applyServerState(data.state, { silent: true });
         closeHotelImport();
-        const names = (data.hotels || []).map((h) => h.name).join('、');
-        flagItineraryUpdated(`已更新住宿訂單：${names}`);
-        showToast(`🏨 AI 匯入成功！新增／更新 ${data.hotels.length} 筆住宿：${names}`);
+        const list = Array.isArray(data.bookings) ? data.bookings : [];
+        const summary = list
+          .map((b) => `[${b.typeLabel}] ${b.title}${b.scheduledDayNum ? ` (D${b.scheduledDayNum})` : ''}`)
+          .join('、');
+        flagItineraryUpdated(`AI 匯入：${summary || '旅遊預訂'}`);
+        showToast(`✨ AI 匯入成功！共 ${list.length} 筆：${summary}`);
       } catch (err) {
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `${ico('sparkles', 'w-4 h-4')}<span>AI 辨識並匯入住宿卡夾</span>`;
+        btn.innerHTML = `${ico('sparkles', 'w-4 h-4')}<span>AI 萬用辨識並一鍵匯入</span>`;
       }
     });
 
@@ -5033,6 +5131,36 @@
             marker.openPopup();
           }
         }, 120);
+      } else if (action === 'enrich-spot') {
+        const sp = appState.items.find((i) => i.id === spotId);
+        if (!sp || !isAdmin()) return;
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span><span>AI 搜尋攻略與冷知識中...</span>';
+        try {
+          const day = sp.scheduledDayId ? appState.days.find((d) => d.id === sp.scheduledDayId) : null;
+          const res = await fetch('/api/admin/spots/enrich', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              spotId: sp.id,
+              title: sp.title,
+              city: sp.city || day?.city || '東京',
+              address: sp.address || '',
+              date: day?.date || '',
+              customStartTime: sp.customStartTime || '',
+              note: sp.userMemo || sp.note || '',
+              category: sp.category || ''
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'AI 補全失敗');
+          if (data.state) applyServerState(data.state, { silent: true });
+          openSpotDetailSheet(spotId);
+          showToast(`✨ AI 已為「${sp.title}」補齊交通、小密技與冷知識小故事！`);
+        } catch (err) {
+          showToast(err.message, true);
+          btn.disabled = false;
+        }
       } else if (action === 'analyze-pending') {
         btn.disabled = true;
         btn.textContent = '⏳ Gemini 解析中...';
