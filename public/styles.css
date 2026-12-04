@@ -366,15 +366,30 @@ body.role-admin .traveler-only {
 }
 
 .bottom-nav-btn .bottom-nav-pill {
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.25s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 30px;
+  border-radius: 999px;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.25s ease, color 0.2s ease;
 }
 
 .bottom-nav-btn.active .bottom-nav-pill {
-  background: var(--gold-100);
+  background: linear-gradient(135deg, rgba(242, 216, 156, 0.42), rgba(204, 162, 86, 0.22));
   border-color: rgba(204, 162, 86, 0.65);
-  color: var(--ink-900);
-  transform: translateY(-2px) scale(1.08);
-  box-shadow: 0 4px 14px rgba(204, 162, 86, 0.32);
+  color: var(--indigo-900);
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 4px 14px rgba(204, 162, 86, 0.28);
+}
+
+[data-theme="midnight"] .bottom-nav-btn.active .bottom-nav-pill {
+  background: linear-gradient(135deg, rgba(216, 177, 100, 0.28), rgba(216, 177, 100, 0.14));
+  color: #f5dfb0;
+}
+
+.bottom-nav-btn.active .ui-svg {
+  stroke-width: 2.35;
 }
 
 /* Desktop Nav Tabs */
@@ -459,15 +474,37 @@ body.role-admin .traveler-only {
   background-size: 180% 180% !important;
 }
 
-/* Luxury Shimmering Gold Primary Buttons */
+/* ==========================================================================
+   Modern Luxury Button & Icon System
+   ========================================================================== */
+.ui-svg {
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--gold-500);
+  outline-offset: 2px;
+}
+
+/* Primary Metallic Champagne Gold CTA */
 .btn-gold {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #f2d89c 0%, #cca256 50%, #ae8135 100%);
-  color: #111827;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(140deg, #f7e4b4 0%, #d4ab5e 48%, #b38333 100%);
+  color: #101726;
   font-weight: 800;
-  border: 1px solid rgba(245, 224, 174, 0.8);
-  box-shadow: 0 4px 14px rgba(204, 162, 86, 0.28);
+  letter-spacing: 0.01em;
+  border: 1px solid rgba(255, 244, 214, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 18px rgba(184, 134, 49, 0.32);
   transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, filter 0.18s ease;
 }
 
@@ -478,66 +515,314 @@ body.role-admin .traveler-only {
   left: -130%;
   width: 75%;
   height: 100%;
-  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.52) 50%, transparent 80%);
-  animation: goldLightSweep 4.8s ease-in-out infinite;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.56) 50%, transparent 80%);
+  animation: goldLightSweep 5.2s ease-in-out infinite;
   pointer-events: none;
 }
 
 @keyframes goldLightSweep {
-  0%, 62% { left: -130%; }
+  0%, 64% { left: -130%; }
   100% { left: 160%; }
 }
 
 .btn-gold:hover {
-  filter: brightness(1.05);
-  box-shadow: 0 8px 22px rgba(204, 162, 86, 0.4);
-  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 10px 24px rgba(184, 134, 49, 0.44);
+  transform: translateY(-1.5px);
 }
 
 .btn-gold:active {
-  transform: scale(0.95);
+  transform: scale(0.955);
 }
 
 .btn-gold:disabled {
-  opacity: 0.55;
+  opacity: 0.52;
   cursor: not-allowed;
   transform: none;
 }
 
+/* Secondary Deep Indigo CTA */
 .btn-indigo {
-  background: linear-gradient(135deg, var(--indigo-800) 0%, var(--indigo-950) 100%);
-  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(145deg, var(--indigo-700) 0%, var(--indigo-900) 58%, var(--indigo-950) 100%);
+  color: #f8fafc;
   font-weight: 700;
-  border: 1px solid rgba(204, 162, 86, 0.24);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  border: 1px solid rgba(204, 162, 86, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 5px 15px rgba(11, 17, 32, 0.22);
   transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-indigo:hover {
-  border-color: var(--gold-500);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.26);
-  transform: translateY(-1px);
+  border-color: var(--gold-300);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 9px 22px rgba(11, 17, 32, 0.3);
+  transform: translateY(-1.5px);
 }
 
 .btn-indigo:active {
-  transform: scale(0.95);
+  transform: scale(0.955);
 }
 
+/* Frosted Glass Buttons for Dark Headers & Hero Cards */
+.btn-glass-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f1f5f9;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-glass-dark:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.34);
+  transform: translateY(-1px);
+}
+
+.btn-glass-dark:active {
+  transform: scale(0.94);
+}
+
+.btn-glass-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(204, 162, 86, 0.2);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f5dfb0;
+  font-weight: 800;
+  border: 1px solid rgba(240, 215, 159, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-glass-gold:hover {
+  background: rgba(204, 162, 86, 0.34);
+  border-color: rgba(245, 223, 176, 0.72);
+  transform: translateY(-1px);
+}
+
+.btn-glass-gold:active {
+  transform: scale(0.94);
+}
+
+.btn-glass-sky {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+  font-weight: 800;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, box-shadow 0.2s ease;
+}
+
+.btn-glass-sky:hover {
+  background: rgba(56, 189, 248, 0.34);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
+}
+
+.btn-glass-sky:active {
+  transform: scale(0.94);
+}
+
+/* Soft Surface Secondary Button */
 .btn-soft {
-  background: var(--washi-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.88);
   color: var(--ink-900);
   font-weight: 700;
-  border: 1px solid var(--border-soft);
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s ease, background-color 0.18s ease;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .btn-soft:hover {
   border-color: var(--gold-500);
   background: var(--gold-100);
+  box-shadow: 0 4px 12px rgba(204, 162, 86, 0.18);
+  transform: translateY(-1px);
 }
 
 .btn-soft:active {
   transform: scale(0.95);
+}
+
+[data-theme="midnight"] .btn-soft {
+  background: rgba(30, 41, 66, 0.85) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(216, 177, 100, 0.22) !important;
+}
+
+[data-theme="midnight"] .btn-soft:hover {
+  background: rgba(216, 177, 100, 0.2) !important;
+  color: #f5dfb0 !important;
+  border-color: rgba(216, 177, 100, 0.55) !important;
+}
+
+/* Circular Modal Close Button */
+.btn-close-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease;
+}
+
+.btn-close-circle:hover {
+  background: rgba(255, 255, 255, 0.26);
+  transform: rotate(90deg);
+}
+
+.btn-close-circle:active {
+  transform: scale(0.88) rotate(90deg);
+}
+
+/* Unified Card Action Pills */
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-chip:active {
+  transform: scale(0.94);
+}
+
+.btn-chip-indigo {
+  background: linear-gradient(135deg, #1b2c4e, #111b31);
+  color: #f2d89c;
+  border: 1px solid rgba(204, 162, 86, 0.35);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+}
+
+.btn-chip-indigo:hover {
+  filter: brightness(1.12);
+}
+
+.btn-chip-gold {
+  background: #fdf6e7;
+  color: #8f641b;
+  border: 1px solid rgba(204, 162, 86, 0.48);
+}
+
+.btn-chip-gold:hover {
+  background: #f8e8c1;
+}
+
+.btn-chip-soft {
+  background: rgba(241, 245, 249, 0.9);
+  color: #334155;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.btn-chip-soft:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.btn-chip-outline {
+  background: transparent;
+  color: #475569;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.btn-chip-outline:hover {
+  background: #f8fafc;
+  border-color: var(--gold-500);
+  color: #0f172a;
+}
+
+.btn-chip-danger {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.btn-chip-danger:hover {
+  background: #fee2e2;
+}
+
+[data-theme="midnight"] .btn-chip-gold {
+  background: rgba(216, 177, 100, 0.18);
+  color: #f5dfb0;
+  border-color: rgba(216, 177, 100, 0.38);
+}
+
+[data-theme="midnight"] .btn-chip-soft,
+[data-theme="midnight"] .btn-chip-outline {
+  background: rgba(30, 41, 66, 0.8);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+[data-theme="midnight"] .btn-chip-danger {
+  background: rgba(220, 38, 38, 0.18);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+/* Reorder Stepper Icon Buttons */
+.btn-order-step {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #334155;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.btn-order-step:hover:not(:disabled) {
+  border-color: var(--gold-500);
+  background: var(--gold-100);
+  color: #8a621c;
+}
+
+.btn-order-step:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.btn-order-step:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+[data-theme="midnight"] .btn-order-step {
+  background: rgba(30, 41, 66, 0.9);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
 }
 
 /* Silky 60fps Tab, Day & Card Cascade Transitions */
@@ -727,13 +1012,189 @@ body.role-admin .traveler-only {
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
 }
 
-/* Drag & Drop */
-.draggable-card { cursor: grab; }
-.draggable-card:active { cursor: grabbing; }
-.drag-over-zone { outline: 2px dashed var(--gold-500) !important; background-color: var(--gold-100) !important; }
-.drop-before { box-shadow: 0 -4px 0 0 var(--gold-500) !important; }
-.drop-after { box-shadow: 0 4px 0 0 var(--gold-500) !important; }
-.dragging-item { opacity: 0.45; transform: scale(0.98); }
+/* ==========================================================================
+   Intuitive Drag & Drop Affordance (Desktop + Mobile Touch Handle)
+   ========================================================================== */
+.draggable-card {
+  cursor: grab;
+  position: relative;
+}
+
+.draggable-card:active {
+  cursor: grabbing;
+}
+
+/* Tactile 6-Dot Grip Handle — Immediately signals draggability! */
+.drag-handle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-height: 44px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.11);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  color: #64748b;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.drag-handle:hover,
+.draggable-card:hover .drag-handle {
+  background: var(--gold-100);
+  border-color: var(--gold-500);
+  border-style: solid;
+  color: #9a6d1f;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  transform: scale(0.92);
+  background: rgba(204, 162, 86, 0.28);
+}
+
+.drag-handle-sm {
+  width: 22px;
+  min-height: 30px;
+  border-radius: 8px;
+}
+
+[data-theme="midnight"] .drag-handle {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+}
+
+[data-theme="midnight"] .drag-handle:hover,
+[data-theme="midnight"] .draggable-card:hover .drag-handle {
+  background: rgba(216, 177, 100, 0.2);
+  border-color: rgba(216, 177, 100, 0.65);
+  color: #f5dfb0;
+}
+
+.drag-hint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 13px;
+  background: linear-gradient(90deg, rgba(253, 246, 231, 0.85), rgba(241, 245, 249, 0.72));
+  border: 1px dashed rgba(204, 162, 86, 0.5);
+  color: #7c5819;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+[data-theme="midnight"] .drag-hint-bar {
+  background: rgba(216, 177, 100, 0.12);
+  border-color: rgba(216, 177, 100, 0.35);
+  color: #f5dfb0;
+}
+
+/* Active Drag Mode Global Guidance */
+body.is-dragging-spot .day-pill:not(.active) {
+  border: 1.5px dashed rgba(204, 162, 86, 0.72);
+  animation: dayPillDropInvite 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes dayPillDropInvite {
+  from { box-shadow: 0 0 0 0 rgba(204, 162, 86, 0.15); }
+  to { box-shadow: 0 0 0 4px rgba(204, 162, 86, 0.26); }
+}
+
+.drag-over-zone {
+  outline: 2px dashed var(--gold-500) !important;
+  outline-offset: -2px;
+  background-color: rgba(253, 246, 231, 0.55) !important;
+}
+
+[data-theme="midnight"] .drag-over-zone {
+  background-color: rgba(216, 177, 100, 0.1) !important;
+}
+
+/* Glowing Drop Insertion Line */
+.drop-before,
+.drop-after {
+  position: relative;
+}
+
+.drop-before::before,
+.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f2d89c, #cca256, #f2d89c);
+  box-shadow: 0 0 12px rgba(204, 162, 86, 0.85);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.drop-before::before {
+  top: -5px;
+}
+
+.drop-after::after {
+  bottom: -5px;
+}
+
+.dragging-item {
+  opacity: 0.36;
+  transform: scale(0.98);
+  border-style: dashed !important;
+  border-color: var(--gold-500) !important;
+}
+
+/* Floating Touch Drag Ghost (iPhone / Mobile) */
+.touch-drag-ghost {
+  position: fixed;
+  z-index: 120;
+  pointer-events: none;
+  border-radius: 18px;
+  background: var(--card-solid);
+  border: 2px solid var(--gold-500);
+  box-shadow: 0 24px 52px rgba(7, 12, 24, 0.34), 0 0 0 4px rgba(204, 162, 86, 0.25);
+  transform: scale(1.03) rotate(0.8deg);
+  opacity: 0.96;
+  padding: 12px 14px;
+  color: var(--ink-900);
+}
+
+/* Floating Drag Helper Banner */
+#dragActiveBanner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(82px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 110;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(14px);
+  color: #f5dfb0;
+  border: 1px solid rgba(204, 162, 86, 0.65);
+  box-shadow: 0 14px 34px rgba(7, 12, 24, 0.42);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: toastPop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (min-width: 1024px) {
+  #dragActiveBanner {
+    bottom: 24px;
+  }
+}
 
 /* Leaflet Map & Pins */
 .leaflet-container {

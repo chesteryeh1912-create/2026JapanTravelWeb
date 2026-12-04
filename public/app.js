@@ -1,6 +1,8 @@
 (() => {
   'use strict';
 
+  const ico = (name, cls = 'w-3.5 h-3.5') => (window.uiIcon ? window.uiIcon(name, cls) : '');
+
   // =========================================================================
   // Application State
   // =========================================================================
@@ -1615,10 +1617,15 @@
               data-spot-id="${escapeHtml(spot.id)}"
               class="${isSheet ? '' : 'draggable-card'} rounded-2xl border ${
                 sameCity ? 'border-[#c59b4e] bg-[#fffdf7]' : 'border-slate-200 bg-white'
-              } p-3 space-y-2 shadow-sm"
+              } p-3 space-y-2 shadow-sm hover:shadow-md transition"
             >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+              <div class="flex items-start gap-2">
+                ${
+                  isSheet
+                    ? ''
+                    : `<div class="drag-handle drag-handle-sm mt-0.5" title="按住拖曳至右側時間軸或上方日期">${ico('grip', 'w-3.5 h-3.5')}</div>`
+                }
+                <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
                       sameCity ? 'bg-[#162238] text-[#edd6a3]' : 'bg-slate-100 text-slate-600'
@@ -1629,9 +1636,9 @@
                   <div class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${escapeHtml(spot.note)}</div>
                 </div>
               </div>
-              <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-                <button type="button" data-action="open-guide" data-spot-id="${escapeHtml(spot.id)}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-[#fbf4e4] text-[#a87e34]">✨ 導遊配對</button>
-                <button type="button" data-action="quick-add" data-spot-id="${escapeHtml(spot.id)}" data-day-id="${escapeHtml(activeDay.id)}" class="btn-indigo px-3 py-1.5 rounded-xl text-[11px]">＋ 加入 D${activeDay.dayNum}</button>
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <button type="button" data-action="open-guide" data-spot-id="${escapeHtml(spot.id)}" class="btn-chip btn-chip-gold">${ico('sparkles', 'w-3.5 h-3.5')}<span>導遊配對</span></button>
+                <button type="button" data-action="quick-add" data-spot-id="${escapeHtml(spot.id)}" data-day-id="${escapeHtml(activeDay.id)}" class="btn-indigo px-3 py-1.5 rounded-xl text-[11px]">${ico('plus', 'w-3.5 h-3.5')}<span>加入 D${activeDay.dayNum}</span></button>
               </div>
             </div>
           `;
@@ -1702,8 +1709,8 @@
         ${h.bookingRef ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-mono text-[10px]">#${escapeHtml(h.bookingRef)}</span>` : ''}
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        ${h.phone ? `<a href="tel:${escapeHtml(h.phone.replace(/[^0-9+]/g, ''))}" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold">📞 電話</a>` : ''}
-        <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address || h.name)}" class="px-2 py-1 rounded-lg bg-[#c59b4e] text-[#121a2a] font-black">🚕 司機卡</button>
+        ${h.phone ? `<a href="tel:${escapeHtml(h.phone.replace(/[^0-9+]/g, ''))}" class="btn-glass-dark px-2.5 py-1 rounded-lg text-[11px]">${ico('phone', 'w-3 h-3')}<span>電話</span></a>` : ''}
+        <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address || h.name)}" class="btn-gold px-2.5 py-1 rounded-lg text-[11px]">${ico('car', 'w-3 h-3')}<span>司機卡</span></button>
       </div>
     `;
   }
@@ -1755,9 +1762,21 @@
 
     const liveMoment = analyzeLiveTripMoment();
     const isViewingToday = liveMoment.todayDay && liveMoment.todayDay.id === day.id;
+    const dragHintHtml =
+      isAdmin() && tl.entries.length > 0
+        ? `<div class="drag-hint-bar mb-1">
+             <span class="inline-flex items-center gap-1.5 min-w-0">
+               ${ico('grip', 'w-3.5 h-3.5 shrink-0')}
+               <span class="truncate">按住卡片左側手把可拖曳排序，電腦可拖至上方日期換日</span>
+             </span>
+             <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-[#c59b4e]/35 text-[#8a621c] font-black">支援觸控拖移</span>
+           </div>`
+        : '';
 
-    dropzone.innerHTML = tl.entries
-      .map((entry, idx) => {
+    dropzone.innerHTML =
+      dragHintHtml +
+      tl.entries
+        .map((entry, idx) => {
         const s = entry.spot;
         const prevSpot = idx > 0 ? tl.entries[idx - 1].spot : null;
         const isLocked = Boolean(s.customStartTime);
@@ -1794,8 +1813,8 @@
                   href="${buildGoogleMapsLegUrl(prevSpot, s)}"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="px-2.5 py-1 rounded-full bg-[#fbf4e4] text-[#a87e34] border border-[#c59b4e]/40 font-extrabold hover:bg-[#f4e5c0]"
-                >🗺️ 導航至此站 ↗</a>
+                  class="btn-chip btn-chip-gold !min-h-[26px] !py-1 !px-2.5 !rounded-full !text-[10.5px]"
+                >${ico('navigation', 'w-3 h-3')}<span>導航至此站</span></a>
               </div>
             `
             : '';
@@ -1835,7 +1854,14 @@
                   ? `<div class="mb-2 flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-blue-600 text-white text-[11px] font-black"><span>🔔 下一站即將開始</span><span>還有 ${liveMoment.minsUntilNext} 分鐘</span></div>`
                   : ''
             }
-            <div class="flex items-start gap-2.5">
+            <div class="flex items-start gap-2">
+              ${
+                adminMode
+                  ? `<div class="drag-handle mt-0.5" data-touch-drag-handle="1" title="按住拖曳調整順序或跨日移動" aria-label="拖曳排序手把">
+                       ${ico('grip', 'w-4 h-4')}
+                     </div>`
+                  : ''
+              }
               <!-- Numbered Pin + Visit Check -->
               <div class="flex flex-col items-center gap-1.5 shrink-0">
                 <button
@@ -1843,14 +1869,14 @@
                   data-action="${adminMode && isVisited ? 'toggle-visited' : 'focus-map-spot'}"
                   data-spot-id="${escapeHtml(s.id)}"
                   title="${adminMode && isVisited ? '點擊取消打卡' : '在地圖檢視'}"
-                  class="w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shadow ${
+                  class="w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shadow transition hover:scale-105 active:scale-95 ${
                     isVisited
                       ? 'bg-emerald-600 text-white'
                       : isLocked
                         ? 'bg-[#c59b4e] text-[#121a2a]'
                         : 'bg-[#162238] text-[#edd6a3]'
                   }"
-                >${isVisited ? '✓' : idx + 1}</button>
+                >${isVisited ? ico('check', 'w-4 h-4') : idx + 1}</button>
                 ${
                   adminMode
                     ? `<button
@@ -1882,12 +1908,12 @@
                     ${s.bookingRef ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">#${escapeHtml(s.bookingRef)}</span>` : ''}
                   </div>
 
-                  <!-- Quick Reorder Arrows (Admin Only) -->
+                  <!-- Quick Reorder Steppers (Admin Only) -->
                   ${
                     adminMode
                       ? `<div class="flex items-center gap-1">
-                          <button type="button" data-action="move-up" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white text-xs font-black disabled:opacity-30">↑</button>
-                          <button type="button" data-action="move-down" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === tl.entries.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white text-xs font-black disabled:opacity-30">↓</button>
+                          <button type="button" data-action="move-up" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === 0 ? 'disabled' : ''} title="往上移一站" class="btn-order-step">${ico('chevron-up', 'w-3.5 h-3.5')}</button>
+                          <button type="button" data-action="move-down" data-day-id="${escapeHtml(day.id)}" data-spot-id="${escapeHtml(s.id)}" ${idx === tl.entries.length - 1 ? 'disabled' : ''} title="往下移一站" class="btn-order-step">${ico('chevron-down', 'w-3.5 h-3.5')}</button>
                         </div>`
                       : ''
                   }
@@ -1908,18 +1934,18 @@
                 ${s.userMemo ? `<div class="text-[11px] text-slate-700 bg-slate-100 rounded-lg px-2.5 py-1 mt-1.5">📝 ${escapeHtml(s.userMemo)}</div>` : ''}
                 ${conflictHtml}
 
-                <!-- Thumb-Friendly Bottom Action Strip -->
-                <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+                <!-- Unified Tactile Action Strip -->
+                <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <a href="${buildGoogleMapsSpotUrl(s)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-[#162238] text-[#edd6a3] text-[11px] font-extrabold">🗺️ 導航</a>
-                    <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-xl bg-[#fbf4e4] text-[#8f6823] text-[11px] font-extrabold">🚕 司機卡</button>
-                    <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-extrabold">${adminMode ? '✏️ 編輯' : '📖 詳細攻略'}</button>
+                    <a href="${buildGoogleMapsSpotUrl(s)}" target="_blank" rel="noopener noreferrer" class="btn-chip btn-chip-indigo">${ico('navigation', 'w-3.5 h-3.5')}<span>導航</span></a>
+                    <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(s.id)}" class="btn-chip btn-chip-gold">${ico('car', 'w-3.5 h-3.5')}<span>司機卡</span></button>
+                    <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(s.id)}" class="btn-chip btn-chip-soft">${ico(adminMode ? 'edit' : 'book-open', 'w-3.5 h-3.5')}<span>${adminMode ? '編輯' : '詳細攻略'}</span></button>
                   </div>
                   ${
                     adminMode
-                      ? `<div class="flex items-center gap-1">
-                          <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(s.id)}" class="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600">換日</button>
-                          <button type="button" data-action="unschedule-spot" data-spot-id="${escapeHtml(s.id)}" class="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-amber-50">↩ 移回</button>
+                      ? `<div class="flex items-center gap-1.5">
+                          <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(s.id)}" class="btn-chip btn-chip-outline">${ico('calendar', 'w-3.5 h-3.5')}<span>換日</span></button>
+                          <button type="button" data-action="unschedule-spot" data-spot-id="${escapeHtml(s.id)}" class="btn-chip btn-chip-outline hover:!bg-amber-50">${ico('undo', 'w-3.5 h-3.5')}<span>移回</span></button>
                         </div>`
                       : ''
                   }
@@ -1950,14 +1976,15 @@
                     data-spot-id="${escapeHtml(e.spot.id)}"
                     data-day-id="${escapeHtml(day.id)}"
                     data-index="${i}"
-                    class="${isAdmin() ? 'draggable-card' : ''} overview-spot-item flex items-center gap-2 p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/80 text-xs"
+                    class="${isAdmin() ? 'draggable-card' : ''} overview-spot-item flex items-center gap-2 p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/80 text-xs hover:border-[#c59b4e]/60 transition"
                   >
+                    ${isAdmin() ? `<div class="drag-handle drag-handle-sm" title="按住拖曳至其他日期卡片">${ico('grip', 'w-3.5 h-3.5')}</div>` : ''}
                     <span class="w-5 h-5 rounded-full bg-[#162238] text-[#edd6a3] font-black text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
                     <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(e.spot.id)}" class="min-w-0 flex-1 text-left">
                       <div class="font-mono text-[10px] font-extrabold text-[#a87e34]">${e.startLabel}–${e.endLabel}</div>
                       <div class="font-extrabold text-[#141c2b] truncate">${escapeHtml(e.spot.title)}</div>
                     </button>
-                    ${isAdmin() ? `<button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(e.spot.id)}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-600">換日</button>` : ''}
+                    ${isAdmin() ? `<button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(e.spot.id)}" class="btn-chip btn-chip-outline !min-h-[26px] !px-2 !text-[10px]">${ico('calendar', 'w-3 h-3')}<span>換日</span></button>` : ''}
                   </div>
                 `
                 )
@@ -1973,7 +2000,7 @@
                 </div>
                 <div class="text-[11px] text-slate-300 mt-0.5">${day.startTime}–${tl.finishLabel} · ${day.spots.length} 站 ${tl.isOvertime ? '· ⚠️ 超時' : ''}</div>
               </div>
-              <button type="button" data-action="open-single-day" data-day-id="${escapeHtml(day.id)}" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-[#c59b4e] hover:text-[#121a2a] text-[#edd6a3] text-[11px] font-extrabold transition">${isAdmin() ? '編輯 →' : '查看 →'}</button>
+              <button type="button" data-action="open-single-day" data-day-id="${escapeHtml(day.id)}" class="btn-glass-gold px-2.5 py-1.5 rounded-xl text-[11px]"><span>${isAdmin() ? '編輯' : '查看'}</span>${ico('arrow-right', 'w-3 h-3')}</button>
             </div>
             <div class="p-3 space-y-2 flex-1">${spotsHtml}</div>
           </div>
@@ -2034,7 +2061,7 @@
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(item.category)}">${escapeHtml(item.category)}</span>
                   <span class="text-[10px] font-bold text-slate-500">${escapeHtml(item.bestTime)} · ${item.duration}h</span>
                 </div>
-                <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(item.id)}" class="w-7 h-7 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 font-bold flex items-center justify-center">×</button>
+                <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(item.id)}" title="刪除此靈感卡" class="w-7 h-7 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition">${ico('trash', 'w-3.5 h-3.5')}</button>
               </div>
 
               <div>
@@ -2062,12 +2089,12 @@
             <div class="pt-2.5 border-t border-slate-100 space-y-2">
               ${
                 isPending
-                  ? `<button type="button" data-action="analyze-pending" data-spot-id="${escapeHtml(item.id)}" class="w-full btn-gold py-2.5 rounded-xl text-xs">⚡ 立即呼叫 Gemini 解析攻略</button>`
+                  ? `<button type="button" data-action="analyze-pending" data-spot-id="${escapeHtml(item.id)}" class="w-full btn-gold py-2.5 rounded-xl text-xs">${ico('zap', 'w-3.5 h-3.5')}<span>立即呼叫 Gemini 解析攻略</span></button>`
                   : `
                     <div class="grid grid-cols-3 gap-1.5">
-                      <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(item.id)}" class="btn-indigo py-2 rounded-xl text-xs">${isScheduled ? '換日期' : '＋ 排入行程'}</button>
-                      <button type="button" data-action="open-guide" data-spot-id="${escapeHtml(item.id)}" class="btn-gold py-2 rounded-xl text-xs">✨ 導遊推薦</button>
-                      <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(item.id)}" class="btn-soft py-2 rounded-xl text-xs">詳情／導航</button>
+                      <button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(item.id)}" class="btn-indigo py-2 rounded-xl text-xs">${ico(isScheduled ? 'calendar' : 'plus', 'w-3.5 h-3.5')}<span>${isScheduled ? '換日期' : '排入'}</span></button>
+                      <button type="button" data-action="open-guide" data-spot-id="${escapeHtml(item.id)}" class="btn-gold py-2 rounded-xl text-xs">${ico('sparkles', 'w-3.5 h-3.5')}<span>導遊推薦</span></button>
+                      <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(item.id)}" class="btn-soft py-2 rounded-xl text-xs">${ico('navigation', 'w-3.5 h-3.5')}<span>詳情</span></button>
                     </div>
                   `
               }
@@ -2513,8 +2540,8 @@
               <div class="text-[11px] text-slate-500">💡 ${escapeHtml(p.hint)}</div>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-1">
-              <button type="button" data-speak-jp="${escapeHtml(p.jp)}" class="btn-gold py-2 rounded-xl text-xs">🔊 日語發音</button>
-              <button type="button" data-show-phrase-idx="${idx}" data-phrase-jp="${escapeHtml(p.jp)}" data-phrase-zh="${escapeHtml(p.zh)}" class="btn-indigo py-2 rounded-xl text-xs">🔎 放大給店員看</button>
+              <button type="button" data-speak-jp="${escapeHtml(p.jp)}" class="btn-gold py-2 rounded-xl text-xs">${ico('volume', 'w-3.5 h-3.5')}<span>日語發音</span></button>
+              <button type="button" data-show-phrase-idx="${idx}" data-phrase-jp="${escapeHtml(p.jp)}" data-phrase-zh="${escapeHtml(p.zh)}" class="btn-indigo py-2 rounded-xl text-xs">${ico('maximize', 'w-3.5 h-3.5')}<span>放大顯示</span></button>
             </div>
           </div>
         `
@@ -2569,8 +2596,8 @@
                       <div class="font-black text-sm text-[#141c2b] leading-snug">${escapeHtml(h.name)}</div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.name} ${h.address || ''}`)}" target="_blank" rel="noopener" class="btn-indigo px-2.5 py-1.5 rounded-xl text-[11px]">🗺️ 地圖</a>
-                      <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address || h.name)}" class="btn-gold px-2.5 py-1.5 rounded-xl text-[11px]">🚕 司機卡</button>
+                      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.name} ${h.address || ''}`)}" target="_blank" rel="noopener" class="btn-indigo px-2.5 py-1.5 rounded-xl text-[11px]">${ico('map-pin', 'w-3.5 h-3.5')}<span>地圖</span></a>
+                      <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address || h.name)}" class="btn-gold px-2.5 py-1.5 rounded-xl text-[11px]">${ico('car', 'w-3.5 h-3.5')}<span>司機卡</span></button>
                     </div>
                   </div>
 
@@ -2854,14 +2881,14 @@
     document.getElementById('spotDetailBody').innerHTML = `
       <!-- Top Action Bar -->
       <div class="grid grid-cols-2 ${adminMode ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-2">
-        <a href="${buildGoogleMapsSpotUrl(spot)}" target="_blank" rel="noopener noreferrer" class="btn-indigo py-2.5 rounded-xl text-xs text-center">🗺️ Google 導航</a>
-        <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(spot.id)}" class="btn-gold py-2.5 rounded-xl text-xs">🚕 司機大字卡</button>
-        <button type="button" data-copy-addr="${escapeHtml(spot.address || spot.title)}" class="btn-soft py-2.5 rounded-xl text-xs">📋 複製地址</button>
+        <a href="${buildGoogleMapsSpotUrl(spot)}" target="_blank" rel="noopener noreferrer" class="btn-indigo py-2.5 rounded-xl text-xs">${ico('navigation', 'w-3.5 h-3.5')}<span>Google 導航</span></a>
+        <button type="button" data-action="open-taxi-card" data-spot-id="${escapeHtml(spot.id)}" class="btn-gold py-2.5 rounded-xl text-xs">${ico('car', 'w-3.5 h-3.5')}<span>司機大字卡</span></button>
+        <button type="button" data-copy-addr="${escapeHtml(spot.address || spot.title)}" class="btn-soft py-2.5 rounded-xl text-xs">${ico('copy', 'w-3.5 h-3.5')}<span>複製地址</span></button>
         ${
           adminMode
-            ? `<button type="button" data-action="toggle-visited-detail" data-spot-id="${escapeHtml(spot.id)}" class="py-2.5 rounded-xl text-xs font-extrabold border ${
-                spot.visited ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-700 border-slate-200'
-              }">${spot.visited ? '↩ 取消已打卡' : '✅ 標記已打卡'}</button>`
+            ? `<button type="button" data-action="toggle-visited-detail" data-spot-id="${escapeHtml(spot.id)}" class="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                spot.visited ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-red-50 hover:text-red-700' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700'
+              }">${ico(spot.visited ? 'undo' : 'check-circle', 'w-3.5 h-3.5')}<span>${spot.visited ? '取消已打卡' : '標記已打卡'}</span></button>`
             : ''
         }
       </div>
@@ -2922,8 +2949,8 @@
               </div>
 
               <div class="flex items-center justify-between gap-2 pt-2">
-                <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(spot.id)}" class="px-3 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50">🗑️ 刪除此景點</button>
-                <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">儲存修改</button>
+                <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(spot.id)}" class="btn-chip btn-chip-danger">${ico('trash', 'w-3.5 h-3.5')}<span>刪除此景點</span></button>
+                <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">${ico('check', 'w-3.5 h-3.5')}<span>儲存修改</span></button>
               </div>
             </form>`
           : `<div class="text-center text-[11px] text-slate-400 pt-2 border-t border-slate-100">🧳 旅行者唯讀模式 · 如需調整行程請通知管理者</div>`
@@ -3281,9 +3308,9 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-copy-invite="${escapeHtml(u.username)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">📋 複製</button>
-              <button type="button" data-edit-traveler="${escapeHtml(u.id)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">✏️ 編輯/改角色</button>
-              ${!isSelf ? `<button type="button" data-delete-traveler="${escapeHtml(u.id)}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100">刪除</button>` : ''}
+              <button type="button" data-copy-invite="${escapeHtml(u.username)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">${ico('copy', 'w-3 h-3')}<span>複製</span></button>
+              <button type="button" data-edit-traveler="${escapeHtml(u.id)}" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px]">${ico('edit', 'w-3 h-3')}<span>編輯</span></button>
+              ${!isSelf ? `<button type="button" data-delete-traveler="${escapeHtml(u.id)}" class="btn-chip btn-chip-danger !min-h-[28px] !px-2.5 !text-[11px]">${ico('trash', 'w-3 h-3')}<span>刪除</span></button>` : ''}
             </div>
           </div>
         `;
@@ -3314,12 +3341,20 @@
   }
 
   // =========================================================================
-  // Desktop Drag & Drop (Preserved)
+  // Desktop Drag & Drop + Mobile Touch Grip Drag-to-Reorder
   // =========================================================================
   function clearDropIndicators() {
     document
       .querySelectorAll('.drag-over-zone, .drop-before, .drop-after, .drag-over-pill')
       .forEach((el) => el.classList.remove('drag-over-zone', 'drop-before', 'drop-after', 'drag-over-pill'));
+  }
+
+  function setDragActiveMode(active, label = '') {
+    document.body.classList.toggle('is-dragging-spot', Boolean(active));
+    const banner = document.getElementById('dragActiveBanner');
+    const bannerTxt = document.getElementById('dragActiveBannerText');
+    if (banner) banner.classList.toggle('hidden', !active);
+    if (bannerTxt && label) bannerTxt.textContent = label;
   }
 
   function bindDragAndDrop() {
@@ -3334,12 +3369,14 @@
       }
       const card = e.target.closest('[draggable="true"]');
       if (!card) return;
+      const spotObj = appState.items.find((i) => i.id === card.dataset.spotId);
       appState.dragPayload = {
         type: card.dataset.dragType,
         spotId: card.dataset.spotId,
         sourceDayId: card.dataset.dayId || null
       };
       card.classList.add('dragging-item');
+      setDragActiveMode(true, `拖曳「${spotObj?.title || '景點'}」· 放開排入位置，或拖至上方日期換日`);
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', card.dataset.spotId || '');
     });
@@ -3348,6 +3385,7 @@
       const card = e.target.closest('[draggable="true"]');
       if (card) card.classList.remove('dragging-item');
       clearDropIndicators();
+      setDragActiveMode(false);
       appState.dragPayload = null;
     });
 
@@ -3365,6 +3403,7 @@
     timelineZone?.addEventListener('drop', (e) => {
       e.preventDefault();
       clearDropIndicators();
+      setDragActiveMode(false);
       const spotId = appState.dragPayload?.spotId || e.dataTransfer.getData('text/plain');
       const day = appState.days.find((d) => d.id === appState.ui.activeDayId);
       if (!spotId || !day) return;
@@ -3391,6 +3430,7 @@
       if (!pill) return;
       e.preventDefault();
       clearDropIndicators();
+      setDragActiveMode(false);
       const spotId = appState.dragPayload?.spotId || e.dataTransfer.getData('text/plain');
       if (spotId && pill.dataset.dayId) assignSpotToDay(spotId, pill.dataset.dayId);
     });
@@ -3407,10 +3447,109 @@
       if (!dayCard) return;
       e.preventDefault();
       clearDropIndicators();
+      setDragActiveMode(false);
       const targetDayId = dayCard.dataset.overviewDayDrop;
       const spotId = appState.dragPayload?.spotId || e.dataTransfer.getData('text/plain');
       if (spotId && targetDayId) assignSpotToDay(spotId, targetDayId);
     });
+
+    // ---- Smooth Mobile / iPhone Touch Drag-to-Reorder (via dedicated Left Grip Handle!) ----
+    let touchDrag = null;
+
+    function finishTouchDrag(commit) {
+      if (!touchDrag) return;
+      const { card, ghost, dayId, spotId, targetIdx, startIdx } = touchDrag;
+      card?.classList.remove('dragging-item');
+      ghost?.remove();
+      clearDropIndicators();
+      setDragActiveMode(false);
+      touchDrag = null;
+      if (commit && Number.isFinite(targetIdx) && targetIdx !== startIdx && targetIdx !== startIdx + 1) {
+        window.TravelCopilot?.haptic(14);
+        reorderSpotByDrop(dayId, spotId, targetIdx);
+      }
+    }
+
+    document.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!isAdmin()) return;
+        const handle = e.target.closest('[data-touch-drag-handle]');
+        if (!handle) return;
+        const card = handle.closest('.timeline-item');
+        if (!card || !e.touches || e.touches.length !== 1) return;
+
+        e.preventDefault();
+        const touch = e.touches[0];
+        const rect = card.getBoundingClientRect();
+        const spotId = card.dataset.spotId;
+        const dayId = card.dataset.dayId;
+        const startIdx = Number(card.dataset.index);
+        const spotObj = appState.items.find((i) => i.id === spotId);
+
+        const ghost = document.createElement('div');
+        ghost.className = 'touch-drag-ghost';
+        ghost.style.width = `${Math.min(rect.width, window.innerWidth - 28)}px`;
+        ghost.style.left = `${Math.max(14, rect.left)}px`;
+        ghost.style.top = `${touch.clientY - 28}px`;
+        ghost.innerHTML = `<div class="flex items-center gap-2 text-xs font-black"><span class="text-[#a87e34]">${ico('grip', 'w-4 h-4')}</span><span class="truncate">${escapeHtml(spotObj?.title || '拖曳排序中')}</span></div>`;
+        document.body.appendChild(ghost);
+
+        card.classList.add('dragging-item');
+        setDragActiveMode(true, `拖曳「${spotObj?.title || '景點'}」· 上下移動手指，放開完成排序`);
+        window.TravelCopilot?.haptic(12);
+
+        touchDrag = {
+          card,
+          ghost,
+          dayId,
+          spotId,
+          startIdx,
+          targetIdx: startIdx
+        };
+      },
+      { passive: false }
+    );
+
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!touchDrag || !e.touches || e.touches.length !== 1) return;
+        e.preventDefault();
+        const touch = e.touches[0];
+        touchDrag.ghost.style.top = `${touch.clientY - 28}px`;
+
+        // Auto-scroll main container gently when near viewport top/bottom
+        const scroller = document.getElementById('appMainScroll');
+        if (scroller) {
+          if (touch.clientY < 115) scroller.scrollTop -= 12;
+          else if (touch.clientY > window.innerHeight - 115) scroller.scrollTop += 12;
+        }
+
+        clearDropIndicators();
+        const zone = document.getElementById('dayTimelineDropzone');
+        zone?.classList.add('drag-over-zone');
+
+        const cards = Array.from(document.querySelectorAll('#dayTimelineDropzone .timeline-item'));
+        let bestIdx = cards.length;
+        for (let i = 0; i < cards.length; i++) {
+          const r = cards[i].getBoundingClientRect();
+          if (touch.clientY < r.top + r.height / 2) {
+            bestIdx = Number(cards[i].dataset.index);
+            cards[i].classList.add('drop-before');
+            break;
+          } else if (i === cards.length - 1) {
+            bestIdx = Number(cards[i].dataset.index) + 1;
+            cards[i].classList.add('drop-after');
+          }
+        }
+        touchDrag.targetIdx = bestIdx;
+      },
+      { passive: false }
+    );
+
+    document.addEventListener('touchend', () => finishTouchDrag(true));
+    document.addEventListener('touchcancel', () => finishTouchDrag(false));
   }
 
   // =========================================================================
@@ -3594,15 +3733,15 @@
       descEl.textContent = isAdmin()
         ? '靈感箱收到新 IG Reels 並解析完成時，會通知您的手機（不會打擾旅伴）。'
         : '管理者發佈重要行程公告或手動推送行程更新時，您的手機會第一時間收到通知！';
-      toggleBtn.className = 'btn-soft py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5';
-      toggleBtn.innerHTML = '<span>🔕</span><span>關閉此裝置推播</span>';
+      toggleBtn.className = 'btn-soft py-3 px-4 rounded-xl text-xs sm:text-sm';
+      toggleBtn.innerHTML = `${ico('bell-off', 'w-4 h-4')}<span>關閉此裝置推播</span>`;
     } else {
       titleEl.textContent = '🔔 尚未開啟此裝置推播通知';
       descEl.textContent = isAdmin()
         ? '開啟後，只有管理者本人會收到 IG 小飛機／靈感箱新景點解析通知。'
         : '開啟後，管理者發佈重要集合公告或更新行程通知時，會即時推播到您的手機！';
-      toggleBtn.className = 'btn-gold py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5';
-      toggleBtn.innerHTML = '<span>🔔</span><span>開啟推播通知</span>';
+      toggleBtn.className = 'btn-gold py-3 px-4 rounded-xl text-xs sm:text-sm';
+      toggleBtn.innerHTML = `${ico('bell', 'w-4 h-4')}<span>開啟推播通知</span>`;
     }
   }
 
@@ -3758,7 +3897,7 @@
     };
 
     const updatePlayUI = () => {
-      playBtn.textContent = audio.paused ? '▶' : '⏸';
+      playBtn.innerHTML = audio.paused ? ico('play', 'w-4 h-4') : ico('pause', 'w-4 h-4');
       spinIcon?.classList.toggle('music-spinning', !audio.paused);
       headerIcon?.classList.toggle('music-spinning', !audio.paused);
     };
@@ -3880,7 +4019,7 @@
         }
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span>🔐</span><span>驗證身分並進入手帖</span>';
+        btn.innerHTML = `${ico('lock', 'w-4 h-4')}<span>驗證身分並進入手帖</span>`;
       }
     });
 
@@ -4229,9 +4368,19 @@
       appState.ui.cityFilter = e.target.value;
       renderInbox();
     });
-    document.getElementById('inboxSearchInput')?.addEventListener('input', (e) => {
+    const searchInputEl = document.getElementById('inboxSearchInput');
+    const clearSearchBtn = document.getElementById('btnClearInboxSearch');
+    searchInputEl?.addEventListener('input', (e) => {
       appState.ui.searchQuery = e.target.value;
+      clearSearchBtn?.classList.toggle('hidden', !e.target.value);
       renderInbox();
+    });
+    clearSearchBtn?.addEventListener('click', () => {
+      if (searchInputEl) searchInputEl.value = '';
+      appState.ui.searchQuery = '';
+      clearSearchBtn.classList.add('hidden');
+      renderInbox();
+      searchInputEl?.focus();
     });
     document.getElementById('btnSmartAutoSchedule')?.addEventListener('click', runSmartAutoScheduleAll);
 
@@ -4266,7 +4415,7 @@
         showToast(`連線異常：${err.message}`, true);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span>✨</span><span>AI 拆解小卡</span>';
+        btn.innerHTML = `${ico('sparkles', 'w-4 h-4')}<span>AI 拆解小卡</span>`;
       }
     });
 
@@ -4419,7 +4568,7 @@
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span>✨</span><span>AI 辨識並匯入住宿卡夾</span>';
+        btn.innerHTML = `${ico('sparkles', 'w-4 h-4')}<span>AI 辨識並匯入住宿卡夾</span>`;
       }
     });
 
