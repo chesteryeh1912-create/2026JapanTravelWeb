@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261204" />
+  <link rel="stylesheet" href="/styles.css?v=20261204b" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
@@ -86,20 +86,20 @@
   <!-- ==================== PROTECTED APP SHELL (Hidden until authenticated) ==================== -->
   <div id="appShell" class="hidden min-h-screen flex flex-col">
 
-  <!-- ==================== TOP BAR (Mobile Compact + Desktop Full Nav) ==================== -->
-  <header class="glass-header text-white sticky top-0 z-50">
-    <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 h-14 lg:h-16 flex items-center justify-between gap-3">
+  <!-- ==================== TOP BAR (Fixed Native App Header on Mobile + Full Nav on Desktop) ==================== -->
+  <header id="appHeader" class="glass-header text-white sticky top-0 z-50">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 h-[52px] lg:h-16 flex items-center justify-between gap-2">
       <!-- Brand -->
-      <button type="button" data-tab-jump="planner" class="flex items-center gap-2.5 text-left min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-base shadow shrink-0 font-serif-editorial">
+      <button type="button" data-tab-jump="planner" class="flex items-center gap-2 text-left min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-sm sm:text-base shadow shrink-0 font-serif-editorial">
           旅
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-[15px] sm:text-base font-extrabold tracking-wide text-white truncate">旅拾手帖</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#c59b4e]/25 text-[#edd6a3] border border-[#c59b4e]/40 font-bold">2026 冬</span>
+            <span id="mobileHeaderTitle" class="text-[15px] sm:text-base font-extrabold tracking-wide text-white truncate">旅拾手帖</span>
+            <span class="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded-full bg-[#c59b4e]/25 text-[#edd6a3] border border-[#c59b4e]/40 font-bold">2026 冬</span>
           </div>
-          <p class="text-[10px] text-slate-300/90 truncate">12.22–01.02 · 東京→雪國 12 日</p>
+          <p class="text-[10px] text-slate-300/85 truncate leading-tight">12.22–01.02 · 日本 12 日</p>
         </div>
       </button>
 
@@ -125,8 +125,8 @@
         </button>
       </nav>
 
-      <!-- Right Compact Utility Buttons -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Right Compact Utility Buttons (Uniform 36px iOS Squircle Controls) -->
+      <div class="flex items-center gap-1.5 shrink-0">
         <div id="headerUserBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-[#edd6a3] bg-white/10 border border-[#c59b4e]/35 px-2.5 py-1.5 rounded-full">
           <span id="headerUserRoleIcon">👑</span>
           <span id="headerUserName" class="max-w-[90px] truncate">管理者</span>
@@ -138,14 +138,14 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span id="syncText">已同步</span>
         </div>
-        <button id="btnOpenPushSheet" type="button" title="iPhone / 網頁新行程推播通知設定" class="relative w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
+        <button id="btnOpenPushSheet" type="button" title="新行程推播通知設定" class="relative w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
           <span>🔔</span>
           <span id="headerPushStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400"></span>
         </button>
-        <button id="btnHeaderMusicToggle" type="button" title="開啟／收合音樂盒" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
+        <button id="btnHeaderMusicToggle" type="button" title="冬日音樂盒" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-[#edd6a3] text-sm flex items-center justify-center transition">
           <span id="headerMusicIcon">🎵</span>
         </button>
-        <button id="btnToggleSnow" type="button" title="開關飄雪特效" class="hidden sm:flex items-center justify-center h-9 px-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-[#edd6a3] border border-white/10 transition">
+        <button id="btnToggleSnow" type="button" title="飄雪特效" class="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-[#edd6a3] border border-white/10 transition">
           ❄️
         </button>
         <button id="btnLogout" type="button" title="登出帳號" class="h-9 px-2.5 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-red-500/30 text-slate-200 border border-white/10 transition">
@@ -155,8 +155,8 @@
     </div>
   </header>
 
-  <!-- ==================== MAIN WORKSPACE ==================== -->
-  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 pb-24 lg:pb-12">
+  <!-- ==================== MAIN WORKSPACE (Internal Scroll Container on Mobile App Shell) ==================== -->
+  <main id="appMainScroll" class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 pb-6 lg:pb-12">
 
     <!-- ==================== TAB 1: 排行程 (Mobile-First Default) ==================== -->
     <section id="tab-planner" class="space-y-3.5">
@@ -203,29 +203,29 @@
       <div id="travelerProfileCard" class="traveler-only washi-card overflow-hidden border-[#c59b4e]/50"></div>
 
       <!-- Sticky Horizontal D1–D12 Day Selector -->
-      <div class="washi-card p-3 space-y-2.5">
+      <div class="washi-card p-2.5 sm:p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-xs font-black tracking-wider uppercase text-[#a87e34]">12 DAYS</span>
-            <h2 class="text-sm sm:text-base font-extrabold text-[#141c2b] truncate">冬日日本行程排程</h2>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-[10px] font-black tracking-wider uppercase text-[#a87e34] bg-[#fbf4e4] px-2 py-0.5 rounded-md">12日</span>
+            <h2 class="text-xs sm:text-base font-extrabold text-[#141c2b] truncate">冬日行程</h2>
           </div>
 
-          <!-- View Switcher: Mobile (時間軸/地圖/總覽) & Desktop (單日/總覽) -->
-          <div class="inline-flex bg-[#f1efe8] p-1 rounded-xl border border-slate-200/80 shrink-0">
+          <!-- iOS-Style Segmented View Switcher -->
+          <div class="inline-flex bg-[#efede6] p-0.5 sm:p-1 rounded-xl border border-slate-200/80 shrink-0">
             <button id="btnModeTimeline" type="button" class="seg-pill active px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold">
-              📋 <span class="hidden sm:inline">單日</span>時間軸
+              📋 時間軸
             </button>
             <button id="btnModeMap" type="button" class="lg:hidden seg-pill px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold">
               🗺️ 地圖
             </button>
             <button id="btnModeOverview" type="button" class="seg-pill px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold">
-              🗓️ 12天總覽
+              🗓️ 總覽
             </button>
           </div>
         </div>
 
         <!-- Swipeable D1-D12 Strip -->
-        <div id="daySelectorStrip" class="no-scrollbar flex items-center gap-2 overflow-x-auto snap-x pb-0.5"></div>
+        <div id="daySelectorStrip" class="no-scrollbar flex items-center gap-1.5 sm:gap-2 overflow-x-auto snap-x pb-0.5"></div>
       </div>
 
       <!-- Single Day Workspace (Mobile stacked/switched; Desktop 3-col) -->

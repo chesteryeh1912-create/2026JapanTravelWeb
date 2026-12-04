@@ -906,7 +906,25 @@
     document.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Update mobile App Header title dynamically like a native iOS App
+    const headerTitleMap = {
+      planner: '旅拾手帖 · 行程',
+      inbox: '靈感收集箱',
+      guide: '隨身行動導遊',
+      book: '專屬旅行書',
+      instagram: 'IG 小飛機收件'
+    };
+    const mTitle = document.getElementById('mobileHeaderTitle');
+    if (mTitle) mTitle.textContent = window.innerWidth < 1024 ? (headerTitleMap[tabName] || '旅拾手帖') : '旅拾手帖';
+
+    // Scroll internal mobile App viewport (or window on desktop) smoothly to top
+    const mainScroll = document.getElementById('appMainScroll');
+    if (window.innerWidth < 1024 && mainScroll) {
+      mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     if (tabName === 'planner') {
       applyPlannerModeUI();
@@ -1389,7 +1407,7 @@
             type="button"
             data-action="select-day"
             data-day-id="${escapeHtml(day.id)}"
-            class="day-pill ${isActive ? 'active' : ''} ${isToday && !isActive ? 'border-emerald-500 bg-emerald-50/40' : ''} px-3 py-2 rounded-2xl text-left shrink-0 min-w-[108px] sm:min-w-[118px]"
+            class="day-pill ${isActive ? 'active' : ''} ${isToday && !isActive ? 'border-emerald-500 bg-emerald-50/40' : ''} px-2.5 sm:px-3 py-2 rounded-2xl text-left shrink-0 min-w-[84px] sm:min-w-[114px]"
           >
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-xs font-black ${isActive ? 'text-[#edd6a3]' : 'text-[#a87e34]'}">D${day.dayNum}</span>

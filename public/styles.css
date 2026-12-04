@@ -23,12 +23,14 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 html {
   margin: 0;
   padding: 0;
   background-color: var(--indigo-900);
+  height: 100%;
 }
 
 body {
@@ -36,9 +38,81 @@ body {
   padding: 0;
   background-color: var(--washi-bg);
   color: var(--ink-900);
-  font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  min-height: 100%;
+}
+
+/* Native Fixed App Shell on Mobile & Tablet (< 1024px) */
+@media (max-width: 1023px) {
+  html,
+  body {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  #appShell:not(.hidden) {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--washi-bg);
+  }
+
+  #appHeader {
+    flex-shrink: 0;
+    position: relative !important;
+    z-index: 40;
+  }
+
+  #appMainScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: 24px !important;
+  }
+
+  .mobile-bottom-nav {
+    position: relative !important;
+    flex-shrink: 0;
+    z-index: 45;
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs */
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="time"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Keep compact time inputs tidy inside dark header pills */
+  #dayStartTimeInput,
+  #dayEndTimeInput {
+    font-size: 14px !important;
+  }
+}
+
+/* Non-selectable UI chrome for native tactile feel */
+header,
+nav,
+button,
+.day-pill,
+.seg-pill {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .font-serif-editorial {
@@ -78,40 +152,35 @@ body.role-admin .traveler-only {
 
 /* Top Bar (Safe-area aware for iPhone Notch / Dynamic Island in Standalone PWA) */
 .glass-header {
-  background: #162238;
-  border-bottom: 1px solid rgba(197, 155, 78, 0.32);
+  background: linear-gradient(180deg, #121c30 0%, #162238 100%);
+  border-bottom: 1px solid rgba(197, 155, 78, 0.28);
   padding-top: var(--safe-top);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.16);
 }
 
-@media (display-mode: standalone) {
-  .glass-header {
-    padding-top: calc(var(--safe-top) + 6px);
-  }
-}
-
-/* Mobile Bottom Navigation Bar */
+/* Mobile Bottom Navigation Bar (Native iOS Tab Bar) */
 .mobile-bottom-nav {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 55;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid rgba(22, 34, 56, 0.1);
-  padding-bottom: calc(6px + var(--safe-bottom));
-  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 0.5px solid rgba(22, 34, 56, 0.14);
+  padding-bottom: max(8px, var(--safe-bottom));
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
 }
 
 .bottom-nav-btn {
   position: relative;
-  color: var(--ink-500);
-  transition: color 0.18s ease, transform 0.15s ease;
+  color: #7c8799;
+  transition: color 0.16s ease, transform 0.14s ease;
 }
 
 .bottom-nav-btn:active {
-  transform: scale(0.94);
+  transform: scale(0.92);
 }
 
 .bottom-nav-btn.active {
@@ -122,6 +191,7 @@ body.role-admin .traveler-only {
   background: var(--gold-100);
   border-color: rgba(197, 155, 78, 0.55);
   color: var(--indigo-900);
+  box-shadow: 0 2px 8px rgba(197, 155, 78, 0.22);
 }
 
 /* Desktop Nav Tabs */
@@ -334,32 +404,61 @@ body.role-admin .traveler-only {
   border-color: #ffffff;
 }
 
-/* Bottom Sheet / Responsive Modal */
+/* Bottom Sheet / Responsive Modal (Native iOS Sheet Grabber + Safe Area) */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.58);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 75;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: calc(12px + var(--safe-top)) 0 0 0;
+  padding: calc(16px + var(--safe-top)) 0 0 0;
   animation: fadeInBackdrop 0.18s ease;
 }
 
 .sheet-panel {
+  position: relative;
   width: 100%;
-  max-height: calc(92vh - var(--safe-top));
+  max-height: calc(90dvh - var(--safe-top));
   background: #ffffff;
   border-radius: 24px 24px 0 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.25);
-  animation: slideUpSheet 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.28);
+  animation: slideUpSheet 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   padding-bottom: var(--safe-bottom);
+}
+
+.sheet-panel::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.35);
+  z-index: 5;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .sheet-panel::before {
+    display: none;
+  }
+}
+
+/* Mobile Full-Height Map Container */
+@media (max-width: 1023px) {
+  #dayMap {
+    height: calc(100dvh - 300px) !important;
+    min-height: 360px;
+  }
 }
 
 @media (min-width: 640px) {
