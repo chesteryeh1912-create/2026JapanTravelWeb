@@ -1166,28 +1166,39 @@ body.is-dragging-spot .day-pill:not(.active) {
   color: var(--ink-900);
 }
 
-/* Floating Drag Helper Banner */
+/* Floating Drag Helper Banner (Strictly hidden unless actively dragging!) */
 #dragActiveBanner {
+  display: none;
   position: fixed;
   left: 50%;
   bottom: calc(82px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 110;
-  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 16px;
+  max-width: calc(100vw - 28px);
+  padding: 8px 14px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.94);
   backdrop-filter: blur(14px);
   color: #f5dfb0;
   border: 1px solid rgba(204, 162, 86, 0.65);
   box-shadow: 0 14px 34px rgba(7, 12, 24, 0.42);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
   animation: toastPop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+body.is-dragging-spot #dragActiveBanner:not(.hidden) {
+  display: inline-flex;
+}
+
+.hidden {
+  display: none !important;
 }
 
 @media (min-width: 1024px) {
