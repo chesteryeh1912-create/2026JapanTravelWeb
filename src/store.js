@@ -3,6 +3,21 @@ const path = require('path');
 const crypto = require('crypto');
 
 const DATA_FILE = path.join(__dirname, '..', 'data.json');
+const SEED_BACKUP_FILE = path.join(__dirname, 'seed-backup.json');
+
+function loadSeedBackup() {
+  try {
+    if (fs.existsSync(SEED_BACKUP_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(SEED_BACKUP_FILE, 'utf8'));
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0 && Array.isArray(parsed.days) && parsed.days.length === 12) {
+        return parsed;
+      }
+    }
+  } catch (err) {
+    console.warn('[Store] Failed to load seed-backup.json:', err.message);
+  }
+  return null;
+}
 
 function createUuid(prefix = 'spot') {
   return `${prefix}_${crypto.randomUUID().slice(0, 12)}`;
@@ -302,6 +317,27 @@ function createDefaultChecklist() {
 }
 
 function createInitialState() {
+  const backup = loadSeedBackup();
+  if (backup) {
+    const defaultMeta = createDefaultTripMeta();
+    const defaultDays = createDefaultDays();
+    return {
+      version: 1,
+      isSeedState: true,
+      backupMerged20261204: true,
+      updatedAt: new Date().toISOString(),
+      items: backup.items,
+      days: backup.days.map((d, idx) => ({ ...defaultDays[idx], ...d, spots: Array.isArray(d.spots) ? d.spots : [] })),
+      tripMeta: { ...defaultMeta, ...(backup.tripMeta || {}) },
+      checklist: Array.isArray(backup.checklist) ? backup.checklist : createDefaultChecklist(),
+      expenses: Array.isArray(backup.expenses) ? backup.expenses : [],
+      pushConfig: {},
+      pushSubscriptions: [],
+      authConfig: {},
+      recentWebhooks: []
+    };
+  }
+
   const days = createDefaultDays();
 
   const seedSpots = [
@@ -603,6 +639,11 @@ function createInitialState() {
 let stateCache = null;
 let cloudSyncTimer = null;
 let hydrationPromise = null;
+const cloudSyncStatus = {
+  lastSyncOk: null,
+  lastSyncAt: null,
+  lastError: ''
+};
 
 function getCloudStorageConfig() {
   const upstashUrl = String(process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
@@ -624,6 +665,24 @@ function getStorageMode() {
   return getCloudStorageConfig().mode;
 }
 
+function getCloudSyncStatus() {
+  return {
+    mode: getStorageMode(),
+    ...cloudSyncStatus
+  };
+}
+
+function isValidPersistedState(obj) {
+  return Boolean(
+    obj &&
+      typeof obj === 'object' &&
+      Array.isArray(obj.items) &&
+      obj.items.length > 0 &&
+      Array.isArray(obj.days) &&
+      obj.days.length === 12
+  );
+}
+
 async function fetchFromCloud() {
   const cfg = getCloudStorageConfig();
   if (cfg.mode === 'ephemeral-local') return null;
@@ -637,7 +696,10 @@ async function fetchFromCloud() {
       if (!res.ok) throw new Error(`Upstash GET HTTP ${res.status}`);
       const json = await res.json();
       if (!json?.result) return null;
-      return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+      const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+      cloudSyncStatus.lastSyncOk = true;
+      cloudSyncStatus.lastError = '';
+      return isValidPersistedState(parsed) ? parsed : null;
     }
 
     if (cfg.mode === 'github-gist') {
@@ -649,17 +711,29 @@ async function fetchFromCloud() {
         },
         signal: AbortSignal.timeout(8000)
       });
-      if (!res.ok) throw new Error(`GitHub Gist GET HTTP ${res.status}`);
+      if (!res.ok) {
+        const bodyTxt = await res.text().catch(() => '');
+        throw new Error(`GitHub Gist GET HTTP ${res.status} ${bodyTxt.slice(0, 120)}`);
+      }
       const gist = await res.json();
-      const file = gist?.files?.[cfg.filename];
+      const files = gist?.files || {};
+      const file =
+        files[cfg.filename] ||
+        Object.values(files).find((f) => /\.json$/i.test(f?.filename || '')) ||
+        Object.values(files)[0];
       if (!file) return null;
       const content = file.truncated && file.raw_url
         ? await (await fetch(file.raw_url, { signal: AbortSignal.timeout(8000) })).text()
         : file.content;
+      cloudSyncStatus.lastSyncOk = true;
+      cloudSyncStatus.lastError = '';
       if (!content || !content.trim()) return null;
-      return JSON.parse(content);
+      const parsed = JSON.parse(content);
+      return isValidPersistedState(parsed) ? parsed : null;
     }
   } catch (err) {
+    cloudSyncStatus.lastSyncOk = false;
+    cloudSyncStatus.lastError = err.message;
     console.error(`[Store] Failed to hydrate from ${cfg.mode}:`, err.message);
   }
   return null;
@@ -667,7 +741,7 @@ async function fetchFromCloud() {
 
 async function pushToCloud(snapshot) {
   const cfg = getCloudStorageConfig();
-  if (cfg.mode === 'ephemeral-local') return;
+  if (cfg.mode === 'ephemeral-local') return { ok: false, skipped: true };
 
   try {
     const serialized = JSON.stringify(snapshot);
@@ -682,7 +756,10 @@ async function pushToCloud(snapshot) {
         signal: AbortSignal.timeout(8000)
       });
       if (!res.ok) throw new Error(`Upstash SET HTTP ${res.status}`);
-      return;
+      cloudSyncStatus.lastSyncOk = true;
+      cloudSyncStatus.lastSyncAt = new Date().toISOString();
+      cloudSyncStatus.lastError = '';
+      return { ok: true };
     }
 
     if (cfg.mode === 'github-gist') {
@@ -701,11 +778,31 @@ async function pushToCloud(snapshot) {
         }),
         signal: AbortSignal.timeout(10000)
       });
-      if (!res.ok) throw new Error(`GitHub Gist PATCH HTTP ${res.status}`);
+      if (!res.ok) {
+        const bodyTxt = await res.text().catch(() => '');
+        throw new Error(`GitHub Gist PATCH HTTP ${res.status} ${bodyTxt.slice(0, 140)}`);
+      }
+      cloudSyncStatus.lastSyncOk = true;
+      cloudSyncStatus.lastSyncAt = new Date().toISOString();
+      cloudSyncStatus.lastError = '';
+      return { ok: true };
     }
   } catch (err) {
+    cloudSyncStatus.lastSyncOk = false;
+    cloudSyncStatus.lastError = err.message;
     console.error(`[Store] Failed to sync state to ${cfg.mode}:`, err.message);
+    return { ok: false, error: err.message };
   }
+  return { ok: false };
+}
+
+async function syncCloudNow() {
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
+  if (!stateCache) return { ok: false, skipped: true };
+  return pushToCloud(stateCache);
 }
 
 function scheduleCloudSync(snapshot) {
@@ -715,7 +812,7 @@ function scheduleCloudSync(snapshot) {
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
     pushToCloud(snapshot);
-  }, 400);
+  }, 350);
 }
 
 function ensureHydrated() {
@@ -729,6 +826,22 @@ function ensureHydrated() {
     const cloudRaw = await fetchFromCloud();
     if (cloudRaw) {
       stateCache = ensureConsistentState({ ...cloudRaw, isSeedState: false });
+
+      // One-time recovery merge: if Gist had only the old default seed before backup restore, merge the user's 2026-12-04 backup spots!
+      if (!stateCache.backupMerged20261204) {
+        const backup = loadSeedBackup();
+        if (backup && Array.isArray(backup.items)) {
+          const existingIds = new Set(stateCache.items.map((i) => i.id));
+          const missingItems = backup.items.filter((i) => !existingIds.has(i.id));
+          if (missingItems.length > 0) {
+            stateCache.items = [...missingItems, ...stateCache.items];
+            console.log(`[Store] Auto-merged ${missingItems.length} backup spots into cloud state.`);
+          }
+          stateCache.backupMerged20261204 = true;
+          await pushToCloud(stateCache);
+        }
+      }
+
       try {
         const tempPath = `${DATA_FILE}.tmp`;
         fs.writeFileSync(tempPath, JSON.stringify(stateCache, null, 2), 'utf8');
@@ -737,8 +850,13 @@ function ensureHydrated() {
       console.log(`[Store] Hydrated permanent state from ${cfg.mode} (v${stateCache.version}, ${stateCache.items.length} items).`);
       return stateCache;
     }
+
+    // Cloud Gist was empty ({}) — initialize with user's restored backup & immediately persist to cloud!
     const local = loadState();
-    console.log(`[Store] No existing cloud snapshot in ${cfg.mode}, initialized state.`);
+    local.isSeedState = false;
+    local.backupMerged20261204 = true;
+    await pushToCloud(local);
+    console.log(`[Store] Seeded empty cloud storage (${cfg.mode}) with ${local.items.length} spots.`);
     return local;
   })();
   return hydrationPromise;
@@ -751,6 +869,7 @@ function ensureConsistentState(raw) {
   const state = {
     version: Number(raw?.version) || 1,
     isSeedState: Boolean(raw?.isSeedState),
+    backupMerged20261204: Boolean(raw?.backupMerged20261204),
     updatedAt: raw?.updatedAt || new Date().toISOString(),
     items: Array.isArray(raw?.items) ? raw.items : fallback.items,
     days: Array.isArray(raw?.days) && raw.days.length === 12 ? raw.days : fallback.days,
@@ -961,7 +1080,9 @@ module.exports = {
   loadState,
   saveState,
   ensureHydrated,
+  syncCloudNow,
   getStorageMode,
+  getCloudSyncStatus,
   addPendingSpot,
   replacePendingWithSpots,
   markPendingError,

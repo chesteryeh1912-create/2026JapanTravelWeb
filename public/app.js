@@ -2433,20 +2433,25 @@
     document.getElementById('webhookUrlDisplay').textContent = `${window.location.origin}${meta.webhookPath || '/api/webhooks/instagram'}`;
     document.getElementById('modelChainDisplay').textContent = (meta.modelChain || []).join(' → ');
 
-    const storageLabels = {
-      'upstash-redis': '已連線 Upstash Redis（永久雲端）',
-      'github-gist': '已連線 GitHub Gist（永久雲端）',
-      'ephemeral-local': '暫存磁碟（建議綁定 Gist / Upstash 防重啟清空）'
-    };
+    const cs = meta.cloudSyncStatus || {};
+    const storageOk = Boolean(meta.storageMode && meta.storageMode !== 'ephemeral-local' && cs.lastSyncOk !== false);
+    const storageText =
+      meta.storageMode === 'ephemeral-local'
+        ? '暫存磁碟（請設定 GITHUB_GIST_ID + GITHUB_TOKEN）'
+        : cs.lastSyncOk === false
+          ? `同步錯誤：${cs.lastError || '請檢查 Token 權限'}`
+          : meta.storageMode === 'github-gist'
+            ? '已連線 GitHub Gist（永久雲端 ✓）'
+            : '已連線 Upstash Redis（永久雲端 ✓）';
     const checks = [
       { label: 'Meta X-Hub-Signature-256', ok: meta.hasMetaSecret, okText: '已啟用驗簽', warnText: '未設定密鑰' },
       { label: 'Instagram 自動私訊回覆', ok: meta.hasIgToken, okText: '已連線 Token', warnText: '模擬回覆模式' },
       { label: 'Gemini AI 解析引擎', ok: meta.hasGeminiKey, okText: '已連線 API Key', warnText: '本地示範模式' },
       {
         label: '行程資料永久儲存',
-        ok: meta.storageMode && meta.storageMode !== 'ephemeral-local',
-        okText: storageLabels[meta.storageMode] || '已連線永久雲端',
-        warnText: storageLabels['ephemeral-local']
+        ok: storageOk,
+        okText: storageText,
+        warnText: storageText
       }
     ];
     document.getElementById('igSecurityChecklist').innerHTML = checks

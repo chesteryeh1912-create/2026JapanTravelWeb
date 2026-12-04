@@ -7,7 +7,9 @@ const {
   loadState,
   saveState,
   ensureHydrated,
+  syncCloudNow,
   getStorageMode,
+  getCloudSyncStatus,
   addPendingSpot,
   replacePendingWithSpots,
   markPendingError,
@@ -242,6 +244,7 @@ function buildSystemMeta() {
     hasMetaSecret,
     hasIgToken,
     storageMode: getStorageMode(),
+    cloudSyncStatus: getCloudSyncStatus(),
     webhookPath: '/api/webhooks/instagram',
     modelChain: getModelChain(),
     retryPolicy: {
@@ -433,7 +436,7 @@ app.get('/api/state', requireAuth, (req, res) => {
   res.json(sanitizeStateForClient(state, req.user));
 });
 
-app.post('/api/state', requireAdmin, (req, res) => {
+app.post('/api/state', requireAdmin, async (req, res) => {
   try {
     const current = loadState();
     const payload = req.body || {};
@@ -446,6 +449,8 @@ app.post('/api/state', requireAdmin, (req, res) => {
       expenses: Array.isArray(payload.expenses) ? payload.expenses : current.expenses,
       recentWebhooks: Array.isArray(payload.recentWebhooks) ? payload.recentWebhooks : current.recentWebhooks
     });
+
+    await syncCloudNow();
 
     res.json({
       ok: true,
