@@ -1100,6 +1100,61 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 10: 首次開啟／登入引導（加入主畫面 ＋ 開啟推播通知） ==================== -->
+  <div id="onboardingPwaModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-md">
+      <div class="indigo-hero text-white px-5 py-5 text-center space-y-2 border-b border-[#c59b4e]/40 relative">
+        <button id="btnCloseOnboarding" type="button" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] text-2xl shadow-lg">
+          📲
+        </div>
+        <div class="text-[10px] font-black tracking-widest uppercase text-[#edd6a3]">QUICK SETUP · 隨身旅遊手帖</div>
+        <h3 id="onboardTitle" class="text-lg font-black font-serif-editorial">把「旅拾手帖」加入主畫面並開啟通知</h3>
+        <p id="onboardSubtitle" class="text-xs text-slate-300 leading-relaxed">
+          像原生 App 一樣一鍵打開行程，每次 AI 解析出新景點或行程更新，手機第一時間推播通知您！
+        </p>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-3.5 text-xs overflow-y-auto thin-scroll">
+        <!-- Step 1: Add to Home Screen Card -->
+        <div id="onboardInstallCard" class="p-3.5 rounded-2xl bg-[#fbf4e4] border border-[#c59b4e]/55 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-[#8a621c]">STEP 1 · 加入手機主畫面</span>
+            <span id="onboardInstallBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] font-bold">推薦</span>
+          </div>
+          <div id="onboardIosSteps" class="space-y-1.5 text-[#4b3813] leading-relaxed font-medium">
+            <div>1. 點擊 iPhone Safari 底部正中間的「<strong>分享 ⎋</strong>」按鈕</div>
+            <div>2. 往下滑選擇「<strong>加入主畫面（Add to Home Screen）</strong>」→ 按「新增」</div>
+            <div>3. <strong>從桌面點開「旅拾手帖」圖示</strong>，就能享有全螢幕介面＋鎖屏推播！</div>
+          </div>
+          <button id="btnOnboardNativeInstall" type="button" class="hidden w-full btn-indigo py-2.5 rounded-xl text-xs font-extrabold">
+            📲 一鍵安裝到主畫面
+          </button>
+        </div>
+
+        <!-- Step 2: Push Notification Subscribe Card -->
+        <div id="onboardPushCard" class="p-3.5 rounded-2xl bg-[#f7f6f1] border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-[#162238]">STEP 2 · 訂閱新行程推播通知</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">即時通知</span>
+          </div>
+          <p id="onboardPushDesc" class="text-slate-600 leading-relaxed">
+            開啟後，每當 IG 小飛機或 AI 完成新景點攻略解析，您的手機會立即跳出通知提醒！
+          </p>
+          <button id="btnOnboardEnablePush" type="button" class="w-full btn-gold py-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm">
+            <span>🔔</span><span>立即訂閱並開啟通知</span>
+          </button>
+        </div>
+
+        <!-- Footer Dismiss Actions -->
+        <div class="flex items-center justify-between gap-2 pt-1 text-[11px]">
+          <button id="btnOnboardNeverAgain" type="button" class="text-slate-400 hover:text-slate-700 font-bold py-1.5 px-2">不再顯示</button>
+          <button id="btnOnboardLater" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold">稍後再說</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
   <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>

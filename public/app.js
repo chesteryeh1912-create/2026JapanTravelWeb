@@ -3077,6 +3077,86 @@
   // =========================================================================
   let swRegistration = null;
   let currentPushSubscription = null;
+  let deferredInstallPrompt = null;
+  const ONBOARD_DISMISS_KEY = 'reelstrip_onboard_dismissed_v1';
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const nativeBtn = document.getElementById('btnOnboardNativeInstall');
+    if (nativeBtn) nativeBtn.classList.remove('hidden');
+  });
+
+  async function maybeShowOnboardingPrompt() {
+    if (localStorage.getItem(ONBOARD_DISMISS_KEY) === '1') return;
+
+    const ios = isIosDevice();
+    const standalone = isStandalonePwa();
+    const supportsPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+    let alreadySubscribed = false;
+    if (swRegistration?.pushManager) {
+      try {
+        currentPushSubscription = await swRegistration.pushManager.getSubscription();
+        alreadySubscribed = Boolean(currentPushSubscription) && Notification?.permission === 'granted';
+      } catch {}
+    }
+
+    // If already installed (or desktop) AND already subscribed to push, no need to prompt!
+    if (alreadySubscribed && (standalone || !ios)) return;
+
+    const modal = document.getElementById('onboardingPwaModal');
+    const titleEl = document.getElementById('onboardTitle');
+    const subEl = document.getElementById('onboardSubtitle');
+    const installCard = document.getElementById('onboardInstallCard');
+    const iosSteps = document.getElementById('onboardIosSteps');
+    const nativeInstallBtn = document.getElementById('btnOnboardNativeInstall');
+    const pushBtn = document.getElementById('btnOnboardEnablePush');
+    const pushDesc = document.getElementById('onboardPushDesc');
+    if (!modal) return;
+
+    if (ios && !standalone) {
+      // Stage 1 on iPhone Safari: guide to Add to Home Screen first
+      titleEl.textContent = '📲 加入 iPhone 主畫面，開啟新行程通知';
+      subEl.textContent = 'Apple 規定 iPhone 需先「加入主畫面」並從桌面圖示開啟，才能接收鎖屏推播通知！';
+      installCard?.classList.remove('hidden');
+      iosSteps?.classList.remove('hidden');
+      nativeInstallBtn?.classList.add('hidden');
+      pushDesc.textContent = '完成上方「加入主畫面」後，從桌面開啟「旅拾手帖」圖示，系統會立刻跳出按鈕讓您一鍵開啟通知！';
+      pushBtn.disabled = true;
+      pushBtn.innerHTML = '<span>📱</span><span>加入主畫面並從桌面打開後即可開啟</span>';
+    } else if (standalone) {
+      // Stage 2 on iPhone Home Screen App (or installed PWA): focus directly on 1-tap Push Subscribe!
+      titleEl.textContent = '🔔 開啟新行程即時推播通知？';
+      subEl.textContent = '您已成功加入主畫面！立即開啟通知，每次 AI 解析出新行程攻略就會第一時間推播到鎖定畫面。';
+      installCard?.classList.add('hidden');
+      pushDesc.textContent = '點下方按鈕並按「允許」，之後新景點與行程更新都能第一時間收到提醒！';
+      pushBtn.disabled = !supportsPush || Notification?.permission === 'denied';
+      pushBtn.innerHTML =
+        Notification?.permission === 'denied'
+          ? '<span>🔕</span><span>通知權限已被封鎖（請至系統設定開啟）</span>'
+          : '<span>🔔</span><span>立即訂閱並開啟通知</span>';
+    } else {
+      // Android / Desktop browser
+      titleEl.textContent = '📲 安裝到主畫面並開啟新行程通知';
+      subEl.textContent = '可安裝成專屬 App 圖示，並開啟新行程解析完成自動推播通知！';
+      if (deferredInstallPrompt) {
+        installCard?.classList.remove('hidden');
+        iosSteps?.classList.add('hidden');
+        nativeInstallBtn?.classList.remove('hidden');
+      } else {
+        installCard?.classList.add('hidden');
+      }
+      pushDesc.textContent = '開啟通知後，每次 IG 小飛機或 AI 解析出新景點小卡都會立即跳出系統提醒！';
+      pushBtn.disabled = !supportsPush || Notification?.permission === 'denied';
+      pushBtn.innerHTML =
+        Notification?.permission === 'denied'
+          ? '<span>🔕</span><span>通知權限已被封鎖</span>'
+          : '<span>🔔</span><span>立即訂閱並開啟通知</span>';
+    }
+
+    modal.classList.remove('hidden');
+  }
 
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -3533,6 +3613,45 @@
     document.getElementById('btnTravelerDayRoute')?.addEventListener('click', () => {
       const day = appState.days.find((d) => d.id === appState.ui.activeDayId);
       window.open(buildGoogleMapsDayRouteUrl(day), '_blank', 'noopener');
+    });
+
+    // Onboarding PWA & Push Prompt Events
+    const closeOnboard = () => document.getElementById('onboardingPwaModal')?.classList.add('hidden');
+    document.getElementById('btnCloseOnboarding')?.addEventListener('click', closeOnboard);
+    document.getElementById('btnOnboardLater')?.addEventListener('click', closeOnboard);
+    document.getElementById('btnOnboardNeverAgain')?.addEventListener('click', () => {
+      localStorage.setItem(ONBOARD_DISMISS_KEY, '1');
+      closeOnboard();
+      showToast('已關閉首次提示，之後隨時可點右上角 🔔 開啟通知');
+    });
+    document.getElementById('onboardingPwaModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'onboardingPwaModal') closeOnboard();
+    });
+    document.getElementById('btnOnboardNativeInstall')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch {}
+      deferredInstallPrompt = null;
+      document.getElementById('btnOnboardNativeInstall')?.classList.add('hidden');
+    });
+    document.getElementById('btnOnboardEnablePush')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btnOnboardEnablePush');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>正在啟用推播通知...</span>';
+      try {
+        if (!currentPushSubscription) {
+          await togglePushSubscription();
+        }
+        if (currentPushSubscription) {
+          localStorage.setItem(ONBOARD_DISMISS_KEY, '1');
+          closeOnboard();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🔔</span><span>立即訂閱並開啟通知</span>';
+      }
     });
 
     // Push Notification Sheet Controls
@@ -4268,6 +4387,11 @@
     if (user.role === 'admin' && user.usingDefaultPassword) {
       showToast('🔐 提醒：您正使用預設密碼，建議點右上角「👥 帳號」更改管理者密碼！');
     }
+
+    // Prompt first-time users to Add to Home Screen & Enable Push Notifications
+    setTimeout(() => {
+      maybeShowOnboardingPrompt();
+    }, 700);
   }
 
   async function init() {
