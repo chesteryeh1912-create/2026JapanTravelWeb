@@ -657,11 +657,148 @@ ${question ? `\n旅客額外提問：${question}` : ''}
   return { ok: false, error: 'AI 視覺解析目前繁忙，請稍後再試一次' };
 }
 
+function computeNightsLabel(checkInDate, checkOutDate) {
+  if (!checkInDate || !checkOutDate) return '';
+  const d1 = Date.parse(`${checkInDate}T00:00:00Z`);
+  const d2 = Date.parse(`${checkOutDate}T00:00:00Z`);
+  const short1 = checkInDate.slice(5).replace('-', '/');
+  const short2 = checkOutDate.slice(5).replace('-', '/');
+  if (Number.isFinite(d1) && Number.isFinite(d2) && d2 > d1) {
+    const nights = Math.round((d2 - d1) / 86400000);
+    return `${short1}–${short2}（${nights} 晚）`;
+  }
+  return `${short1}–${short2}`;
+}
+
+async function parseHotelBookingWithGemini({ imageBase64 = '', mimeType = 'image/jpeg', rawText = '' }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+  const cleanBase64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  const cleanText = String(rawText || '').trim();
+
+  if (!cleanBase64 && !cleanText) {
+    return { ok: false, error: '請上傳住宿訂單截圖或貼上訂房確認文字' };
+  }
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    const detectedCity = normalizeCity(cleanText, cleanText, cleanText);
+    const dateMatches = cleanText.match(/20\d{2}[-/]\d{1,2}[-/]\d{1,2}/g) || [];
+    const ci = dateMatches[0] ? dateMatches[0].replace(/\//g, '-') : '2026-12-22';
+    const co = dateMatches[1] ? dateMatches[1].replace(/\//g, '-') : '2026-12-24';
+    return {
+      ok: true,
+      hotels: [
+        {
+          city: detectedCity,
+          checkInDate: ci,
+          checkOutDate: co,
+          dates: computeNightsLabel(ci, co),
+          name: cleanText ? cleanText.slice(0, 28) : `${detectedCity}精選飯店（示範解析）`,
+          address: `${detectedCity}市區（連上 GEMINI_API_KEY 後自動辨識截圖完整地址）`,
+          phone: '+81-3-0000-0000',
+          bookingRef: 'DEMO-202612',
+          roomType: '雙人房（禁菸）',
+          checkIn: '15:00',
+          checkOut: '11:00',
+          platform: '訂房確認單',
+          note: '本地示範模式解析結果'
+        }
+      ],
+      modelUsed: 'local-hotel-demo'
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const instruction = `你是「ReelsTrip AI 旅拾手帖」的日本旅遊訂單解析專家。
+請從使用者提供的住宿訂單截圖（Booking.com、Agoda、Hotels.com、樂天旅遊、Jalan、Airbnb、飯店官網確認信等）或文字內容中，精準萃取出 1 筆或多筆住宿訂單資訊，回傳純 JSON 格式：
+{
+  "hotels": [
+    {
+      "city": "東京 | 越後湯澤 | 札幌 | 函館 | 青森（若為其他日本城市填真實城市名）",
+      "checkInDate": "YYYY-MM-DD（例如 2026-12-22；若截圖沒寫年份，依 2026/12/22–2027/01/02 冬日日本旅程合理推斷）",
+      "checkOutDate": "YYYY-MM-DD（例如 2026-12-24）",
+      "name": "完整飯店名稱（可保留日文／英文原名方便司機辨認）",
+      "address": "完整飯店地址（日文或英文完整地址優先）",
+      "phone": "飯店聯絡電話（含區碼或 +81，無則留空字串）",
+      "bookingRef": "訂單編號／預訂號碼／PIN 碼（例如 429108552 / PIN 1234）",
+      "roomType": "房型與餐食方案（例如 禁菸標準雙人房・含早餐）",
+      "checkIn": "HH:mm（預設 15:00）",
+      "checkOut": "HH:mm（預設 11:00）",
+      "platform": "Agoda | Booking.com | 樂天 | 官網 | 其他",
+      "note": "其他重要備註（例如總金額、免費取消期限、是否已付款、寄放行李或接駁車提醒）"
+    }
+  ]
+}
+${cleanText ? `\n使用者貼上的訂單文字：\n${cleanText}` : ''}`;
+
+  const parts = [{ text: instruction }];
+  if (cleanBase64) {
+    parts.push({ inlineData: { mimeType: mimeType || 'image/jpeg', data: cleanBase64 } });
+  }
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 2) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts }],
+          config: { responseMimeType: 'application/json', temperature: 0.2 }
+        });
+
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        const rawList = Array.isArray(parsed?.hotels) ? parsed.hotels : parsed?.name ? [parsed] : [];
+        if (rawList.length === 0) throw new Error('未能辨識出住宿訂單內容');
+
+        const hotels = rawList.map((h) => {
+          const ci = /^\d{4}-\d{2}-\d{2}$/.test(String(h.checkInDate || '').trim()) ? String(h.checkInDate).trim() : '';
+          const co = /^\d{4}-\d{2}-\d{2}$/.test(String(h.checkOutDate || '').trim()) ? String(h.checkOutDate).trim() : '';
+          const city = normalizeCity(h.city || '', h.name || '', h.address || '');
+          return {
+            city,
+            checkInDate: ci,
+            checkOutDate: co,
+            dates: computeNightsLabel(ci, co) || String(h.dates || '').trim() || '待確認日期',
+            name: String(h.name || '未命名飯店').trim(),
+            address: String(h.address || '').trim(),
+            phone: String(h.phone || '').trim(),
+            bookingRef: String(h.bookingRef || '').trim(),
+            roomType: String(h.roomType || '').trim(),
+            checkIn: String(h.checkIn || '15:00').trim(),
+            checkOut: String(h.checkOut || '11:00').trim(),
+            platform: String(h.platform || '').trim(),
+            note: String(h.note || '').trim()
+          };
+        });
+
+        return { ok: true, hotels, modelUsed: model };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 2) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return { ok: false, error: 'AI 目前忙碌，無法解析此住宿訂單，請稍後再試或改用手動填入' };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
   analyzeSpotsWithGemini,
   buildHeuristicDemoSpots,
   askConciergeWithGemini,
-  analyzeImageWithGemini
+  analyzeImageWithGemini,
+  parseHotelBookingWithGemini
 };

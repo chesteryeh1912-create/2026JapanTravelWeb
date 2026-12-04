@@ -544,7 +544,9 @@
     const activeDay = state.days.find((d) => d.id === state.ui.activeDayId) || state.days[0];
     const hotels = state.tripMeta?.hotels || [];
     const matchedHotel =
-      hotels.find((h) => activeDay && (h.city.includes(activeDay.city) || activeDay.city.includes(h.city))) || hotels[0];
+      hotels.find((h) => activeDay?.date && h.checkInDate && h.checkOutDate && activeDay.date >= h.checkInDate && activeDay.date < h.checkOutDate) ||
+      hotels.find((h) => activeDay && (h.city.includes(activeDay.city) || activeDay.city.includes(h.city))) ||
+      hotels[0];
 
     if (!matchedHotel) {
       bridge.showToast('請先在「導遊 → 票券／飯店」填入您的住宿飯店資訊', true);

@@ -156,8 +156,11 @@
                       <span class="text-[11px] font-bold text-[#a87e34]">${esc(h.dates)}</span>
                     </div>
                     <div class="font-extrabold text-[#141c2b]">${esc(h.name)}</div>
+                    ${h.roomType ? `<div class="text-slate-700 font-semibold">🛏️ 房型：${esc(h.roomType)}${h.platform ? `（${esc(h.platform)}）` : ''}</div>` : ''}
                     <div class="text-slate-600">📍 ${esc(h.address)}</div>
-                    <div class="text-[11px] text-slate-500">入住 ${esc(h.checkIn || '15:00')} ／ 退房 ${esc(h.checkOut || '11:00')}${h.bookingRef ? ` · 確認碼：${esc(h.bookingRef)}` : ''}</div>
+                    ${h.phone ? `<div class="text-slate-600">📞 ${esc(h.phone)}</div>` : ''}
+                    <div class="text-[11px] text-slate-500">入住 ${esc(h.checkIn || '15:00')} ／ 退房 ${esc(h.checkOut || '11:00')}${h.bookingRef ? ` · 訂單編號：${esc(h.bookingRef)}` : ''}</div>
+                    ${h.note ? `<div class="text-[11px] text-[#75541a]">📝 ${esc(h.note)}</div>` : ''}
                   </div>
                 `
                 )

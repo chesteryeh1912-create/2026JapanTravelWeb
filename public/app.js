@@ -1661,6 +1661,53 @@
     `;
   }
 
+  function getHotelForDay(day) {
+    if (!day) return null;
+    const hotels = appState.tripMeta?.hotels || [];
+    return (
+      hotels.find((h) => day.date && h.checkInDate && h.checkOutDate && day.date >= h.checkInDate && day.date < h.checkOutDate) ||
+      hotels.find((h) => (h.city || '').includes(day.city) || day.city.includes(h.city || '')) ||
+      null
+    );
+  }
+
+  function formatHotelDatesLabel(ci, co, fallback = '') {
+    if (ci && co) {
+      const d1 = Date.parse(`${ci}T00:00:00Z`);
+      const d2 = Date.parse(`${co}T00:00:00Z`);
+      const s1 = ci.slice(5).replace('-', '/');
+      const s2 = co.slice(5).replace('-', '/');
+      if (Number.isFinite(d1) && Number.isFinite(d2) && d2 > d1) {
+        return `${s1}–${s2}（${Math.round((d2 - d1) / 86400000)} 晚）`;
+      }
+      return `${s1}–${s2}`;
+    }
+    return fallback || '待確認日期';
+  }
+
+  function renderActiveDayHotelBar(day) {
+    const bar = document.getElementById('activeDayHotelBar');
+    if (!bar) return;
+    const h = getHotelForDay(day);
+    if (!h) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="min-w-0 flex-1">
+        <span class="text-[#edd6a3] font-black">🏨 今晚住宿：</span>
+        <span class="font-bold text-white">${escapeHtml(h.name)}</span>
+        ${h.roomType ? `<span class="text-slate-300"> · ${escapeHtml(h.roomType)}</span>` : ''}
+        ${h.bookingRef ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-mono text-[10px]">#${escapeHtml(h.bookingRef)}</span>` : ''}
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        ${h.phone ? `<a href="tel:${escapeHtml(h.phone.replace(/[^0-9+]/g, ''))}" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold">📞 電話</a>` : ''}
+        <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address || h.name)}" class="px-2 py-1 rounded-lg bg-[#c59b4e] text-[#121a2a] font-black">🚕 司機卡</button>
+      </div>
+    `;
+  }
+
   function renderActiveDayTimeline() {
     const day = appState.days.find((d) => d.id === appState.ui.activeDayId) || appState.days[0];
     if (!day) return;
@@ -1672,6 +1719,7 @@
     document.getElementById('activeDayTitle').textContent = `${day.shortDate} ${day.subLabel}`;
     document.getElementById('activeDayMeta').textContent = getDayContextualTip(day);
     renderActiveDayWeatherPill(day);
+    renderActiveDayHotelBar(day);
     window.TravelCopilot?.applyAmbientSkyTheme(getEffectiveJapanNow(), day);
 
     document.getElementById('dayStartTimeInput').value = day.startTime || '09:30';
@@ -2500,20 +2548,47 @@
           </div>
         </div>
 
-        <div class="space-y-2">
-          <div class="text-xs font-black text-[#a87e34]">🏨 11 晚住宿飯店（可一鍵秀給司機）</div>
-          <div class="space-y-2">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-black text-[#a87e34]">🏨 住宿飯店訂單總表（共 ${hotels.length} 筆）</div>
+          </div>
+          <div class="space-y-2.5">
             ${hotels
               .map(
                 (h) => `
-                <div class="p-3 rounded-2xl bg-white border border-slate-200/90 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="flex items-center gap-1.5"><span class="px-2 py-0.5 rounded-full bg-[#fbf4e4] text-[#9a7228] font-black">${escapeHtml(h.city)}</span><span class="text-slate-500 font-bold">${escapeHtml(h.dates)}</span></div>
-                    <div class="font-black text-sm text-[#141c2b]">${escapeHtml(h.name)}</div>
-                    <div class="text-slate-600">📍 ${escapeHtml(h.address)}</div>
-                    ${h.bookingRef ? `<div class="text-emerald-700 font-mono font-bold">確認編號：${escapeHtml(h.bookingRef)}</div>` : ''}
+                <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 text-xs space-y-2 shadow-sm">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] font-black">${escapeHtml(h.city || '日本')}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-[#fbf4e4] text-[#9a7228] font-black">${escapeHtml(formatHotelDatesLabel(h.checkInDate, h.checkOutDate, h.dates))}</span>
+                        ${h.platform ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">${escapeHtml(h.platform)}</span>` : ''}
+                      </div>
+                      <div class="font-black text-sm text-[#141c2b] leading-snug">${escapeHtml(h.name)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.name} ${h.address || ''}`)}" target="_blank" rel="noopener" class="btn-indigo px-2.5 py-1.5 rounded-xl text-[11px]">🗺️ 地圖</a>
+                      <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address || h.name)}" class="btn-gold px-2.5 py-1.5 rounded-xl text-[11px]">🚕 司機卡</button>
+                    </div>
                   </div>
-                  <button type="button" data-hotel-taxi-name="${escapeHtml(h.name)}" data-hotel-taxi-addr="${escapeHtml(h.address)}" class="btn-soft px-3 py-2 rounded-xl text-xs shrink-0">🚕 司機卡</button>
+
+                  <div class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/70 space-y-1 text-[11.5px] text-slate-700">
+                    ${h.roomType ? `<div><strong>🛏️ 房型：</strong>${escapeHtml(h.roomType)}</div>` : ''}
+                    <div><strong>📍 地址：</strong>${escapeHtml(h.address || '-')}</div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span><strong>🕒 入住/退房：</strong>${escapeHtml(h.checkIn || '15:00')} ／ ${escapeHtml(h.checkOut || '11:00')}</span>
+                      ${h.phone ? `<span><strong>📞 電話：</strong><a href="tel:${escapeHtml(h.phone.replace(/[^0-9+]/g, ''))}" class="text-[#a87e34] font-bold underline">${escapeHtml(h.phone)}</a></span>` : ''}
+                    </div>
+                    ${
+                      h.bookingRef
+                        ? `<div class="flex items-center justify-between gap-2 pt-0.5">
+                            <span class="text-emerald-700 font-mono font-bold">🎫 訂單編號：${escapeHtml(h.bookingRef)}</span>
+                            <button type="button" data-copy-addr="${escapeHtml(h.bookingRef)}" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-600">複製編號</button>
+                          </div>`
+                        : ''
+                    }
+                    ${h.note ? `<div class="text-[#75541a] pt-0.5">📝 ${escapeHtml(h.note)}</div>` : ''}
+                  </div>
                 </div>
               `
               )
@@ -3015,9 +3090,55 @@
     switchTab('planner');
   }
 
+  function renderVaultHotelEditorRows(hotels) {
+    return hotels
+      .map(
+        (h, i) => `
+        <div data-hotel-row="${i}" class="p-3.5 rounded-2xl bg-[#f7f6f1] border border-slate-200 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-[#162238]">🏨 住宿 #${i + 1}</span>
+            <button type="button" data-remove-hotel-row="${i}" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold text-[11px]">🗑️ 刪除此筆</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">入住日期</label>
+              <input data-vh="${i}" data-k="checkInDate" type="date" value="${escapeHtml(h.checkInDate || '')}" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">退房日期</label>
+              <input data-vh="${i}" data-k="checkOutDate" type="date" value="${escapeHtml(h.checkOutDate || '')}" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 font-bold" />
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">城市</label>
+              <input data-vh="${i}" data-k="city" value="${escapeHtml(h.city || '')}" placeholder="例：札幌" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input data-vh="${i}" data-k="name" value="${escapeHtml(h.name || '')}" placeholder="飯店名稱 *" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 font-bold" />
+            <input data-vh="${i}" data-k="roomType" value="${escapeHtml(h.roomType || '')}" placeholder="房型（例：禁菸雙人房含早餐）" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200" />
+          </div>
+          <input data-vh="${i}" data-k="address" value="${escapeHtml(h.address || '')}" placeholder="完整地址（日文／英文優先，供司機卡與地圖導航用）" class="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-200" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <input data-vh="${i}" data-k="phone" value="${escapeHtml(h.phone || '')}" placeholder="電話 (+81-...)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200" />
+            <input data-vh="${i}" data-k="bookingRef" value="${escapeHtml(h.bookingRef || '')}" placeholder="訂單編號 / PIN" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-mono" />
+            <input data-vh="${i}" data-k="checkIn" value="${escapeHtml(h.checkIn || '15:00')}" placeholder="入住 15:00" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200" />
+            <input data-vh="${i}" data-k="checkOut" value="${escapeHtml(h.checkOut || '11:00')}" placeholder="退房 11:00" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input data-vh="${i}" data-k="platform" value="${escapeHtml(h.platform || '')}" placeholder="訂房平台（Agoda / Booking / 官網）" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200" />
+            <input data-vh="${i}" data-k="note" value="${escapeHtml(h.note || '')}" placeholder="備註（金額／取消期限／接駁車）" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200" />
+          </div>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  let vaultDraftHotels = [];
+
   function openVaultModal() {
     const flights = appState.tripMeta?.flights || [];
-    const hotels = appState.tripMeta?.hotels || [];
+    vaultDraftHotels = JSON.parse(JSON.stringify(appState.tripMeta?.hotels || []));
     const passes = appState.tripMeta?.passes || [];
 
     document.getElementById('vaultEditBody').innerHTML = `
@@ -3038,21 +3159,11 @@
       </div>
 
       <div class="space-y-2.5">
-        <div class="text-xs font-black text-[#a87e34]">🏨 住宿飯店</div>
-        ${hotels
-          .map(
-            (h, i) => `
-            <div class="p-3 rounded-xl bg-[#f7f6f1] border border-slate-200 space-y-2 text-xs">
-              <div class="font-black text-[#162238]">${escapeHtml(h.city)} · ${escapeHtml(h.dates)}</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input data-vh="${i}" data-k="name" value="${escapeHtml(h.name)}" placeholder="飯店名稱" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 font-bold" />
-                <input data-vh="${i}" data-k="bookingRef" value="${escapeHtml(h.bookingRef || '')}" placeholder="訂房確認編號（選填）" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 font-mono" />
-              </div>
-              <input data-vh="${i}" data-k="address" value="${escapeHtml(h.address)}" placeholder="飯店日文／中文地址（給司機看用）" class="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-200" />
-            </div>
-          `
-          )
-          .join('')}
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-black text-[#a87e34]">🏨 住宿飯店訂單管理</div>
+          <button id="btnAddHotelRow" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-[11px]">＋ 新增一筆住宿</button>
+        </div>
+        <div id="vaultHotelsContainer" class="space-y-2.5">${renderVaultHotelEditorRows(vaultDraftHotels)}</div>
       </div>
 
       <div class="space-y-2.5">
@@ -3070,6 +3181,15 @@
       </div>
     `;
     document.getElementById('vaultModal').classList.remove('hidden');
+  }
+
+  function syncDraftHotelsFromInputs() {
+    document.querySelectorAll('[data-vh]').forEach((el) => {
+      const idx = Number(el.dataset.vh);
+      if (vaultDraftHotels[idx]) {
+        vaultDraftHotels[idx][el.dataset.k] = el.value.trim();
+      }
+    });
   }
 
   function syncBookInputsFromState() {
@@ -4217,7 +4337,81 @@
       persistChecklistChange('🎒 已新增至打包清單');
     });
 
-    // Vault Editor
+    // Vault Editor & Hotel AI Screenshot Import
+    let pendingHotelScreenshotBase64 = '';
+    const closeHotelImport = () => document.getElementById('hotelAiImportModal')?.classList.add('hidden');
+    document.getElementById('btnOpenHotelAiImport')?.addEventListener('click', () => {
+      pendingHotelScreenshotBase64 = '';
+      document.getElementById('hotelRawTextInput').value = '';
+      document.getElementById('hotelScreenshotPreviewWrap')?.classList.add('hidden');
+      document.getElementById('hotelScreenshotBtnLabel').textContent = '選擇住宿訂單截圖（可拍照或選相簿）';
+      document.getElementById('hotelAiImportModal')?.classList.remove('hidden');
+    });
+    document.getElementById('btnCloseHotelAiImport')?.addEventListener('click', closeHotelImport);
+    document.getElementById('hotelAiImportModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'hotelAiImportModal') closeHotelImport();
+    });
+    document.getElementById('btnPickHotelScreenshot')?.addEventListener('click', () => {
+      document.getElementById('hotelScreenshotInput')?.click();
+    });
+    document.getElementById('hotelScreenshotInput')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          pendingHotelScreenshotBase64 = canvas.toDataURL('image/jpeg', 0.85);
+          document.getElementById('hotelScreenshotPreviewImg').src = pendingHotelScreenshotBase64;
+          document.getElementById('hotelScreenshotPreviewWrap')?.classList.remove('hidden');
+          document.getElementById('hotelScreenshotBtnLabel').textContent = `已選取：${file.name}（點此更換）`;
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+    document.getElementById('hotelAiImportForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawText = document.getElementById('hotelRawTextInput').value.trim();
+      const addToTimeline = document.getElementById('hotelAddToTimelineCheck').checked;
+      if (!pendingHotelScreenshotBase64 && !rawText) {
+        return showToast('請上傳訂單截圖或貼上訂房確認文字', true);
+      }
+      const btn = document.getElementById('btnSubmitHotelAiImport');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>AI 正在解析訂單日期、地址、電話與房型...</span>';
+      try {
+        const res = await fetch('/api/admin/hotels/import-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: pendingHotelScreenshotBase64,
+            mimeType: 'image/jpeg',
+            rawText,
+            addToTimeline
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '解析失敗');
+        if (data.state) applyServerState(data.state, { silent: true });
+        closeHotelImport();
+        const names = (data.hotels || []).map((h) => h.name).join('、');
+        flagItineraryUpdated(`已更新住宿訂單：${names}`);
+        showToast(`🏨 AI 匯入成功！新增／更新 ${data.hotels.length} 筆住宿：${names}`);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>✨</span><span>AI 辨識並匯入住宿卡夾</span>';
+      }
+    });
+
     document.getElementById('btnEditVault')?.addEventListener('click', openVaultModal);
     document.getElementById('btnCloseVaultModal')?.addEventListener('click', () => document.getElementById('vaultModal').classList.add('hidden'));
     document.getElementById('btnCancelVault')?.addEventListener('click', () => document.getElementById('vaultModal').classList.add('hidden'));
@@ -4227,15 +4421,21 @@
         const f = appState.tripMeta.flights[Number(el.dataset.vf)];
         if (f) f[el.dataset.k] = el.value.trim();
       });
-      document.querySelectorAll('[data-vh]').forEach((el) => {
-        const h = appState.tripMeta.hotels[Number(el.dataset.vh)];
-        if (h) h[el.dataset.k] = el.value.trim();
-      });
+      syncDraftHotelsFromInputs();
+      appState.tripMeta.hotels = vaultDraftHotels
+        .filter((h) => h.name || h.city || h.address)
+        .map((h) => ({
+          ...h,
+          id: h.id || `htl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          dates: formatHotelDatesLabel(h.checkInDate, h.checkOutDate, h.dates)
+        }))
+        .sort((a, b) => String(a.checkInDate || '9999').localeCompare(String(b.checkInDate || '9999')));
       document.querySelectorAll('[data-vp]').forEach((el) => {
         const p = appState.tripMeta.passes[Number(el.dataset.vp)];
         if (p) p[el.dataset.k] = el.value.trim();
       });
       document.getElementById('vaultModal').classList.add('hidden');
+      flagItineraryUpdated('已更新航班／住宿訂單資訊');
       persistState('✅ 已更新航班、住宿與票券卡夾');
     });
 
@@ -4499,6 +4699,39 @@
           speakText: `運転手さん、${hotelTaxiBtn.dataset.hotelTaxiName}までお願いします。`,
           copyTarget: hotelTaxiBtn.dataset.hotelTaxiAddr
         });
+        return;
+      }
+
+      // Vault Hotel Dynamic Add / Remove Rows
+      if (e.target.closest('#btnAddHotelRow')) {
+        syncDraftHotelsFromInputs();
+        vaultDraftHotels.push({
+          id: `htl_${Date.now().toString(36)}`,
+          city: '',
+          checkInDate: '2026-12-22',
+          checkOutDate: '2026-12-24',
+          dates: '12/22–12/24（2 晚）',
+          name: '',
+          address: '',
+          phone: '',
+          bookingRef: '',
+          roomType: '',
+          platform: '',
+          note: '',
+          checkIn: '15:00',
+          checkOut: '11:00'
+        });
+        const box = document.getElementById('vaultHotelsContainer');
+        if (box) box.innerHTML = renderVaultHotelEditorRows(vaultDraftHotels);
+        return;
+      }
+
+      const remHotelBtn = e.target.closest('[data-remove-hotel-row]');
+      if (remHotelBtn) {
+        syncDraftHotelsFromInputs();
+        vaultDraftHotels.splice(Number(remHotelBtn.dataset.removeHotelRow), 1);
+        const box = document.getElementById('vaultHotelsContainer');
+        if (box) box.innerHTML = renderVaultHotelEditorRows(vaultDraftHotels);
         return;
       }
 

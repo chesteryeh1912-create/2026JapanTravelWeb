@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261204e" />
+  <link rel="stylesheet" href="/styles.css?v=20261204f" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
@@ -307,6 +307,9 @@
                   <div class="text-[10px] text-slate-300">🌇 16:30 日落</div>
                 </div>
               </div>
+
+              <!-- Tonight's Auto-Linked Hotel Strip (Matches checkInDate <= day.date < checkOutDate) -->
+              <div id="activeDayHotelBar" class="hidden mt-2.5 px-3 py-2 rounded-xl bg-white/10 border border-white/15 flex flex-wrap items-center justify-between gap-2 text-[11px]"></div>
 
               <!-- Day Time Range & Stats -->
               <div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -647,9 +650,14 @@
         <!-- Flights, Hotels, Passes -->
         <div class="lg:col-span-7 space-y-4">
           <div class="washi-card p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-base font-extrabold text-[#141c2b]">✈️ 航班、住宿與交通票券卡夾</h3>
-              <button id="btnEditVault" type="button" class="admin-only btn-gold px-3 py-1.5 rounded-xl text-xs">✏️ 編輯卡夾</button>
+              <div class="admin-only flex items-center gap-1.5">
+                <button id="btnOpenHotelAiImport" type="button" class="btn-gold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1">
+                  <span>📸</span><span>截圖訂單 AI 匯入</span>
+                </button>
+                <button id="btnEditVault" type="button" class="btn-indigo px-3 py-1.5 rounded-xl text-xs">✏️ 手動編輯</button>
+              </div>
             </div>
             <p class="text-xs text-slate-500">資料會自動同步至雲端，並一鍵收錄進您的「精品旅行書」中！點飯店旁的「🚕 司機卡」可直接給日本計程車司機看。</p>
             <div id="vaultDisplayArea" class="space-y-4"></div>
@@ -1417,6 +1425,48 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 13: 住宿訂單截圖／文字 AI 一鍵匯入 ==================== -->
+  <div id="hotelAiImportModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-lg">
+      <div class="indigo-hero text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
+        <div>
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">GEMINI AI HOTEL BOOKING IMPORT</div>
+          <h3 class="text-base font-extrabold mt-0.5">📸 截圖訂單 AI 一鍵匯入住宿</h3>
+        </div>
+        <button id="btnCloseHotelAiImport" type="button" class="w-8 h-8 rounded-full bg-white/15 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+
+      <form id="hotelAiImportForm" class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-3.5 text-xs">
+        <p class="text-slate-600 leading-relaxed">
+          上傳 <strong>Agoda / Booking / Hotels.com / 樂天 / 飯店官網</strong> 的訂房截圖，或直接貼上訂房確認信文字，AI 會自動擷取<strong>入住退房日期、飯店名稱、地址、電話、訂單編號與房型</strong>！
+        </p>
+
+        <input id="hotelScreenshotInput" type="file" accept="image/*" class="hidden" />
+        <button id="btnPickHotelScreenshot" type="button" class="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-[#c59b4e]/60 bg-[#fbf4e4]/60 hover:bg-[#fbf4e4] text-[#8a621c] font-black flex items-center justify-center gap-2 transition">
+          <span>🖼️</span><span id="hotelScreenshotBtnLabel">選擇住宿訂單截圖（可拍照或選相簿）</span>
+        </button>
+
+        <div id="hotelScreenshotPreviewWrap" class="hidden">
+          <img id="hotelScreenshotPreviewImg" alt="訂單截圖預覽" class="w-full max-h-48 object-contain rounded-xl border border-slate-200 bg-slate-900/5" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">或直接貼上訂單確認文字（選填，可與截圖併用）</label>
+          <textarea id="hotelRawTextInput" rows="3" placeholder="例：入住 2026/12/25 退房 12/27 札幌大通公園皇家花園飯店 訂單編號 882193 禁菸雙人房含早餐..." class="w-full px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-medium"></textarea>
+        </div>
+
+        <label class="flex items-center gap-2 font-bold text-[#141c2b] cursor-pointer">
+          <input id="hotelAddToTimelineCheck" type="checkbox" checked class="w-4 h-4 accent-[#162238]" />
+          <span>同時在入住當天行程時間軸加入「🏨 入住飯店」站點（含地圖座標）</span>
+        </label>
+
+        <button id="btnSubmitHotelAiImport" type="submit" class="w-full btn-gold py-3 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5">
+          <span>✨</span><span>AI 辨識並匯入住宿卡夾</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
   <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>
@@ -1461,9 +1511,9 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/guide-data.js?v=20261204e"></script>
-  <script src="/travel-book.js?v=20261204e"></script>
-  <script src="/copilot.js?v=20261204e"></script>
-  <script src="/app.js?v=20261204e"></script>
+  <script src="/guide-data.js?v=20261204f"></script>
+  <script src="/travel-book.js?v=20261204f"></script>
+  <script src="/copilot.js?v=20261204f"></script>
+  <script src="/app.js?v=20261204f"></script>
 </body>
 </html>

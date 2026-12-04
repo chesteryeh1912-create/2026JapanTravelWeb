@@ -11,12 +11,13 @@ const {
   syncCloudNow,
   getStorageMode,
   getCloudSyncStatus,
+  getCityCenter,
   addPendingSpot,
   replacePendingWithSpots,
   markPendingError,
   recordWebhookLog
 } = require('./src/store');
-const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini, analyzeImageWithGemini } = require('./src/gemini');
+const { getModelChain, analyzeSpotsWithGemini, askConciergeWithGemini, analyzeImageWithGemini, parseHotelBookingWithGemini } = require('./src/gemini');
 const {
   getPushStatus,
   savePushSubscription,
@@ -744,6 +745,120 @@ app.post('/api/push/test', requireAuth, async (req, res) => {
 // ---------------------------------------------------------------------------
 // AI Travel Concierge, Live Weather & Exchange Rate APIs
 // ---------------------------------------------------------------------------
+
+// Admin AI Hotel Booking Screenshot / Text Import (+ optional auto-insert Check-in into Day Timeline)
+app.post('/api/admin/hotels/import-ai', requireAdmin, async (req, res) => {
+  try {
+    const { imageBase64 = '', mimeType = 'image/jpeg', rawText = '', addToTimeline = true } = req.body || {};
+    const parsed = await parseHotelBookingWithGemini({ imageBase64, mimeType, rawText });
+    if (!parsed.ok || !Array.isArray(parsed.hotels) || parsed.hotels.length === 0) {
+      return res.status(400).json({ ok: false, error: parsed.error || '未能解析出住宿訂單' });
+    }
+
+    const state = loadState();
+    const currentHotels = Array.isArray(state.tripMeta?.hotels) ? [...state.tripMeta.hotels] : [];
+    const importedHotels = [];
+
+    for (const h of parsed.hotels) {
+      const hotelRecord = {
+        id: createUuid('htl'),
+        ...h
+      };
+
+      // Replace placeholder hotel with matching date/city, otherwise append
+      const placeholderIdx = currentHotels.findIndex(
+        (ex) =>
+          (/點擊編輯/.test(ex.name || '') &&
+            ((hotelRecord.checkInDate && ex.checkInDate === hotelRecord.checkInDate) ||
+              (hotelRecord.city && (ex.city || '').includes(hotelRecord.city))))
+      );
+
+      if (placeholderIdx >= 0) {
+        hotelRecord.id = currentHotels[placeholderIdx].id;
+        currentHotels[placeholderIdx] = hotelRecord;
+      } else {
+        currentHotels.push(hotelRecord);
+      }
+      importedHotels.push(hotelRecord);
+
+      // Optionally insert a Hotel Check-in spot into the matching Day's timeline!
+      if (addToTimeline && hotelRecord.checkInDate) {
+        const targetDay = (state.days || []).find((d) => d.date === hotelRecord.checkInDate);
+        if (targetDay) {
+          const alreadyExists = (targetDay.spots || []).some(
+            (sp) => sp.hotelId === hotelRecord.id || (sp.title && sp.title.includes(hotelRecord.name))
+          );
+          if (!alreadyExists) {
+            const center = getCityCenter(hotelRecord.city || targetDay.city);
+            let lat = center.lat;
+            let lng = center.lng;
+            // Best-effort quick Nominatim geocode for accurate map pin
+            try {
+              const q = `${hotelRecord.name} ${hotelRecord.address || hotelRecord.city || ''} Japan`;
+              const geoRes = await fetch(
+                `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+                { headers: { 'User-Agent': 'ReelsTripAI/1.0' }, signal: AbortSignal.timeout(4000) }
+              );
+              if (geoRes.ok) {
+                const list = await geoRes.json();
+                if (Array.isArray(list) && list[0]) {
+                  lat = Number(list[0].lat) || lat;
+                  lng = Number(list[0].lon) || lng;
+                }
+              }
+            } catch {}
+
+            const checkInSpot = {
+              id: createUuid('hotelspot'),
+              hotelId: hotelRecord.id,
+              status: 'scheduled',
+              scheduledDayId: targetDay.id,
+              title: `🏨 入住：${hotelRecord.name}`,
+              city: targetDay.city,
+              area: `${targetDay.city}・住宿飯店`,
+              address: hotelRecord.address || targetDay.city,
+              category: '必訪景點',
+              duration: 0.5,
+              bestTime: '下午',
+              openHours: `入住 ${hotelRecord.checkIn || '15:00'} ／ 退房 ${hotelRecord.checkOut || '11:00'}`,
+              transitTip: hotelRecord.phone ? `飯店電話：${hotelRecord.phone}` : '辦理入住與寄放行李',
+              tips: [
+                hotelRecord.roomType ? `房型：${hotelRecord.roomType}` : '出示護照與訂房編號辦理 Check-in',
+                hotelRecord.note || '如需提早抵達可先至櫃檯免費寄放行李'
+              ].filter(Boolean),
+              note: `${hotelRecord.dates}${hotelRecord.roomType ? ` · ${hotelRecord.roomType}` : ''}`,
+              bookingRef: hotelRecord.bookingRef || '',
+              userMemo: hotelRecord.phone ? `📞 ${hotelRecord.phone}${hotelRecord.note ? ` · ${hotelRecord.note}` : ''}` : hotelRecord.note || '',
+              lat,
+              lng,
+              customStartTime: hotelRecord.checkIn && /^\d{1,2}:\d{2}$/.test(hotelRecord.checkIn) ? hotelRecord.checkIn : '15:00',
+              source: 'AI 住宿訂單匯入',
+              reelUrl: '',
+              createdAt: new Date().toISOString()
+            };
+            targetDay.spots.push(checkInSpot);
+            state.items.unshift({ ...checkInSpot });
+          }
+        }
+      }
+    }
+
+    // Keep hotels sorted chronologically by checkInDate
+    currentHotels.sort((a, b) => String(a.checkInDate || '9999').localeCompare(String(b.checkInDate || '9999')));
+    state.tripMeta.hotels = currentHotels;
+    saveState(state);
+    await syncCloudNow();
+
+    return res.json({
+      ok: true,
+      hotels: importedHotels,
+      modelUsed: parsed.modelUsed,
+      state: sanitizeStateForClient(loadState(), req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 app.post('/api/concierge/vision', requireAuth, async (req, res) => {
   try {
