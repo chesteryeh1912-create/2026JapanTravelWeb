@@ -26,6 +26,7 @@
     recentWebhooks: [],
     weatherCities: [],
     chatHistory: [],
+    assistantHistory: [],
     currentUser: null,
     adminUsers: [],
     pendingUpdateSummary: '',
@@ -1669,11 +1670,11 @@
   }
 
   function getHotelForDay(day) {
-    if (!day) return null;
+    if (!day || day.noHotel) return null;
     const hotels = appState.tripMeta?.hotels || [];
     return (
       hotels.find((h) => day.date && h.checkInDate && h.checkOutDate && day.date >= h.checkInDate && day.date < h.checkOutDate) ||
-      hotels.find((h) => (h.city || '').includes(day.city) || day.city.includes(h.city || '')) ||
+      hotels.find((h) => !h.checkInDate && !h.checkOutDate && ((h.city || '').includes(day.city) || day.city.includes(h.city || ''))) ||
       null
     );
   }
@@ -4104,6 +4105,214 @@
       window.TravelCopilot?.haptic(10);
       const names = { aurora: '✨ 琉璃雪金', midnight: '🌌 暗夜極光 OLED', sakura: '🌸 京都暖櫻' };
       showToast(`🎨 已切換視覺主題：${names[btn.dataset.themeChoice] || btn.dataset.themeChoice}`);
+    });
+
+    // Admin AI Executive Assistant Window (Natural Language -> Live Itinerary Mutations + 1-Tap Undo + Voice!)
+    const renderAiAssistantChat = () => {
+      const box = document.getElementById('aiAssistantMessages');
+      if (!box) return;
+      if (appState.assistantHistory.length === 0) {
+        box.innerHTML = `
+          <div class="chat-bubble-ai p-3.5 text-xs sm:text-[13px] leading-relaxed space-y-2 shadow-sm">
+            <div class="flex items-center gap-1.5 text-[11px] font-black text-[#a87e34]">
+              ${ico('sparkles', 'w-3.5 h-3.5')}<span>AI 私人行程總管助理 · 隨時待命</span>
+            </div>
+            <p>嗨！我是你的專屬行程助理，你只要像聊天一樣直接告訴我，我就會<strong>直接幫你改好行程並同步到雲端</strong>：</p>
+            <ul class="space-y-1 text-slate-600 pl-3 list-disc">
+              <li><strong>住宿調整：</strong>「1/2 當天已回台灣沒有住宿，幫我拿掉」「把札幌飯店備註加上已含早餐」</li>
+              <li><strong>行程編排：</strong>「把〇〇移到 Day 5 晚上 19:00」「幫我在 Day 3 下午加個清酒博物館」</li>
+              <li><strong>時間／航班／記帳：</strong>「Day 4 改成 08:30 出發」「去程航班改星宇 JX800」「記一筆 Day 4 湯咖哩 3600 日圓」</li>
+            </ul>
+            <p class="text-[11px] text-slate-400">🛡️ 每次修改都會附上「一鍵復原」按鈕，放心大膽交代給我吧！</p>
+          </div>
+        `;
+        return;
+      }
+
+      box.innerHTML = appState.assistantHistory
+        .map((m) => {
+          if (m.role === 'user') {
+            return `<div class="flex justify-end"><div class="chat-bubble-user px-3.5 py-2.5 text-xs sm:text-[13px] max-w-[85%] leading-relaxed">${escapeHtml(m.text)}</div></div>`;
+          }
+          const formatted = escapeHtml(m.text)
+            .replace(/\*\*(.+?)\*\*/g, '<strong class="font-extrabold text-[#141c2b]">$1</strong>')
+            .replace(/\n/g, '<br/>');
+          const logsHtml =
+            Array.isArray(m.executedLogs) && m.executedLogs.length > 0
+              ? `<div class="mt-2.5 p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 space-y-1.5 text-[11.5px] text-emerald-900">
+                   <div class="flex items-center justify-between gap-2">
+                     <span class="font-black inline-flex items-center gap-1">${ico('check-circle', 'w-3.5 h-3.5 text-emerald-600')}<span>已自動套用 ${m.executedLogs.length} 項調整</span></span>
+                     ${
+                       m.undoId && !m.undone
+                         ? `<button type="button" data-assistant-undo="${escapeHtml(m.undoId)}" class="px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-red-50 hover:text-red-700 hover:border-red-200 font-extrabold text-[10.5px] inline-flex items-center gap-1 transition">${ico('undo', 'w-3 h-3')}<span>復原</span></button>`
+                         : m.undone
+                           ? `<span class="text-[10px] text-slate-400 font-bold">已復原</span>`
+                           : ''
+                     }
+                   </div>
+                   <ul class="space-y-0.5 pl-4 list-disc text-[11px] text-emerald-800">
+                     ${m.executedLogs.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}
+                   </ul>
+                 </div>`
+              : '';
+          return `
+            <div class="flex justify-start">
+              <div class="chat-bubble-ai px-3.5 py-3 text-xs sm:text-[13px] max-w-[92%] leading-relaxed shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-[10px] font-black text-[#a87e34]">✨ AI 執行助理</span>
+                  ${m.modelUsed ? `<span class="text-[9.5px] text-slate-400">${escapeHtml(m.modelUsed)}</span>` : ''}
+                </div>
+                <div>${formatted}</div>
+                ${logsHtml}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+      box.scrollTop = box.scrollHeight;
+    };
+
+    const openAiAssistantSheet = () => {
+      if (!isAdmin()) return;
+      renderAiAssistantChat();
+      document.getElementById('aiAssistantSheet')?.classList.remove('hidden');
+      setTimeout(() => document.getElementById('aiAssistantInput')?.focus(), 140);
+    };
+
+    const sendAiAssistantCommand = async (rawText) => {
+      const msg = String(rawText || '').trim();
+      if (!msg || !isAdmin()) return;
+      const inputEl = document.getElementById('aiAssistantInput');
+      const sendBtn = document.getElementById('btnSendAiAssistant');
+
+      const historyPayload = appState.assistantHistory.slice(-6).map((h) => ({ role: h.role, text: h.text }));
+      appState.assistantHistory.push({ role: 'user', text: msg });
+      appState.assistantHistory.push({ role: 'assistant', text: '正在檢視行程並為你處理中...' });
+      if (inputEl) inputEl.value = '';
+      if (sendBtn) sendBtn.disabled = true;
+      renderAiAssistantChat();
+
+      try {
+        const res = await fetch('/api/admin/assistant/command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: msg,
+            history: historyPayload,
+            activeDayId: appState.ui.activeDayId
+          })
+        });
+        const data = await res.json();
+        appState.assistantHistory.pop();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'AI 助理暫時無法執行');
+        }
+        appState.assistantHistory.push({
+          role: 'assistant',
+          text: data.reply || '已完成您的指示！',
+          executedLogs: Array.isArray(data.executedLogs) ? data.executedLogs : [],
+          undoId: data.undoId || '',
+          undone: false,
+          modelUsed: data.modelUsed || ''
+        });
+        if (data.state) applyServerState(data.state, { silent: true });
+        if (Array.isArray(data.executedLogs) && data.executedLogs.length > 0) {
+          flagItineraryUpdated(data.executedLogs[0]);
+          showToast(`✨ AI 助理已完成 ${data.executedLogs.length} 項行程調整`);
+        }
+      } catch (err) {
+        appState.assistantHistory.pop();
+        appState.assistantHistory.push({ role: 'assistant', text: `⚠️ ${err.message}` });
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+        renderAiAssistantChat();
+      }
+    };
+
+    document.getElementById('btnOpenAiAssistant')?.addEventListener('click', openAiAssistantSheet);
+    document.getElementById('btnOpenAiAssistantFromGuide')?.addEventListener('click', openAiAssistantSheet);
+    document.getElementById('btnCloseAiAssistant')?.addEventListener('click', () => {
+      document.getElementById('aiAssistantSheet')?.classList.add('hidden');
+    });
+    document.getElementById('aiAssistantSheet')?.addEventListener('click', (e) => {
+      if (e.target.id === 'aiAssistantSheet') document.getElementById('aiAssistantSheet')?.classList.add('hidden');
+    });
+    document.getElementById('btnClearAiAssistant')?.addEventListener('click', () => {
+      appState.assistantHistory = [];
+      renderAiAssistantChat();
+    });
+    document.getElementById('aiAssistantQuickChips')?.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-ai-cmd]');
+      if (!chip) return;
+      const inp = document.getElementById('aiAssistantInput');
+      if (inp) {
+        inp.value = chip.dataset.aiCmd;
+        inp.focus();
+      }
+    });
+    document.getElementById('aiAssistantForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendAiAssistantCommand(document.getElementById('aiAssistantInput')?.value);
+    });
+    document.getElementById('aiAssistantMessages')?.addEventListener('click', async (e) => {
+      const undoBtn = e.target.closest('[data-assistant-undo]');
+      if (!undoBtn) return;
+      const undoId = undoBtn.dataset.assistantUndo;
+      undoBtn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/assistant/undo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ undoId })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '復原失敗');
+        if (data.state) applyServerState(data.state, { silent: true });
+        const msgObj = appState.assistantHistory.find((m) => m.undoId === undoId);
+        if (msgObj) msgObj.undone = true;
+        renderAiAssistantChat();
+        showToast('↶ 已復原 AI 助理剛才的行程修改！');
+      } catch (err) {
+        showToast(err.message, true);
+        undoBtn.disabled = false;
+      }
+    });
+
+    // Optional Voice Input (Web Speech API zh-TW) for AI Assistant
+    let voiceRec = null;
+    document.getElementById('btnAiAssistantVoice')?.addEventListener('click', () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        return showToast('此瀏覽器不支援網頁語音辨識，您可直接用手機鍵盤麥克風語音輸入喔！', true);
+      }
+      const btn = document.getElementById('btnAiAssistantVoice');
+      if (voiceRec) {
+        try { voiceRec.stop(); } catch {}
+        voiceRec = null;
+        btn?.classList.remove('!bg-red-100', '!border-red-300');
+        return;
+      }
+      voiceRec = new SR();
+      voiceRec.lang = 'zh-TW';
+      voiceRec.interimResults = false;
+      btn?.classList.add('!bg-red-100', '!border-red-300');
+      showToast('🎤 請開始說話交代行程調整...');
+      voiceRec.onresult = (ev) => {
+        const text = ev.results?.[0]?.[0]?.transcript || '';
+        const inp = document.getElementById('aiAssistantInput');
+        if (inp && text) {
+          inp.value = text;
+          inp.focus();
+        }
+      };
+      voiceRec.onerror = () => {
+        showToast('語音辨識未成功，請再試一次', true);
+      };
+      voiceRec.onend = () => {
+        voiceRec = null;
+        btn?.classList.remove('!bg-red-100', '!border-red-300');
+      };
+      voiceRec.start();
     });
 
     // Admin Announcement Target Scope Toggle & Select All

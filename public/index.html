@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205d" />
+  <link rel="stylesheet" href="/styles.css?v=20261205e" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
@@ -134,6 +134,10 @@
           <span id="headerUserRoleIcon">👑</span>
           <span id="headerUserName" class="max-w-[90px] truncate">管理者</span>
         </div>
+        <button id="btnOpenAiAssistant" type="button" title="AI 行程執行助理（用說的直接幫你修改行程、調整住宿、排景點）" class="admin-only relative btn-glass-gold h-9 px-2.5 rounded-xl text-xs">
+          <i data-icon="bot" data-icon-class="w-3.5 h-3.5"></i><span class="hidden xs:inline sm:inline">AI 助理</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        </button>
         <button id="btnOpenSpotlight" type="button" title="超級旅神快捷中樞（GPS／拍照翻譯／回飯店司機卡／找超商置物櫃）" class="btn-spotlight-glow h-9 px-3 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5">
           <i data-icon="zap" data-icon-class="w-3.5 h-3.5"></i><span class="hidden xs:inline sm:inline">快捷</span>
         </button>
@@ -495,9 +499,14 @@
               <h3 class="text-base sm:text-lg font-extrabold mt-0.5">您的 24H 日本隨身行動助理兼導遊</h3>
               <p id="conciergeContextLabel" class="text-xs text-slate-300 mt-0.5">已同步您 12 天行程與當日景點，問交通、美食、雪地備案或行程健檢都行</p>
             </div>
-            <button id="btnClearChat" type="button" class="btn-glass-dark px-3 py-1.5 rounded-xl text-xs">
-              <i data-icon="trash" data-icon-class="w-3.5 h-3.5"></i><span>清除對話</span>
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button id="btnOpenAiAssistantFromGuide" type="button" class="admin-only btn-gold px-3 py-1.5 rounded-xl text-xs">
+                <i data-icon="sparkles" data-icon-class="w-3.5 h-3.5"></i><span>開啟 AI 執行助理（直接改行程）</span>
+              </button>
+              <button id="btnClearChat" type="button" class="btn-glass-dark px-3 py-1.5 rounded-xl text-xs">
+                <i data-icon="trash" data-icon-class="w-3.5 h-3.5"></i><span>清除對話</span>
+              </button>
+            </div>
           </div>
 
           <!-- Quick Prompt Chips -->
@@ -1544,6 +1553,59 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 14: AI 私人行程執行助理（自然語言直接調整行程／住宿／時間／航班） ==================== -->
+  <div id="aiAssistantSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-xl">
+      <div class="indigo-hero text-white px-5 py-4 flex items-center justify-between gap-2 border-b border-[#c59b4e]/40">
+        <div class="min-w-0">
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>AI EXECUTIVE ASSISTANT · 可直接執行行程調整</span>
+          </div>
+          <h3 class="text-base font-extrabold mt-0.5 truncate">✨ 你的 AI 私人行程總管助理</h3>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnClearAiAssistant" type="button" title="清除對話紀錄" class="btn-glass-dark w-8 h-8 rounded-full text-slate-200">
+            <i data-icon="trash" data-icon-class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btnCloseAiAssistant" type="button" class="btn-close-circle" aria-label="關閉">
+            <i data-icon="x" data-icon-class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Example Command Chips -->
+      <div class="px-4 py-2.5 bg-[#f9f8f4] border-b border-slate-100 space-y-1.5">
+        <div class="text-[10.5px] font-bold text-slate-500">💬 點一下試試，或直接輸入／語音交代任何修改：</div>
+        <div id="aiAssistantQuickChips" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button type="button" data-ai-cmd="1/2 當天已經回到台灣了，不會有住宿資訊，幫我拿掉" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🏨 1/2 回台灣拿掉住宿</button>
+          <button type="button" data-ai-cmd="幫我把 Day 4 的出發時間改成 08:30，晚上上限改到 22:00" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">⏰ 改 Day 4 出發時間</button>
+          <button type="button" data-ai-cmd="幫我把目前這天的行程順路重排" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🔄 順路重排今天</button>
+          <button type="button" data-ai-cmd="在打包清單新增一個：防滑簡易冰爪" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🎒 打包清單加冰爪</button>
+        </div>
+      </div>
+
+      <!-- Chat Messages -->
+      <div id="aiAssistantMessages" class="p-4 space-y-3 min-h-[280px] max-h-[54vh] overflow-y-auto thin-scroll bg-[#f6f5f0] flex-1"></div>
+
+      <!-- Command Input Bar -->
+      <form id="aiAssistantForm" class="p-3 bg-white border-t border-slate-100 flex items-center gap-2">
+        <button id="btnAiAssistantVoice" type="button" title="語音輸入指令（中文）" class="btn-soft w-10 h-10 rounded-xl shrink-0">
+          <i data-icon="mic" data-icon-class="w-4 h-4 text-[#a87e34]"></i>
+        </button>
+        <input
+          id="aiAssistantInput"
+          type="text"
+          placeholder="跟她說：例如「1/2 回台灣拿掉住宿」「把〇〇移到 Day 5 晚上7點」..."
+          class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs sm:text-sm font-medium text-[#141c2b] focus:outline-none focus:border-[#c59b4e] focus:bg-white"
+        />
+        <button id="btnSendAiAssistant" type="submit" class="btn-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm whitespace-nowrap">
+          <i data-icon="send" data-icon-class="w-3.5 h-3.5"></i><span>執行</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== FLOATING WINTER MUSIC DRAWER (Hidden by default on mobile to keep screen clean) ==================== -->
   <div id="musicDrawer" class="music-drawer rounded-2xl hidden">
     <audio id="bgAudioPlayer" preload="metadata"></audio>
@@ -1588,10 +1650,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205d"></script>
-  <script src="/guide-data.js?v=20261205d"></script>
-  <script src="/travel-book.js?v=20261205d"></script>
-  <script src="/copilot.js?v=20261205d"></script>
-  <script src="/app.js?v=20261205d"></script>
+  <script src="/icons.js?v=20261205e"></script>
+  <script src="/guide-data.js?v=20261205e"></script>
+  <script src="/travel-book.js?v=20261205e"></script>
+  <script src="/copilot.js?v=20261205e"></script>
+  <script src="/app.js?v=20261205e"></script>
 </body>
 </html>

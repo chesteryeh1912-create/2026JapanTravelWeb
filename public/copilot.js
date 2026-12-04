@@ -542,11 +542,15 @@
     if (!bridge) return;
     const state = bridge.getState();
     const activeDay = state.days.find((d) => d.id === state.ui.activeDayId) || state.days[0];
+    if (activeDay?.noHotel) {
+      bridge.showToast(`D${activeDay.dayNum}（${activeDay.shortDate}）已標記為無住宿（例如返程日）`, true);
+      return;
+    }
     const hotels = state.tripMeta?.hotels || [];
     const matchedHotel =
       hotels.find((h) => activeDay?.date && h.checkInDate && h.checkOutDate && activeDay.date >= h.checkInDate && activeDay.date < h.checkOutDate) ||
-      hotels.find((h) => activeDay && (h.city.includes(activeDay.city) || activeDay.city.includes(h.city))) ||
-      hotels[0];
+      hotels.find((h) => !h.checkInDate && !h.checkOutDate && activeDay && ((h.city || '').includes(activeDay.city) || activeDay.city.includes(h.city || ''))) ||
+      null;
 
     if (!matchedHotel) {
       bridge.showToast('請先在「導遊 → 票券／飯店」填入您的住宿飯店資訊', true);

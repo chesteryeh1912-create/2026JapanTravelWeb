@@ -24,7 +24,8 @@ const {
   analyzeImageWithGemini,
   parseHotelBookingWithGemini,
   parseUniversalBookingWithGemini,
-  enrichSpotWithGemini
+  enrichSpotWithGemini,
+  runAssistantCommandWithGemini
 } = require('./src/gemini');
 const {
   getPushStatus,
@@ -1061,6 +1062,466 @@ app.post('/api/concierge/vision', requireAuth, async (req, res) => {
       city: activeDay?.city || '日本'
     });
     return res.status(result.ok ? 200 : 503).json(result);
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Admin AI Executive Assistant (Natural Language -> Live Itinerary Mutations + 1-Tap Undo!)
+// ---------------------------------------------------------------------------
+const assistantUndoStore = new Map();
+
+function formatNightsLabelServer(ci, co, fallback = '') {
+  if (ci && co) {
+    const d1 = Date.parse(`${ci}T00:00:00Z`);
+    const d2 = Date.parse(`${co}T00:00:00Z`);
+    const s1 = ci.slice(5).replace('-', '/');
+    const s2 = co.slice(5).replace('-', '/');
+    if (Number.isFinite(d1) && Number.isFinite(d2) && d2 > d1) {
+      return `${s1}–${s2}（${Math.round((d2 - d1) / 86400000)} 晚）`;
+    }
+    return `${s1}–${s2}`;
+  }
+  return fallback || '待確認日期';
+}
+
+function haversineKmServer(aLat, aLng, bLat, bLng) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function findSpotInState(state, spotId, spotTitle) {
+  if (spotId) {
+    const byId = (state.items || []).find((i) => i.id === spotId);
+    if (byId) return byId;
+  }
+  const q = String(spotTitle || '').trim().toLowerCase();
+  if (!q) return null;
+  return (
+    (state.items || []).find((i) => String(i.title || '').toLowerCase() === q) ||
+    (state.items || []).find((i) => String(i.title || '').toLowerCase().includes(q)) ||
+    null
+  );
+}
+
+async function executeAssistantActions(state, actions = []) {
+  const logs = [];
+  const toMin = (t) => {
+    if (!t || !String(t).includes(':')) return 9999;
+    const [hh, mm] = String(t).split(':').map(Number);
+    return (hh || 0) * 60 + (mm || 0);
+  };
+
+  for (const act of actions) {
+    if (!act || typeof act !== 'object') continue;
+    const type = String(act.type || '').trim();
+
+    if (type === 'set_day_settings') {
+      const day = (state.days || []).find((d) => d.id === act.dayId || d.date === act.date);
+      if (!day) continue;
+      const changes = [];
+      if (typeof act.noHotel === 'boolean') {
+        day.noHotel = act.noHotel;
+        changes.push(act.noHotel ? '取消當日住宿顯示' : '恢復當日住宿顯示');
+        if (act.noHotel) {
+          // Also remove any hotel check-in spot scheduled on that day
+          const beforeLen = (day.spots || []).length;
+          const removedIds = new Set();
+          day.spots = (day.spots || []).filter((sp) => {
+            const isHotelSpot = sp.bookingType === 'hotel' || sp.hotelId || /^🏨\s*入住/.test(sp.title || '');
+            if (isHotelSpot) removedIds.add(sp.id);
+            return !isHotelSpot;
+          });
+          if (day.spots.length !== beforeLen) {
+            state.items = (state.items || []).filter((i) => !removedIds.has(i.id));
+            changes.push('並移除當日飯店入住站點');
+          }
+        }
+      }
+      if (act.startTime && /^\d{1,2}:\d{2}$/.test(act.startTime)) {
+        day.startTime = act.startTime.padStart(5, '0');
+        changes.push(`出發改為 ${day.startTime}`);
+      }
+      if (act.endTime && /^\d{1,2}:\d{2}$/.test(act.endTime)) {
+        day.endTime = act.endTime.padStart(5, '0');
+        changes.push(`上限改為 ${day.endTime}`);
+      }
+      if (act.city && String(act.city).trim()) {
+        day.city = String(act.city).trim();
+        changes.push(`城市改為 ${day.city}`);
+      }
+      if (act.subLabel && String(act.subLabel).trim()) {
+        day.subLabel = String(act.subLabel).trim();
+        day.label = `Day ${day.dayNum} · ${day.shortDate} ${day.subLabel}`;
+        changes.push(`標題改為 ${day.subLabel}`);
+      }
+      if (changes.length > 0) logs.push(`Day ${day.dayNum}（${day.shortDate}）：${changes.join('、')}`);
+    } else if (type === 'remove_hotel') {
+      const hotels = Array.isArray(state.tripMeta?.hotels) ? [...state.tripMeta.hotels] : [];
+      const nextHotels = [];
+      let affected = 0;
+      for (const h of hotels) {
+        const idMatch = act.hotelId && h.id === act.hotelId;
+        const nameMatch = act.matchName && String(h.name || '').toLowerCase().includes(String(act.matchName).toLowerCase());
+        const cityMatch = act.matchCity && String(h.city || '').includes(String(act.matchCity));
+        if (idMatch || nameMatch || (!act.matchDate && cityMatch)) {
+          affected += 1;
+          logs.push(`已移除住宿「${h.name}」`);
+          continue;
+        }
+        if (act.matchDate) {
+          const md = String(act.matchDate).trim();
+          if (h.checkInDate === md) {
+            affected += 1;
+            logs.push(`已移除 ${md} 入住的「${h.name}」`);
+            continue;
+          }
+          if (h.checkInDate && h.checkOutDate && md >= h.checkInDate && md < h.checkOutDate) {
+            // Trim checkOutDate to matchDate so that night no longer has a hotel!
+            h.checkOutDate = md;
+            h.dates = formatNightsLabelServer(h.checkInDate, h.checkOutDate, h.dates);
+            affected += 1;
+            logs.push(`已將「${h.name}」退房日調整為 ${md}（${h.dates}）`);
+          }
+        }
+        nextHotels.push(h);
+      }
+      state.tripMeta.hotels = nextHotels;
+      if (affected === 0 && act.matchDate) {
+        const d = (state.days || []).find((x) => x.date === act.matchDate);
+        if (d) d.noHotel = true;
+      }
+    } else if (type === 'upsert_hotel') {
+      const hotels = Array.isArray(state.tripMeta?.hotels) ? [...state.tripMeta.hotels] : [];
+      const idx = hotels.findIndex(
+        (h) =>
+          (act.hotelId && h.id === act.hotelId) ||
+          (act.matchName && String(h.name || '').toLowerCase().includes(String(act.matchName).toLowerCase())) ||
+          (act.name && String(h.name || '').toLowerCase() === String(act.name).toLowerCase())
+      );
+      if (idx >= 0) {
+        const cur = hotels[idx];
+        const next = {
+          ...cur,
+          ...(act.name ? { name: String(act.name).trim() } : {}),
+          ...(act.city ? { city: String(act.city).trim() } : {}),
+          ...(act.checkInDate ? { checkInDate: String(act.checkInDate).trim() } : {}),
+          ...(act.checkOutDate ? { checkOutDate: String(act.checkOutDate).trim() } : {}),
+          ...(act.address !== undefined ? { address: String(act.address).trim() } : {}),
+          ...(act.phone !== undefined ? { phone: String(act.phone).trim() } : {}),
+          ...(act.bookingRef !== undefined ? { bookingRef: String(act.bookingRef).trim() } : {}),
+          ...(act.roomType !== undefined ? { roomType: String(act.roomType).trim() } : {}),
+          ...(act.checkIn ? { checkIn: String(act.checkIn).trim() } : {}),
+          ...(act.checkOut ? { checkOut: String(act.checkOut).trim() } : {}),
+          ...(act.platform !== undefined ? { platform: String(act.platform).trim() } : {}),
+          ...(act.note !== undefined ? { note: String(act.note).trim() } : {})
+        };
+        next.dates = formatNightsLabelServer(next.checkInDate, next.checkOutDate, next.dates);
+        hotels[idx] = next;
+        logs.push(`已更新住宿「${next.name}」（${next.dates}）`);
+      } else if (act.name) {
+        const ci = String(act.checkInDate || '').trim();
+        const co = String(act.checkOutDate || '').trim();
+        const created = {
+          id: createUuid('htl'),
+          city: String(act.city || '東京').trim(),
+          checkInDate: ci,
+          checkOutDate: co,
+          dates: formatNightsLabelServer(ci, co, '待確認日期'),
+          name: String(act.name).trim(),
+          address: String(act.address || '').trim(),
+          phone: String(act.phone || '').trim(),
+          bookingRef: String(act.bookingRef || '').trim(),
+          roomType: String(act.roomType || '').trim(),
+          checkIn: String(act.checkIn || '15:00').trim(),
+          checkOut: String(act.checkOut || '11:00').trim(),
+          platform: String(act.platform || '').trim(),
+          note: String(act.note || '').trim()
+        };
+        hotels.push(created);
+        logs.push(`已新增住宿「${created.name}」（${created.dates}）`);
+      }
+      hotels.sort((a, b) => String(a.checkInDate || '9999').localeCompare(String(b.checkInDate || '9999')));
+      state.tripMeta.hotels = hotels;
+    } else if (type === 'add_spot' && act.title) {
+      const targetDay = act.dayId ? (state.days || []).find((d) => d.id === act.dayId || d.date === act.dayId) : null;
+      const city = String(act.city || targetDay?.city || '東京').trim();
+      const center = getCityCenter(city);
+      let lat = Number.isFinite(Number(act.lat)) ? Number(act.lat) : center.lat;
+      let lng = Number.isFinite(Number(act.lng)) ? Number(act.lng) : center.lng;
+      if (Math.abs(lat - center.lat) < 0.0005 && Math.abs(lng - center.lng) < 0.0005) {
+        const geo = await geocodeBestEffort(`${act.title} ${act.address || city} Japan`, lat, lng);
+        lat = geo.lat;
+        lng = geo.lng;
+      }
+      const cTime = act.customStartTime && /^\d{1,2}:\d{2}$/.test(act.customStartTime) ? act.customStartTime.padStart(5, '0') : '';
+      const newSpot = {
+        id: createUuid('aispot'),
+        status: targetDay ? 'scheduled' : 'want',
+        ...(targetDay ? { scheduledDayId: targetDay.id } : {}),
+        title: String(act.title).trim(),
+        city,
+        area: String(act.area || `${city}・市區`).trim(),
+        address: String(act.address || city).trim(),
+        category: act.category || '必訪景點',
+        duration: Number(act.duration) > 0 ? Number(act.duration) : 1.5,
+        bestTime: cTime ? (toMin(cTime) < 720 ? '上午' : toMin(cTime) < 990 ? '下午' : toMin(cTime) < 1140 ? '傍晚' : '晚上') : '下午',
+        openHours: String(act.openHours || '請依現場或官網公告為主').trim(),
+        transitTip: String(act.transitTip || '建議搭乘大眾運輸或步行前往').trim(),
+        tips: Array.isArray(act.tips) && act.tips.length > 0 ? act.tips.map(String) : ['由 AI 助理加入行程'],
+        trivia: String(act.trivia || '').trim(),
+        note: String(act.note || 'AI 行程助理精選推薦').trim(),
+        estimatedCostJpy: Math.max(0, Math.round(Number(act.estimatedCostJpy) || 0)),
+        bookingRef: String(act.bookingRef || '').trim(),
+        userMemo: String(act.userMemo || '').trim(),
+        lat,
+        lng,
+        customStartTime: cTime,
+        source: 'AI 行程助理新增',
+        reelUrl: '',
+        createdAt: new Date().toISOString()
+      };
+      if (targetDay) {
+        const newMin = toMin(cTime);
+        let insertIdx = targetDay.spots.length;
+        if (newMin < 9999) {
+          const idx = targetDay.spots.findIndex((sp) => toMin(sp.customStartTime) > newMin);
+          if (idx >= 0) insertIdx = idx;
+        }
+        targetDay.spots.splice(insertIdx, 0, newSpot);
+        logs.push(`已新增「${newSpot.title}」至 Day ${targetDay.dayNum}${cTime ? ` ${cTime}` : ''}`);
+      } else {
+        logs.push(`已新增「${newSpot.title}」至靈感箱`);
+      }
+      state.items.unshift({ ...newSpot });
+    } else if (type === 'move_spot') {
+      const spot = findSpotInState(state, act.spotId, act.spotTitle);
+      const targetDay = (state.days || []).find((d) => d.id === act.targetDayId || d.date === act.targetDayId);
+      if (!spot || !targetDay) continue;
+      (state.days || []).forEach((d) => {
+        d.spots = (d.spots || []).filter((s) => s.id !== spot.id);
+      });
+      if (act.customStartTime && /^\d{1,2}:\d{2}$/.test(act.customStartTime)) {
+        spot.customStartTime = act.customStartTime.padStart(5, '0');
+      }
+      spot.status = 'scheduled';
+      spot.scheduledDayId = targetDay.id;
+      const copy = { ...spot };
+      const newMin = toMin(copy.customStartTime);
+      let insertIdx = targetDay.spots.length;
+      if (newMin < 9999) {
+        const idx = targetDay.spots.findIndex((sp) => toMin(sp.customStartTime) > newMin);
+        if (idx >= 0) insertIdx = idx;
+      }
+      targetDay.spots.splice(insertIdx, 0, copy);
+      logs.push(`已將「${spot.title}」移至 Day ${targetDay.dayNum}${copy.customStartTime ? ` ${copy.customStartTime}` : ''}`);
+    } else if (type === 'update_spot' && act.patch && typeof act.patch === 'object') {
+      const spot = findSpotInState(state, act.spotId, act.spotTitle);
+      if (!spot) continue;
+      const allowed = ['title', 'duration', 'customStartTime', 'address', 'transitTip', 'openHours', 'estimatedCostJpy', 'bookingRef', 'userMemo', 'note', 'tips', 'trivia', 'visited'];
+      const applyPatch = (obj) => {
+        if (!obj) return;
+        for (const k of allowed) {
+          if (act.patch[k] !== undefined && act.patch[k] !== null) {
+            obj[k] = act.patch[k];
+          }
+        }
+      };
+      applyPatch(spot);
+      (state.days || []).forEach((d) => applyPatch((d.spots || []).find((s) => s.id === spot.id)));
+      logs.push(`已更新景點「${spot.title}」的資訊`);
+    } else if (type === 'unschedule_spot') {
+      const spot = findSpotInState(state, act.spotId, act.spotTitle);
+      if (!spot) continue;
+      (state.days || []).forEach((d) => {
+        d.spots = (d.spots || []).filter((s) => s.id !== spot.id);
+      });
+      spot.status = 'want';
+      delete spot.scheduledDayId;
+      spot.customStartTime = '';
+      logs.push(`已將「${spot.title}」移回靈感箱`);
+    } else if (type === 'delete_spot') {
+      const spot = findSpotInState(state, act.spotId, act.spotTitle);
+      if (!spot) continue;
+      state.items = (state.items || []).filter((i) => i.id !== spot.id);
+      (state.days || []).forEach((d) => {
+        d.spots = (d.spots || []).filter((s) => s.id !== spot.id);
+      });
+      logs.push(`已刪除「${spot.title}」`);
+    } else if (type === 'update_flight') {
+      const flights = Array.isArray(state.tripMeta?.flights) ? [...state.tripMeta.flights] : [];
+      const dir = act.direction === '回程' ? '回程' : '去程';
+      const idx = flights.findIndex((f) => f.direction === dir);
+      const base = idx >= 0 ? flights[idx] : { id: createUuid('flt'), direction: dir, date: '', code: '', route: '', time: '', note: '' };
+      const updated = {
+        ...base,
+        ...(act.date ? { date: String(act.date).trim() } : {}),
+        ...(act.code ? { code: String(act.code).trim() } : {}),
+        ...(act.route ? { route: String(act.route).trim() } : {}),
+        ...(act.time ? { time: String(act.time).trim() } : {}),
+        ...(act.note !== undefined ? { note: String(act.note).trim() } : {})
+      };
+      if (idx >= 0) flights[idx] = updated;
+      else flights.push(updated);
+      state.tripMeta.flights = flights;
+      logs.push(`已更新${dir}航班：${updated.code}（${updated.time}）`);
+    } else if (type === 'add_pass' && act.name) {
+      state.tripMeta.passes = [
+        { id: createUuid('pass'), name: String(act.name).trim(), detail: String(act.detail || '').trim() },
+        ...(state.tripMeta.passes || [])
+      ];
+      logs.push(`已新增票券「${act.name}」`);
+    } else if (type === 'remove_pass' && act.matchName) {
+      const q = String(act.matchName).toLowerCase();
+      const before = (state.tripMeta.passes || []).length;
+      state.tripMeta.passes = (state.tripMeta.passes || []).filter((p) => !String(p.name || '').toLowerCase().includes(q));
+      if (state.tripMeta.passes.length !== before) logs.push(`已移除票券「${act.matchName}」`);
+    } else if (type === 'add_expense' && act.title && Number(act.amountJpy) > 0) {
+      state.expenses = [
+        {
+          id: createUuid('exp'),
+          dayId: act.dayId || 'day-1',
+          category: act.category || '餐飲',
+          title: String(act.title).trim(),
+          amountJpy: Math.round(Number(act.amountJpy)),
+          createdAt: new Date().toISOString()
+        },
+        ...(state.expenses || [])
+      ];
+      logs.push(`已記帳：${act.title} ¥${Math.round(Number(act.amountJpy)).toLocaleString('zh-TW')}`);
+    } else if (type === 'add_checklist' && act.text) {
+      state.checklist = [
+        { id: createUuid('chk'), category: act.category || '隨身備品', text: String(act.text).trim(), checked: false },
+        ...(state.checklist || [])
+      ];
+      logs.push(`已新增打包清單：「${act.text}」`);
+    } else if (type === 'remove_checklist' && act.matchText) {
+      const q = String(act.matchText).toLowerCase();
+      const before = (state.checklist || []).length;
+      state.checklist = (state.checklist || []).filter((c) => !String(c.text || '').toLowerCase().includes(q));
+      if (state.checklist.length !== before) logs.push(`已移除打包項目「${act.matchText}」`);
+    } else if (type === 'optimize_day_route') {
+      const day = (state.days || []).find((d) => d.id === act.dayId);
+      if (day && Array.isArray(day.spots) && day.spots.length > 2) {
+        const locked = day.spots.filter((s) => Boolean(s.customStartTime)).sort((a, b) => toMin(a.customStartTime) - toMin(b.customStartTime));
+        const free = day.spots.filter((s) => !s.customStartTime);
+        const orderedFree = [];
+        let curLat = day.lat;
+        let curLng = day.lng;
+        const pool = [...free];
+        while (pool.length > 0) {
+          let bestIdx = 0;
+          let bestD = Infinity;
+          pool.forEach((s, i) => {
+            const d = haversineKmServer(curLat, curLng, Number(s.lat) || day.lat, Number(s.lng) || day.lng);
+            if (d < bestD) {
+              bestD = d;
+              bestIdx = i;
+            }
+          });
+          const [picked] = pool.splice(bestIdx, 1);
+          orderedFree.push(picked);
+          curLat = Number(picked.lat) || curLat;
+          curLng = Number(picked.lng) || curLng;
+        }
+        day.spots = [...locked, ...orderedFree];
+        logs.push(`已將 Day ${day.dayNum} 景點順路最佳化重排`);
+      }
+    } else if (type === 'update_trip_meta') {
+      if (act.title) state.tripMeta.title = String(act.title).trim();
+      if (act.subtitle) state.tripMeta.subtitle = String(act.subtitle).trim();
+      if (act.travelers) state.tripMeta.travelers = String(act.travelers).trim();
+      if (Number(act.currencyRate) > 0) state.tripMeta.currencyRate = Number(act.currencyRate);
+      logs.push('已更新旅程基本資訊');
+    }
+  }
+
+  return logs;
+}
+
+app.post('/api/admin/assistant/command', requireAdmin, async (req, res) => {
+  try {
+    const message = String(req.body?.message || '').trim();
+    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+    const activeDayId = String(req.body?.activeDayId || 'day-1');
+    if (!message) {
+      return res.status(400).json({ ok: false, error: '請輸入想請 AI 助理執行的指令' });
+    }
+
+    const state = loadState();
+    const aiRes = await runAssistantCommandWithGemini({ message, history, state, activeDayId });
+    if (!aiRes.ok) {
+      return res.status(503).json({ ok: false, error: aiRes.error || 'AI 助理暫時忙碌' });
+    }
+
+    let executedLogs = [];
+    let undoId = '';
+    if (Array.isArray(aiRes.actions) && aiRes.actions.length > 0) {
+      // Save pre-mutation snapshot for 1-tap Undo!
+      undoId = createUuid('undo');
+      assistantUndoStore.set(undoId, {
+        items: JSON.parse(JSON.stringify(state.items || [])),
+        days: JSON.parse(JSON.stringify(state.days || [])),
+        tripMeta: JSON.parse(JSON.stringify(state.tripMeta || {})),
+        checklist: JSON.parse(JSON.stringify(state.checklist || [])),
+        expenses: JSON.parse(JSON.stringify(state.expenses || []))
+      });
+      if (assistantUndoStore.size > 20) {
+        const oldestKey = assistantUndoStore.keys().next().value;
+        assistantUndoStore.delete(oldestKey);
+      }
+
+      executedLogs = await executeAssistantActions(state, aiRes.actions);
+      if (executedLogs.length > 0) {
+        saveState(state);
+        await syncCloudNow();
+      } else {
+        assistantUndoStore.delete(undoId);
+        undoId = '';
+      }
+    }
+
+    return res.json({
+      ok: true,
+      reply: aiRes.reply,
+      executedLogs,
+      undoId,
+      modelUsed: aiRes.modelUsed,
+      state: sanitizeStateForClient(loadState(), req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/assistant/undo', requireAdmin, async (req, res) => {
+  try {
+    const undoId = String(req.body?.undoId || '').trim();
+    const snap = assistantUndoStore.get(undoId);
+    if (!snap) {
+      return res.status(404).json({ ok: false, error: '找不到可復原的紀錄（可能已過期或已復原）' });
+    }
+    const state = loadState();
+    state.items = snap.items;
+    state.days = snap.days;
+    state.tripMeta = snap.tripMeta;
+    state.checklist = snap.checklist;
+    state.expenses = snap.expenses;
+    assistantUndoStore.delete(undoId);
+    saveState(state);
+    await syncCloudNow();
+
+    return res.json({
+      ok: true,
+      state: sanitizeStateForClient(loadState(), req.user)
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }

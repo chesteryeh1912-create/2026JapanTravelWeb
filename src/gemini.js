@@ -1182,6 +1182,242 @@ async function enrichSpotWithGemini({ title = '', city = '東京', address = '',
   return { ok: false, error: 'AI 攻略補全目前繁忙，已保留您的原始行程內容' };
 }
 
+function buildAssistantStateContext(state, activeDayId = '') {
+  const daysSummary = (state?.days || []).map((d) => ({
+    id: d.id,
+    dayNum: d.dayNum,
+    date: d.date,
+    city: d.city,
+    subLabel: d.subLabel,
+    startTime: d.startTime,
+    endTime: d.endTime,
+    noHotel: Boolean(d.noHotel),
+    spots: (d.spots || []).map((s) => ({
+      id: s.id,
+      title: s.title,
+      customStartTime: s.customStartTime || '',
+      duration: s.duration,
+      visited: Boolean(s.visited),
+      bookingRef: s.bookingRef || ''
+    }))
+  }));
+
+  const inboxSpots = (state?.items || [])
+    .filter((i) => i.status === 'want')
+    .slice(0, 40)
+    .map((s) => ({ id: s.id, title: s.title, city: s.city, duration: s.duration }));
+
+  const hotels = (state?.tripMeta?.hotels || []).map((h) => ({
+    id: h.id,
+    name: h.name,
+    city: h.city,
+    checkInDate: h.checkInDate || '',
+    checkOutDate: h.checkOutDate || '',
+    dates: h.dates || '',
+    roomType: h.roomType || '',
+    bookingRef: h.bookingRef || '',
+    note: h.note || ''
+  }));
+
+  return JSON.stringify(
+    {
+      activeDayId: activeDayId || 'day-1',
+      tripMeta: {
+        title: state?.tripMeta?.title || '',
+        subtitle: state?.tripMeta?.subtitle || '',
+        travelers: state?.tripMeta?.travelers || '',
+        flights: state?.tripMeta?.flights || [],
+        hotels,
+        passes: state?.tripMeta?.passes || []
+      },
+      days: daysSummary,
+      inboxWantSpots: inboxSpots,
+      checklistCount: (state?.checklist || []).length,
+      expensesCount: (state?.expenses || []).length
+    },
+    null,
+    2
+  );
+}
+
+function parseLocalAssistantFallback(message = '', state = {}, activeDayId = 'day-1') {
+  const msg = String(message || '').trim();
+  const actions = [];
+  const days = Array.isArray(state?.days) ? state.days : [];
+
+  // Helper: find day mentioned by "1/2", "12/25", "Day 12", "D12", or "2027-01-02"
+  const findMentionedDay = () => {
+    const isoMatch = msg.match(/20\d{2}-\d{2}-\d{2}/);
+    if (isoMatch) return days.find((d) => d.date === isoMatch[0]);
+    const dayNumMatch = msg.match(/(?:Day|D|第)\s*(\d{1,2})/i);
+    if (dayNumMatch) return days.find((d) => d.dayNum === Number(dayNumMatch[1]));
+    const mdMatch = msg.match(/(\d{1,2})\s*[/月.]\s*(\d{1,2})/);
+    if (mdMatch) {
+      const mm = String(Number(mdMatch[1])).padStart(2, '0');
+      const dd = String(Number(mdMatch[2])).padStart(2, '0');
+      return days.find((d) => d.date && d.date.endsWith(`-${mm}-${dd}`));
+    }
+    return days.find((d) => d.id === activeDayId) || days[0];
+  };
+
+  // Case 1: Remove / disable hotel on a specific day (e.g., "1/2 當天已經回到台灣了不會有住宿資訊，幫我拿掉")
+  if (/(住宿|飯店|旅館)/.test(msg) && /(拿掉|移除|刪除|不要|不會有|沒有|取消|無住宿|回台灣)/.test(msg)) {
+    const targetDay = findMentionedDay();
+    if (targetDay) {
+      actions.push({ type: 'set_day_settings', dayId: targetDay.id, noHotel: true });
+      actions.push({ type: 'remove_hotel', matchDate: targetDay.date });
+      return {
+        ok: true,
+        reply: `沒問題！已幫你把 **Day ${targetDay.dayNum}（${targetDay.shortDate}）** 標記為「當日無住宿」，並同步調整或移除該日對應的住宿顯示囉 ✨`,
+        actions,
+        modelUsed: 'local-assistant-demo'
+      };
+    }
+  }
+
+  // Case 2: Change day start/end time
+  if (/(出發|開始|上限|結束)/.test(msg) && /\d{1,2}:\d{2}/.test(msg)) {
+    const targetDay = findMentionedDay();
+    const times = msg.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/g) || [];
+    if (targetDay && times.length > 0) {
+      const act = { type: 'set_day_settings', dayId: targetDay.id };
+      if (/出發|開始/.test(msg)) act.startTime = times[0].padStart(5, '0');
+      if (/上限|結束/.test(msg)) act.endTime = (times[1] || times[0]).padStart(5, '0');
+      actions.push(act);
+      return {
+        ok: true,
+        reply: `好的！已幫你調整 **Day ${targetDay.dayNum}（${targetDay.shortDate}）** 的時間設定。`,
+        actions,
+        modelUsed: 'local-assistant-demo'
+      };
+    }
+  }
+
+  // Case 3: Add checklist item
+  if (/(打包|清單|記得帶)/.test(msg) && /(加|新增|補)/.test(msg)) {
+    const cleaned = msg.replace(/.*?(加一個|新增一個|加上|新增|補上|記得帶)[：:\s]*/i, '').trim() || '旅行必備小物';
+    actions.push({ type: 'add_checklist', category: '隨身備品', text: cleaned });
+    return {
+      ok: true,
+      reply: `沒問題！已把「**${cleaned}**」加入你的冬日打包清單囉 🎒`,
+      actions,
+      modelUsed: 'local-assistant-demo'
+    };
+  }
+
+  return {
+    ok: true,
+    reply: '我收到你的訊息了！目前伺服器處於本地示範模式（未設定 GEMINI_API_KEY），連上 Gemini API 後我可以直接聽懂任何自然語言並幫你修改行程、調整住宿、排景點、更新航班與記帳喔！',
+    actions: [],
+    modelUsed: 'local-assistant-demo'
+  };
+}
+
+async function runAssistantCommandWithGemini({ message = '', history = [], state = {}, activeDayId = 'day-1' }) {
+  const cleanMsg = String(message || '').trim();
+  if (!cleanMsg) return { ok: false, error: '請輸入想請助理幫忙調整的內容' };
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return parseLocalAssistantFallback(cleanMsg, state, activeDayId);
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const stateJson = buildAssistantStateContext(state, activeDayId);
+  const recentHistory = Array.isArray(history)
+    ? history
+        .slice(-6)
+        .map((h) => `${h.role === 'user' ? '管理者' : 'AI 助理'}：${String(h.text || '').slice(0, 260)}`)
+        .join('\n')
+    : '';
+
+  const prompt = `你是「旅拾手帖」的專屬「AI 行程執行助理」（個性貼心、俐落、專業，像專屬日本旅遊秘書）。
+管理者會用自然口語交代你直接修改行程內的任何資訊（例如移除某天住宿、調整出發時間、增刪改景點、把靈感箱景點排進某天、修改航班、更新飯店、記帳、新增打包清單、順路重排等）。
+
+請仔細閱讀下方【目前完整行程資料 JSON】，判斷管理者的需求，並回傳純 JSON：
+{
+  "reply": "用親切俐落的繁體中文向管理者回報你做了什麼（或回答他的問題），可使用 **粗體** 與條列式",
+  "actions": [
+    // 若使用者只是純問問題不需要改資料，回傳空陣列 []
+    // 若需要修改行程，請從以下支援的標準 action 格式中組合 1 到多個動作：
+  ]
+}
+
+支援的 action 格式（務必嚴格遵守欄位名稱）：
+1. 修改某日設定（含取消某日住宿顯示、改出發/結束時間、改城市）：
+   { "type": "set_day_settings", "dayId": "day-12", "noHotel": true, "startTime": "09:00", "endTime": "21:00", "city": "東京", "subLabel": "東京→返台" }
+   （註：只需要填有變動的欄位！例如「1/2 當天已回台灣不會有住宿」→ 設 "dayId": "day-12", "noHotel": true，若該日時間軸剛好有飯店入住卡或住宿日期涵蓋到 1/2 也可一併發 remove_hotel / delete_spot！）
+2. 移除或縮短某住宿（如某天沒住宿、刪除某飯店）：
+   { "type": "remove_hotel", "hotelId": "可選", "matchName": "可選飯店名關鍵字", "matchDate": "可選 YYYY-MM-DD（若某飯店入住日為此日則刪除，若退房日晚於此日則縮短退房日到此日）", "matchCity": "可選城市" }
+3. 新增或更新住宿飯店：
+   { "type": "upsert_hotel", "hotelId": "可選", "matchName": "可選", "name": "飯店名稱", "city": "城市", "checkInDate": "YYYY-MM-DD", "checkOutDate": "YYYY-MM-DD", "address": "地址", "phone": "電話", "bookingRef": "編號", "roomType": "房型", "checkIn": "15:00", "checkOut": "11:00", "platform": "平台", "note": "備註" }
+4. 新增景點／行程（若給 dayId 則直接排進該日時間軸＋靈感箱；未給 dayId 則加入靈感箱，請主動補上交通、小密技 tips 與冷知識 trivia！）：
+   { "type": "add_spot", "dayId": "day-4（可選）", "title": "名稱", "city": "札幌", "area": "札幌・薄野", "address": "完整日文地址", "category": "必訪景點 | 美食咖啡 | 購物逛街 | 夜景體驗", "duration": 1.5, "customStartTime": "18:30（可選）", "openHours": "營業時間", "transitTip": "交通出口", "note": "一句話亮點", "tips": ["小密技1", "小密技2"], "trivia": "有趣冷知識或小故事", "estimatedCostJpy": 0, "bookingRef": "", "lat": 43.0558, "lng": 141.3516 }
+5. 移動／排入既有景點到指定日期或時段：
+   { "type": "move_spot", "spotId": "優先填 JSON 中的真實 id", "spotTitle": "備援標題關鍵字", "targetDayId": "day-5", "customStartTime": "19:00（可選）" }
+6. 修改既有景點欄位（名稱、時間、停留時長、預算、備註、預約編號、攻略、打卡狀態等）：
+   { "type": "update_spot", "spotId": "真實 id", "spotTitle": "備援關鍵字", "patch": { "title": "", "duration": 2, "customStartTime": "14:00", "estimatedCostJpy": 3000, "bookingRef": "", "userMemo": "", "visited": false } }
+7. 將景點移回靈感箱（取消排程但保留小卡）：
+   { "type": "unschedule_spot", "spotId": "真實 id", "spotTitle": "備援關鍵字" }
+8. 徹底刪除景點：
+   { "type": "delete_spot", "spotId": "真實 id", "spotTitle": "備援關鍵字", "dayId": "可選限定日期" }
+9. 更新去程或回程航班：
+   { "type": "update_flight", "direction": "去程 | 回程", "date": "YYYY-MM-DD", "code": "JX800", "route": "TPE → NRT", "time": "08:30 → 12:45", "note": "備註" }
+10. 新增或刪除交通票券／周遊券：
+    { "type": "add_pass", "name": "票券名稱", "detail": "詳細說明" }
+    { "type": "remove_pass", "matchName": "關鍵字" }
+11. 記一筆旅費支出：
+    { "type": "add_expense", "dayId": "day-4", "category": "餐飲 | 交通 | 購物 | 門票 | 住宿 | 其他", "title": "項目", "amountJpy": 3600 }
+12. 新增或移除打包清單項目：
+    { "type": "add_checklist", "category": "證件金錢 | 雪國穿搭 | 電子網路 | 票券預約 | 隨身備品", "text": "項目文字" }
+    { "type": "remove_checklist", "matchText": "關鍵字" }
+13. 某日行程順路重排：
+    { "type": "optimize_day_route", "dayId": "day-4" }
+14. 更新旅程標題／副標／匯率：
+    { "type": "update_trip_meta", "title": "", "subtitle": "", "travelers": "", "currencyRate": 0.21 }
+
+【目前完整行程資料 JSON】
+${stateJson}
+${recentHistory ? `\n【近期對話紀錄】\n${recentHistory}\n` : ''}
+【管理者最新指令】
+${cleanMsg}`;
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 2) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json', temperature: 0.25 }
+        });
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        const reply = String(parsed?.reply || '').trim() || '已完成您的指示！';
+        const actions = Array.isArray(parsed?.actions) ? parsed.actions : [];
+        return { ok: true, reply, actions, modelUsed: model };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 2) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return { ok: false, error: 'AI 助理目前繁忙，請稍後再試一次' };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
@@ -1191,5 +1427,6 @@ module.exports = {
   analyzeImageWithGemini,
   parseHotelBookingWithGemini,
   parseUniversalBookingWithGemini,
-  enrichSpotWithGemini
+  enrichSpotWithGemini,
+  runAssistantCommandWithGemini
 };
