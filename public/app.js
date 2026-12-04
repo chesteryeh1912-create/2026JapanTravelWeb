@@ -2553,9 +2553,11 @@
             <div class="text-xs font-black text-[#a87e34]">🏨 住宿飯店訂單總表（共 ${hotels.length} 筆）</div>
           </div>
           <div class="space-y-2.5">
-            ${hotels
-              .map(
-                (h) => `
+            ${
+              hotels.length > 0
+                ? hotels
+                    .map(
+                      (h) => `
                 <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 text-xs space-y-2 shadow-sm">
                   <div class="flex flex-wrap items-start justify-between gap-2">
                     <div class="min-w-0 flex-1 space-y-1">
@@ -2591,8 +2593,14 @@
                   </div>
                 </div>
               `
-              )
-              .join('')}
+                    )
+                    .join('')
+                : `<div class="p-6 rounded-2xl border-2 border-dashed border-slate-200 bg-[#f9f8f4] text-center space-y-1.5">
+                    <div class="text-2xl">🏨</div>
+                    <div class="text-xs font-black text-[#141c2b]">尚未建立住宿訂單</div>
+                    <p class="text-[11px] text-slate-500">${isAdmin() ? '點上方「📸 截圖訂單 AI 匯入」直接辨識訂房截圖，或點「✏️ 手動編輯」自行新增。' : '待管理者匯入訂房資訊後，這裡會自動顯示每晚飯店、地址與司機卡。'}</p>
+                  </div>`
+            }
           </div>
         </div>
 
@@ -3091,6 +3099,9 @@
   }
 
   function renderVaultHotelEditorRows(hotels) {
+    if (!Array.isArray(hotels) || hotels.length === 0) {
+      return `<div class="p-4 rounded-2xl border border-dashed border-slate-300 bg-[#f7f6f1] text-center text-xs text-slate-500">目前尚無住宿資料，請點右上角「<strong>＋ 新增一筆住宿</strong>」開始建立。</div>`;
+    }
     return hotels
       .map(
         (h, i) => `

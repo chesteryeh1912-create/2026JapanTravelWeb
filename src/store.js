@@ -222,104 +222,7 @@ function createDefaultTripMeta() {
         note: '退稅液體超過 100ml 需放託運行李，免稅封袋勿在離境前拆封'
       }
     ],
-    hotels: [
-      {
-        id: 'htl_1',
-        city: '東京・大宮',
-        checkInDate: '2026-12-22',
-        checkOutDate: '2026-12-24',
-        dates: '12/22–12/24（2 晚）',
-        name: '東京／大宮住宿（點擊編輯填入飯店名稱）',
-        address: '埼玉縣埼玉市大宮區／東京都（請更新實際飯店地址）',
-        phone: '',
-        roomType: '',
-        platform: '',
-        note: '',
-        checkIn: '15:00',
-        checkOut: '11:00',
-        bookingRef: ''
-      },
-      {
-        id: 'htl_2',
-        city: '越後湯澤',
-        checkInDate: '2026-12-24',
-        checkOutDate: '2026-12-25',
-        dates: '12/24–12/25（1 晚）',
-        name: '越後湯澤溫泉旅館（點擊編輯）',
-        address: '新潟縣南魚沼郡湯澤町',
-        phone: '',
-        roomType: '',
-        platform: '',
-        note: '',
-        checkIn: '15:00',
-        checkOut: '10:00',
-        bookingRef: ''
-      },
-      {
-        id: 'htl_3',
-        city: '札幌',
-        checkInDate: '2026-12-25',
-        checkOutDate: '2026-12-27',
-        dates: '12/25–12/27（2 晚）',
-        name: '札幌市區飯店（點擊編輯）',
-        address: '北海道札幌市中央區',
-        phone: '',
-        roomType: '',
-        platform: '',
-        note: '',
-        checkIn: '15:00',
-        checkOut: '11:00',
-        bookingRef: ''
-      },
-      {
-        id: 'htl_4',
-        city: '函館',
-        checkInDate: '2026-12-27',
-        checkOutDate: '2026-12-29',
-        dates: '12/27–12/29（2 晚）',
-        name: '函館港灣／車站飯店（點擊編輯）',
-        address: '北海道函館市',
-        phone: '',
-        roomType: '',
-        platform: '',
-        note: '',
-        checkIn: '15:00',
-        checkOut: '11:00',
-        bookingRef: ''
-      },
-      {
-        id: 'htl_5',
-        city: '青森',
-        checkInDate: '2026-12-29',
-        checkOutDate: '2026-12-30',
-        dates: '12/29–12/30（1 晚）',
-        name: '青森站周邊飯店（點擊編輯）',
-        address: '青森縣青森市',
-        phone: '',
-        roomType: '',
-        platform: '',
-        note: '',
-        checkIn: '15:00',
-        checkOut: '11:00',
-        bookingRef: ''
-      },
-      {
-        id: 'htl_6',
-        city: '東京',
-        checkInDate: '2026-12-30',
-        checkOutDate: '2027-01-02',
-        dates: '12/30–01/02（3 晚）',
-        name: '東京跨年住宿（點擊編輯）',
-        address: '東京都',
-        phone: '',
-        roomType: '',
-        platform: '',
-        note: '',
-        checkIn: '15:00',
-        checkOut: '11:00',
-        bookingRef: ''
-      }
-    ],
+    hotels: [],
     passes: [
       {
         id: 'pass_1',
@@ -352,15 +255,68 @@ function createDefaultChecklist() {
   ];
 }
 
+const DEMO_SPOT_IDS = new Set([
+  'spot_asakusa_01',
+  'spot_omiya_rail_02',
+  'spot_shibuya_sky_03',
+  'spot_marunouchi_04',
+  'spot_yuzawa_ponshukan_05',
+  'spot_sapporo_suage_06',
+  'spot_sapporo_odori_07',
+  'spot_hakodate_ropeway_08',
+  'spot_aomori_nokkedon_09',
+  'spot_pending_demo_10'
+]);
+
+const DEMO_WEBHOOK_IDS = new Set(['wh_demo_1', 'wh_demo_2']);
+
+function isDefaultPlaceholderHotel(hotel) {
+  if (!hotel || typeof hotel !== 'object') return false;
+  const name = String(hotel.name || '');
+  const hasRealBooking = Boolean(String(hotel.bookingRef || '').trim() || String(hotel.phone || '').trim() || String(hotel.roomType || '').trim());
+  if (hasRealBooking) return false;
+  return /點擊編輯/.test(name);
+}
+
+function stripDefaultPresets(state) {
+  let changed = false;
+  if (Array.isArray(state.items)) {
+    const before = state.items.length;
+    state.items = state.items.filter((i) => !DEMO_SPOT_IDS.has(i?.id));
+    if (state.items.length !== before) changed = true;
+  }
+  if (Array.isArray(state.days)) {
+    for (const day of state.days) {
+      if (Array.isArray(day.spots)) {
+        const before = day.spots.length;
+        day.spots = day.spots.filter((s) => !DEMO_SPOT_IDS.has(s?.id));
+        if (day.spots.length !== before) changed = true;
+      }
+    }
+  }
+  if (state.tripMeta && Array.isArray(state.tripMeta.hotels)) {
+    const before = state.tripMeta.hotels.length;
+    state.tripMeta.hotels = state.tripMeta.hotels.filter((h) => !isDefaultPlaceholderHotel(h));
+    if (state.tripMeta.hotels.length !== before) changed = true;
+  }
+  if (Array.isArray(state.recentWebhooks)) {
+    const before = state.recentWebhooks.length;
+    state.recentWebhooks = state.recentWebhooks.filter((w) => !DEMO_WEBHOOK_IDS.has(w?.id));
+    if (state.recentWebhooks.length !== before) changed = true;
+  }
+  return changed;
+}
+
 function createInitialState() {
   const backup = loadSeedBackup();
   if (backup) {
     const defaultMeta = createDefaultTripMeta();
     const defaultDays = createDefaultDays();
-    return {
+    const initial = {
       version: 1,
       isSeedState: true,
       backupMerged20261204: true,
+      cleanedDefaultPresets20261205: true,
       updatedAt: new Date().toISOString(),
       items: backup.items,
       days: backup.days.map((d, idx) => ({ ...defaultDays[idx], ...d, spots: Array.isArray(d.spots) ? d.spots : [] })),
@@ -373,273 +329,17 @@ function createInitialState() {
       authConfig: {},
       recentWebhooks: []
     };
-  }
-
-  const days = createDefaultDays();
-
-  const seedSpots = [
-    {
-      id: 'spot_asakusa_01',
-      status: 'scheduled',
-      scheduledDayId: 'day-1',
-      title: '淺草寺 & 仲見世通',
-      city: '東京',
-      area: '東京・淺草',
-      address: '東京都台東區淺草 2-3-1',
-      category: '必訪景點',
-      duration: 1.5,
-      bestTime: '上午',
-      openHours: '06:30–17:00（仲見世通約 09:30 開店）',
-      transitTip: '銀座線「淺草站」1 號出口步行 3 分鐘',
-      tips: [
-        'Reels 攻略：09:00 前到雷門拍空景，10 點後團體客湧入',
-        '必吃木村家人形燒，文化觀光中心 8 樓免費展望台可拍全景'
-      ],
-      note: '東京下町代表地標，清晨參拜與老街散步一次收集',
-      lat: 35.7148,
-      lng: 139.7967,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8asakusaWinterDemo/',
-      createdAt: '2026-12-01T10:15:00.000Z'
-    },
-    {
-      id: 'spot_omiya_rail_02',
-      status: 'scheduled',
-      scheduledDayId: 'day-1',
-      title: '大宮鐵道博物館',
-      city: '東京',
-      area: '埼玉・大宮',
-      address: '埼玉縣埼玉市大宮區大成町 3-47',
-      category: '必訪景點',
-      duration: 2.0,
-      bestTime: '下午',
-      openHours: '10:00–17:00（週二休館，入館至 16:30）',
-      transitTip: 'JR 大宮站轉乘 New Shuttle 至「鐵道博物館站」步行 1 分鐘',
-      tips: [
-        'Reels 攻略：館內 1 樓轉車台每日 12:00 / 15:00 有蒸氣火車鳴笛旋轉秀',
-        '出發前往越後湯澤前可順便在館內屋頂露台近距離看東北與上越新幹線奔馳'
-      ],
-      note: 'JR 東日本旗艦鐵道殿堂，實車展廳與新幹線展望台超震撼',
-      lat: 35.9209,
-      lng: 139.6184,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8omiyaRailDemo/',
-      createdAt: '2026-12-01T11:00:00.000Z'
-    },
-    {
-      id: 'spot_shibuya_sky_03',
-      status: 'want',
-      title: 'SHIBUYA SKY 展望台',
-      city: '東京',
-      area: '東京・澀谷',
-      address: '東京都澀谷區澀谷 2-24-12 Scramble Square 45F–46F',
-      category: '夜景體驗',
-      duration: 1.5,
-      bestTime: '傍晚',
-      openHours: '10:00–22:30（最後入場 21:20）',
-      transitTip: 'JR / 東京 Metro「澀谷站」B6 出口直結電梯',
-      tips: [
-        'Reels 攻略：冬季日落約 16:30，務必搶 15:40–16:00 場次一次拍夕陽、富士山與夜景',
-        '頂樓風大且禁止戴無繩帽子與圍巾，需提前寄放於 45F 置物櫃（備 100 日圓硬幣）'
-      ],
-      note: '360 度無死角露天高空展望台，東京冬日魔幻時刻首選',
-      lat: 35.6585,
-      lng: 139.7022,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8shibuyaSkyDemo/',
-      createdAt: '2026-12-01T12:20:00.000Z'
-    },
-    {
-      id: 'spot_marunouchi_04',
-      status: 'want',
-      title: '丸之內仲通香檳金點燈 & GARB Tokyo',
-      city: '東京',
-      area: '東京・丸之內',
-      address: '東京都千代田區丸之內 2-2-3 丸之內仲通',
-      category: '夜景體驗',
-      duration: 1.5,
-      bestTime: '晚上',
-      openHours: '點燈 16:00–23:00（12 月延長至 24:00）',
-      transitTip: 'JR「東京站」丸之內南口步行 4 分鐘',
-      tips: [
-        'Reels 攻略：綿延 1.2 公里的香檳金色行道樹燈海，從東京車站一路散步到有樂町最美',
-        '冬季限定聖誕市集有熱紅酒與現烤法式鹹派，超適合排在回程晚餐後'
-      ],
-      note: '東京最具精品氣息的香檳金冬日林蔭燈飾大道',
-      lat: 35.6797,
-      lng: 139.7634,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8marunouchiGold/',
-      createdAt: '2026-12-01T13:05:00.000Z'
-    },
-    {
-      id: 'spot_yuzawa_ponshukan_05',
-      status: 'want',
-      title: '越後湯澤 CoCoLo 清酒博物館（ぽんしゅ館）',
-      city: '越後湯澤',
-      area: '新潟・越後湯澤站內',
-      address: '新潟縣南魚沼郡湯澤町湯澤 2427-3',
-      category: '美食咖啡',
-      duration: 1.5,
-      bestTime: '下午',
-      openHours: '09:30–19:00（冬季依新幹線班次略有調整）',
-      transitTip: '上越新幹線「越後湯澤站」西口驗票閘門旁直結',
-      tips: [
-        'Reels 攻略：500 日圓兌換 5 枚代幣即可試飲超過 100 款新潟地酒，必配味噌小黃瓜',
-        '爆彈飯糰（雪ん洞）採用南魚沼越光米現捏，份量超大建議兩人合點一顆'
-      ],
-      note: '雪國轉乘必訪清酒試飲聖地與現捏越光米爆彈飯糰',
-      lat: 36.9359,
-      lng: 138.8095,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8yuzawaSakeDemo/',
-      createdAt: '2026-12-01T14:10:00.000Z'
-    },
-    {
-      id: 'spot_sapporo_suage_06',
-      status: 'want',
-      title: '札幌 Suage+ 炭烤知床雞湯咖哩',
-      city: '札幌',
-      area: '北海道・札幌薄野',
-      address: '北海道札幌市中央區南 4 條西 5 丁目 都志松大廈 2F',
-      category: '美食咖啡',
-      duration: 1.5,
-      bestTime: '晚上',
-      openHours: '11:30–21:30（L.O. 21:00）',
-      transitTip: '地鐵南北線「薄野站」2 號出口步行 2 分鐘',
-      tips: [
-        'Reels 攻略：推薦點脆皮知床雞串配墨魚湯底、辣度選 3 辛最剛好，加點炙燒起司飯超罪惡',
-        '尖峰時段排隊約 40 分鐘，建議 17:00 開門或 20:00 後前往減少等候'
-      ],
-      note: '札幌薄野超人氣炭火串燒湯咖哩，雪夜暖胃首選',
-      lat: 43.0558,
-      lng: 141.3516,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8sapporoCurryDemo/',
-      createdAt: '2026-12-01T15:30:00.000Z'
-    },
-    {
-      id: 'spot_sapporo_odori_07',
-      status: 'want',
-      title: '札幌大通公園白色燈樹節 & 慕尼黑聖誕市集',
-      city: '札幌',
-      area: '北海道・札幌大通',
-      address: '北海道札幌市中央區大通西 1 丁目～6 丁目',
-      category: '夜景體驗',
-      duration: 1.5,
-      bestTime: '傍晚',
-      openHours: '點燈 16:30–22:00（聖誕市集至 12/25 21:00）',
-      transitTip: '地鐵「大通站」出口直達公園地面',
-      tips: [
-        'Reels 攻略：12/25 剛好是慕尼黑聖誕市集最後一天！必買限定馬克杯裝熱紅酒',
-        '登上札幌電視塔 90 公尺展望台可俯瞰整條大通公園璀璨光廊'
-      ],
-      note: '12/25 壓軸聖誕市集與雪地光雕大道，浪漫滿點',
-      lat: 43.0601,
-      lng: 141.3512,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8odoriWhiteIllum/',
-      createdAt: '2026-12-01T16:15:00.000Z'
-    },
-    {
-      id: 'spot_hakodate_ropeway_08',
-      status: 'want',
-      title: '函館山纜車百萬雪夜景',
-      city: '函館',
-      area: '北海道・函館元町',
-      address: '北海道函館市元町 19-7',
-      category: '夜景體驗',
-      duration: 2.0,
-      bestTime: '傍晚',
-      openHours: '10:00–21:00（冬季末班下山 21:00）',
-      transitTip: '函館市電「十字街站」下車步行上坡約 10 分鐘',
-      tips: [
-        'Reels 攻略：冬季約 16:15 日落，建議 15:30 搭纜車上山卡位 3 樓戶外欄杆第一排',
-        '下山排隊人潮多，預留 30 分鐘排纜車，並備妥防滑冰爪鞋套走元町斜坡'
-      ],
-      note: '世界三大夜景之一，冬日白雪勾勒雙弧海岸線絕景',
-      lat: 41.7604,
-      lng: 140.7145,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8hakodateNightDemo/',
-      createdAt: '2026-12-01T17:00:00.000Z'
-    },
-    {
-      id: 'spot_aomori_nokkedon_09',
-      status: 'want',
-      title: '青森魚菜中心・古川市場自助海鮮丼（のっけ丼）',
-      city: '青森',
-      area: '青森・JR 青森站周邊',
-      address: '青森縣青森市古川 1-11-16',
-      category: '美食咖啡',
-      duration: 1.5,
-      bestTime: '上午',
-      openHours: '07:00–16:00（週二公休，年底 12/29 照常營業）',
-      transitTip: 'JR「青森站」東口步行 5 分鐘',
-      tips: [
-        'Reels 攻略：先在入口購買 2,000 日圓餐券組（12 張），必換大間鮪魚中腹、陸奧灣干貝與甜蝦',
-        '逛完可順步 6 分鐘到海邊 A-FACTORY 買青森蘋果氣泡酒與伴手禮'
-      ],
-      note: '現挑現鋪的青森在地海鮮丼，冬季肥美干貝與鮪魚必吃',
-      lat: 40.8260,
-      lng: 140.7366,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8aomoriDonDemo/',
-      createdAt: '2026-12-01T18:20:00.000Z'
-    },
-    {
-      id: 'spot_pending_demo_10',
-      status: 'pending',
-      title: '待辨認的 Reel（函館金森紅磚倉庫 & 小丑漢堡攻略）',
-      city: '函館',
-      area: '待 AI 辨認',
-      address: '點擊「現在分析攻略」自動解析詳細地址與經緯度',
-      category: '必訪景點',
-      duration: 1.5,
-      bestTime: '下午',
-      openHours: '待解析',
-      transitTip: '待解析',
-      tips: [
-        '系統已透過暫存保護先儲存此則 IG Reels，避免 AI 忙碌時漏單',
-        '原始摘要：函館港邊金森紅磚倉庫聖誕樹點燈＋幸運小丑漢堡中華雞腿堡必吃攻略'
-      ],
-      note: '收到來自 IG 小飛機的 Reels，等待執行 Gemini AI 攻略拆解',
-      lat: 41.7662,
-      lng: 140.7166,
-      customStartTime: '',
-      source: 'Instagram 小飛機自動匯入',
-      reelUrl: 'https://www.instagram.com/reel/C8hakodateKanemoriDemo/',
-      rawCaption: '函館必去！金森紅磚倉庫冬日聖誕海港超夢幻，走3分鐘吃幸運小丑漢堡碼頭末廣店，中華雞腿堡配起司薯條絕配！',
-      errorMessage: '示範暫存保護卡片：模擬先前 AI 限流（429）時安全保留，可點擊下方按鈕立即解析',
-      createdAt: '2026-12-02T09:10:00.000Z'
-    }
-  ];
-
-  // Populate day-1 spots from scheduled seed spots
-  for (const spot of seedSpots) {
-    if (spot.status === 'scheduled' && spot.scheduledDayId) {
-      const targetDay = days.find((d) => d.id === spot.scheduledDayId);
-      if (targetDay) {
-        targetDay.spots.push({ ...spot });
-      }
-    }
+    stripDefaultPresets(initial);
+    return initial;
   }
 
   return {
     version: 1,
     isSeedState: true,
+    cleanedDefaultPresets20261205: true,
     updatedAt: new Date().toISOString(),
-    items: seedSpots,
-    days,
+    items: [],
+    days: createDefaultDays(),
     tripMeta: createDefaultTripMeta(),
     checklist: createDefaultChecklist(),
     expenses: [],
@@ -647,30 +347,7 @@ function createInitialState() {
     pushConfig: {},
     pushSubscriptions: [],
     authConfig: {},
-    recentWebhooks: [
-      {
-        id: 'wh_demo_1',
-        receivedAt: '2026-12-02T09:10:00.000Z',
-        senderId: 'ig_user_traveler_01',
-        attachmentType: 'ig_reel',
-        reelUrl: 'https://www.instagram.com/reel/C8hakodateKanemoriDemo/',
-        status: 'pending_saved',
-        spotsCreated: 1,
-        modelUsed: 'fallback-queued',
-        replyMessage: '✈️ 已先為您把這則 Reels 安全收進「待辨認清單」！待 AI 恢復後可一鍵解析攻略。'
-      },
-      {
-        id: 'wh_demo_2',
-        receivedAt: '2026-12-01T17:00:00.000Z',
-        senderId: 'ig_user_traveler_01',
-        attachmentType: 'ig_reel',
-        reelUrl: 'https://www.instagram.com/reel/C8hakodateNightDemo/',
-        status: 'analyzed',
-        spotsCreated: 1,
-        modelUsed: 'gemini-3.8-flash',
-        replyMessage: '✨ ReelsTrip AI 已解析完成！新增 1 張小卡：【函館山纜車百萬雪夜景】（函館），已同步至您的旅拾手帖。'
-      }
-    ]
+    recentWebhooks: []
   };
 }
 
@@ -715,7 +392,6 @@ function isValidPersistedState(obj) {
     obj &&
       typeof obj === 'object' &&
       Array.isArray(obj.items) &&
-      obj.items.length > 0 &&
       Array.isArray(obj.days) &&
       obj.days.length === 12
   );
@@ -865,19 +541,37 @@ function ensureHydrated() {
     if (cloudRaw) {
       stateCache = ensureConsistentState({ ...cloudRaw, isSeedState: false });
 
+      let needCloudSave = false;
+
       // One-time recovery merge: if Gist had only the old default seed before backup restore, merge the user's 2026-12-04 backup spots!
       if (!stateCache.backupMerged20261204) {
         const backup = loadSeedBackup();
         if (backup && Array.isArray(backup.items)) {
           const existingIds = new Set(stateCache.items.map((i) => i.id));
-          const missingItems = backup.items.filter((i) => !existingIds.has(i.id));
+          const missingItems = backup.items.filter((i) => !existingIds.has(i.id) && !DEMO_SPOT_IDS.has(i.id));
           if (missingItems.length > 0) {
             stateCache.items = [...missingItems, ...stateCache.items];
             console.log(`[Store] Auto-merged ${missingItems.length} backup spots into cloud state.`);
           }
           stateCache.backupMerged20261204 = true;
-          await pushToCloud(stateCache);
+          needCloudSave = true;
         }
+      }
+
+      // One-time cleanup: remove hardcoded default placeholder hotels, demo itinerary spots & demo webhooks (keeps all real user spots & hotels)
+      if (!stateCache.cleanedDefaultPresets20261205) {
+        const removed = stripDefaultPresets(stateCache);
+        stateCache.cleanedDefaultPresets20261205 = true;
+        if (removed) {
+          console.log('[Store] Cleaned default placeholder hotels and demo itinerary spots from cloud state.');
+        }
+        needCloudSave = true;
+      }
+
+      if (needCloudSave) {
+        stateCache.version = (Number(stateCache.version) || 1) + 1;
+        stateCache.updatedAt = new Date().toISOString();
+        await pushToCloud(stateCache);
       }
 
       try {
@@ -908,6 +602,7 @@ function ensureConsistentState(raw) {
     version: Number(raw?.version) || 1,
     isSeedState: Boolean(raw?.isSeedState),
     backupMerged20261204: Boolean(raw?.backupMerged20261204),
+    cleanedDefaultPresets20261205: Boolean(raw?.cleanedDefaultPresets20261205),
     updatedAt: raw?.updatedAt || new Date().toISOString(),
     items: Array.isArray(raw?.items) ? raw.items : fallback.items,
     days: Array.isArray(raw?.days) && raw.days.length === 12 ? raw.days : fallback.days,
@@ -946,6 +641,11 @@ function loadState() {
     if (fs.existsSync(DATA_FILE)) {
       const content = fs.readFileSync(DATA_FILE, 'utf8');
       stateCache = ensureConsistentState(JSON.parse(content));
+      if (!stateCache.cleanedDefaultPresets20261205) {
+        stripDefaultPresets(stateCache);
+        stateCache.cleanedDefaultPresets20261205 = true;
+        saveState(stateCache);
+      }
       return stateCache;
     }
   } catch (err) {

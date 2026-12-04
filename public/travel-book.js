@@ -147,9 +147,11 @@
           <div class="space-y-2">
             <h3 class="text-xs font-black text-[#162238] tracking-wider">🏨 住宿飯店清單（含地址供計程車司機確認）</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              ${(state.tripMeta?.hotels || [])
-                .map(
-                  (h) => `
+              ${
+                (state.tripMeta?.hotels || []).length > 0
+                  ? (state.tripMeta?.hotels || [])
+                      .map(
+                        (h) => `
                   <div class="print-avoid-break p-3 rounded-xl border border-slate-200 bg-white text-xs space-y-1">
                     <div class="flex items-center justify-between gap-2">
                       <span class="font-black text-[#162238]">${esc(h.city)}</span>
@@ -163,8 +165,10 @@
                     ${h.note ? `<div class="text-[11px] text-[#75541a]">📝 ${esc(h.note)}</div>` : ''}
                   </div>
                 `
-                )
-                .join('')}
+                      )
+                      .join('')
+                  : `<div class="md:col-span-2 p-3 rounded-xl border border-dashed border-slate-200 bg-[#fbfaf6] text-xs text-slate-500 text-center">尚未新增住宿訂單</div>`
+              }
             </div>
           </div>
 
