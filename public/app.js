@@ -2504,12 +2504,12 @@
               </div>
               <div class="space-y-1.5 pt-1">
                 <div class="grid grid-cols-2 gap-1.5">
-                  <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="btn-gold py-2 px-2 rounded-xl text-[11.5px]">${ico('external-link', 'w-3.5 h-3.5')}<span>官方優惠頁</span></a>
+                  <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="btn-gold py-2 px-2 rounded-xl text-[11.5px]">${ico('external-link', 'w-3.5 h-3.5')}<span>${escapeHtml(c.btnLabel || '開啟掃碼優惠券')}</span></a>
                   <button type="button" data-coupon-jp="${escapeHtml(c.jpAsk)}" data-coupon-store="${escapeHtml(c.store)}" class="btn-indigo py-2 px-2 rounded-xl text-[11.5px]">${ico('maximize', 'w-3.5 h-3.5')}<span>給店員看日語</span></button>
                 </div>
                 ${
-                  c.searchQuery
-                    ? `<a href="https://www.google.com/search?q=${encodeURIComponent(c.searchQuery)}" target="_blank" rel="noopener noreferrer" class="w-full btn-soft py-1.5 px-2.5 rounded-xl text-[11px]">${ico('search', 'w-3 h-3')}<span>備援：搜 2026/12 最新掃碼條碼 ↗</span></a>`
+                  c.backupUrl
+                    ? `<a href="${escapeHtml(c.backupUrl)}" target="_blank" rel="noopener noreferrer" class="w-full btn-soft py-1.5 px-2.5 rounded-xl text-[11px]">${ico('external-link', 'w-3 h-3')}<span>${escapeHtml(c.backupLabel || '備用已驗證優惠頁 ↗')}</span></a>`
                     : ''
                 }
               </div>
