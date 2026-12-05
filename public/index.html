@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b162a" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="TABI 旅日" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -25,7 +26,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261206a" />
+  <link rel="stylesheet" href="/styles.css?v=20261206b" />
 </head>
 <body class="lg:min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
@@ -1201,8 +1202,8 @@
       </div>
     </section>
 
-    <!-- Minimal International Editorial Footer -->
-    <footer class="no-print mt-10 pt-5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+    <!-- Minimal International Editorial Footer (Desktop Only to Keep Mobile Viewport Tight) -->
+    <footer class="no-print hidden lg:flex mt-10 pt-5 border-t border-slate-200/70 flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
       <div class="flex items-center gap-2 tracking-[0.1em] uppercase font-bold">
         <span class="font-semibold text-[#1d1d1f] tracking-wider">TABI 旅日</span>
         <span>·</span>
@@ -1215,30 +1216,30 @@
     </footer>
   </main>
 
-  <!-- ==================== MOBILE BOTTOM NAVIGATION (Crisp Vector Icons · 5 tabs Admin / 3 tabs Traveler) ==================== -->
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (Compact iOS Tab Bar · Zero Extra White Slab) ==================== -->
   <nav class="mobile-bottom-nav lg:hidden" aria-label="主要導覽">
-    <div id="mobileBottomNavGrid" class="grid grid-cols-5 max-w-lg mx-auto px-1.5 pt-1.5">
-      <button data-tab="planner" class="bottom-nav-btn active flex flex-col items-center justify-center gap-0.5 py-1">
+    <div id="mobileBottomNavGrid" class="grid grid-cols-5 max-w-lg mx-auto px-1.5 pt-1">
+      <button data-tab="planner" class="bottom-nav-btn active flex flex-col items-center justify-center gap-0.5 py-0.5">
         <span class="bottom-nav-pill border border-transparent"><i data-icon="calendar-days" data-icon-class="w-5 h-5"></i></span>
-        <span class="text-[10px] font-extrabold">行程</span>
+        <span class="text-[10px] font-bold leading-tight">行程</span>
       </button>
-      <button data-tab="inbox" class="admin-only bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
+      <button data-tab="inbox" class="admin-only bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-0.5 relative">
         <span class="bottom-nav-pill border border-transparent"><i data-icon="inbox" data-icon-class="w-5 h-5"></i></span>
-        <span class="text-[10px] font-extrabold">靈感</span>
-        <span data-badge="inbox" class="absolute top-0.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#162238] text-[#edd6a3] text-[9px] font-black flex items-center justify-center shadow-sm">0</span>
+        <span class="text-[10px] font-bold leading-tight">靈感</span>
+        <span data-badge="inbox" class="absolute top-0 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0b162a] text-[#ebd09a] text-[9px] font-bold flex items-center justify-center">0</span>
       </button>
-      <button data-tab="guide" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1">
+      <button data-tab="guide" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-0.5">
         <span class="bottom-nav-pill border border-transparent"><i data-icon="compass" data-icon-class="w-5 h-5"></i></span>
-        <span class="text-[10px] font-extrabold">導遊</span>
+        <span class="text-[10px] font-bold leading-tight">導遊</span>
       </button>
-      <button data-tab="book" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1">
+      <button data-tab="book" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-0.5">
         <span class="bottom-nav-pill border border-transparent"><i data-icon="book-open" data-icon-class="w-5 h-5"></i></span>
-        <span class="text-[10px] font-extrabold">旅行書</span>
+        <span class="text-[10px] font-bold leading-tight">旅行書</span>
       </button>
-      <button data-tab="instagram" class="admin-only bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 relative">
+      <button data-tab="instagram" class="admin-only bottom-nav-btn flex flex-col items-center justify-center gap-0.5 py-0.5 relative">
         <span class="bottom-nav-pill border border-transparent"><i data-icon="send" data-icon-class="w-5 h-5"></i></span>
-        <span class="text-[10px] font-extrabold">IG</span>
-        <span data-badge="pending-dot" class="hidden absolute top-1 right-3.5 w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+        <span class="text-[10px] font-bold leading-tight">IG</span>
+        <span data-badge="pending-dot" class="hidden absolute top-0.5 right-3.5 w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
       </button>
     </div>
   </nav>
@@ -2108,10 +2109,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261206a"></script>
-  <script src="/guide-data.js?v=20261206a"></script>
-  <script src="/travel-book.js?v=20261206a"></script>
-  <script src="/copilot.js?v=20261206a"></script>
-  <script src="/app.js?v=20261206a"></script>
+  <script src="/icons.js?v=20261206b"></script>
+  <script src="/guide-data.js?v=20261206b"></script>
+  <script src="/travel-book.js?v=20261206b"></script>
+  <script src="/copilot.js?v=20261206b"></script>
+  <script src="/app.js?v=20261206b"></script>
 </body>
 </html>

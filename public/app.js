@@ -6539,6 +6539,10 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeMenu();
     });
+
+    if (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {
+      document.body.classList.add('ios-pwa');
+    }
   }
 
   async function init() {
