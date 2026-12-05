@@ -9,7 +9,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: '✨ TABI 旅日有新行程攻略！',
+    title: '✨ JP Travel有新行程攻略！',
     body: 'AI 已解析完成您的新景點小卡，點擊立即查看並排入行程。',
     url: '/?tab=inbox',
     tag: 'reelstrip-new-spot'

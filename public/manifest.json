@@ -1,7 +1,7 @@
 {
-  "name": "TABI 旅日 — 2026 日本冬旅手帖",
-  "short_name": "TABI 旅日",
-  "description": "TABI 旅日 — 2026 冬日日本 12 日隨身行動導遊、AI 行程助理與專屬旅行書",
+  "name": "JP Travel — 2026 日本冬旅手帖",
+  "short_name": "JP Travel",
+  "description": "JP Travel — 2026 冬日日本 12 日隨身行動導遊、AI 行程助理與專屬旅行書",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
