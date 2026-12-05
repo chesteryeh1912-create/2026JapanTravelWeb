@@ -2,8 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09101f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="旅拾手帖" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -24,9 +24,9 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205k" />
+  <link rel="stylesheet" href="/styles.css?v=20261205l" />
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="lg:min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
   <div id="japanIntroSplash" class="japan-intro-splash" role="dialog" aria-label="Travel Japan 開場動畫">
     <div class="intro-starfield" aria-hidden="true">
@@ -183,7 +183,7 @@
 
   <!-- ==================== FULLSCREEN AUTH LOGIN GATE (Shown when not logged in) ==================== -->
   <div id="authGateScreen" class="auth-gate-bg fixed inset-0 z-[90] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="auth-gate-card w-full max-w-md bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-[#c59b4e]/55 overflow-hidden my-auto">
+    <div class="auth-gate-card w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#c59b4e]/55 overflow-hidden my-auto">
       <div class="indigo-hero text-white px-6 py-7 text-center space-y-2 border-b border-[#c59b4e]/40">
         <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-2xl shadow-lg font-serif-editorial">
           旅
@@ -235,7 +235,7 @@
   </div>
 
   <!-- ==================== PROTECTED APP SHELL (Hidden until authenticated) ==================== -->
-  <div id="appShell" class="hidden min-h-screen flex flex-col">
+  <div id="appShell" class="hidden lg:min-h-screen flex flex-col">
 
   <!-- ==================== TOP BAR (Clean Zero-Truncation Header + Overflow Utility Menu) ==================== -->
   <header id="appHeader" class="glass-header text-white sticky top-0 z-50">
@@ -2107,10 +2107,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205k"></script>
-  <script src="/guide-data.js?v=20261205k"></script>
-  <script src="/travel-book.js?v=20261205k"></script>
-  <script src="/copilot.js?v=20261205k"></script>
-  <script src="/app.js?v=20261205k"></script>
+  <script src="/icons.js?v=20261205l"></script>
+  <script src="/guide-data.js?v=20261205l"></script>
+  <script src="/travel-book.js?v=20261205l"></script>
+  <script src="/copilot.js?v=20261205l"></script>
+  <script src="/app.js?v=20261205l"></script>
 </body>
 </html>
