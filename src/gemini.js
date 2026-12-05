@@ -1466,6 +1466,121 @@ ${cleanMsg}`;
   return { ok: false, error: 'AI 助理目前繁忙，請稍後再試一次' };
 }
 
+async function suggestTransitRouteWithGemini({ fromSpot = {}, toSpot = {}, mode = 'subway', city = '東京' }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+
+  const fromName = String(fromSpot.title || '起點').trim();
+  const toName = String(toSpot.title || '終點').trim();
+  const fromAddr = String(fromSpot.address || fromSpot.city || city).trim();
+  const toAddr = String(toSpot.address || toSpot.city || city).trim();
+
+  const modeNameMap = {
+    same_venue: '同場館／航廈內移動',
+    walk: '步行',
+    subway: '地鐵／電車',
+    shinkansen: 'JR／新幹線／特急',
+    taxi: '計程車／包車',
+    bus: '巴士／接駁車',
+    flight: '日本國內線飛機',
+    none: '無需通勤'
+  };
+
+  // Compute straight-line km for realistic fallback
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  let km = 0;
+  if ([fromSpot.lat, fromSpot.lng, toSpot.lat, toSpot.lng].every((n) => Number.isFinite(Number(n)))) {
+    const dLat = toRad(Number(toSpot.lat) - Number(fromSpot.lat));
+    const dLng = toRad(Number(toSpot.lng) - Number(fromSpot.lng));
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(Number(fromSpot.lat))) * Math.cos(toRad(Number(toSpot.lat))) * Math.sin(dLng / 2) ** 2;
+    km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    const fallbackMins =
+      mode === 'none'
+        ? 0
+        : mode === 'same_venue'
+          ? 5
+          : mode === 'walk'
+            ? Math.max(4, Math.round(km * 13))
+            : mode === 'taxi'
+              ? Math.max(8, Math.round(6 + km * 2.1))
+              : mode === 'shinkansen'
+                ? Math.max(30, Math.round(20 + km * 0.45))
+                : Math.max(12, Math.round(10 + km * 2.5));
+    return {
+      ok: true,
+      suggestion: {
+        mode,
+        minutes: fallbackMins,
+        route:
+          mode === 'same_venue'
+            ? '同機場／場館內步行移動'
+            : `${modeNameMap[mode] || '大眾運輸'}前往「${toName}」（可點下方 Google Maps 查看即時班次）`
+      },
+      modelUsed: 'local-route-estimator'
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const prompt = `你是精通日本交通路線的導遊（熟悉 JR、新幹線、東京 Metro、都營地下鐵、札幌市營地下鐵、函館市電、機場特快 N'EX / Skyliner / Airport）。
+請估算以下兩點之間，採用「${modeNameMap[mode] || mode}」的真實移動時間與最順路的精簡路線說明（繁體中文）：
+- 起點：${fromName}（${fromAddr}）
+- 終點：${toName}（${toAddr}）
+- 參考直線距離：約 ${km.toFixed(1)} km
+
+注意：若起終點明顯位於同一機場航廈、同一車站大樓或同一樂園園區內，請自動將 mode 改回 "same_venue"、minutes 設為 3–8 分鐘，並說明館內移動方式。
+請回傳純 JSON：
+{
+  "mode": "same_venue | walk | subway | shinkansen | taxi | bus | flight | none",
+  "minutes": 18,
+  "route": "25字內精準路線註記（例：JR 山手線 4 站至新宿南口，步行 4 分 / 成田特快 N'EX 直達大宮 / 第 1 航廈步行 5 分）"
+}`;
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 1) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json', temperature: 0.2 }
+        });
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        const allowed = ['same_venue', 'walk', 'subway', 'shinkansen', 'taxi', 'bus', 'flight', 'none'];
+        return {
+          ok: true,
+          suggestion: {
+            mode: allowed.includes(parsed.mode) ? parsed.mode : mode,
+            minutes: Math.max(0, Math.round(Number(parsed.minutes) || 10)),
+            route: String(parsed.route || '').trim()
+          },
+          modelUsed: model
+        };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 1) {
+          await sleep(600);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return { ok: false, error: 'AI 路線查詢繁忙，請直接點 Google Maps 確認並填入分鐘數' };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
@@ -1476,5 +1591,6 @@ module.exports = {
   parseHotelBookingWithGemini,
   parseUniversalBookingWithGemini,
   enrichSpotWithGemini,
-  runAssistantCommandWithGemini
+  runAssistantCommandWithGemini,
+  suggestTransitRouteWithGemini
 };

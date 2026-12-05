@@ -44,8 +44,9 @@
     ui: {
       activeTab: 'planner', // planner | inbox | guide | book | instagram
       plannerMode: 'timeline', // timeline | map | overview
-      guidePanel: 'ai', // ai | weather | money | phrases | vault | survival
+      guidePanel: 'ai', // ai | vision | weather | money | phrases | deals | vault | passport | survival
       phraseCategory: '全部',
+      dealsCategory: '全部',
       activeDayId: 'day-1',
       statusFilter: 'all',
       cityFilter: 'all',
@@ -1167,7 +1168,7 @@
 
   function switchGuidePanel(panelName) {
     appState.ui.guidePanel = panelName;
-    ['ai', 'vision', 'weather', 'money', 'phrases', 'vault', 'passport', 'survival'].forEach((name) => {
+    ['ai', 'vision', 'weather', 'money', 'phrases', 'deals', 'vault', 'passport', 'survival'].forEach((name) => {
       const el = document.getElementById(`guide-panel-${name}`);
       if (!el) return;
       el.classList.toggle('hidden', name !== panelName);
@@ -1181,6 +1182,7 @@
       btn.classList.toggle('active', btn.dataset.guidePanel === panelName);
     });
     if (panelName === 'passport') window.TravelCopilot?.renderStampPassport();
+    if (panelName === 'deals') renderDealsPanel();
   }
 
   // =========================================================================
@@ -1680,14 +1682,38 @@
   // =========================================================================
   // Tab 1: Mobile-First Planner
   // =========================================================================
-  function getCategoryBadgeStyle(cat) {
+  function getSpotCategoryCardClass(spot) {
+    if (!spot) return 'spot-card-sight';
+    if (spot.bookingType && ['hotel', 'flight', 'train', 'luggage'].includes(spot.bookingType)) {
+      return 'spot-card-booking';
+    }
+    if (/^[🏨✈️🚄🧳]/.test(spot.title || '')) return 'spot-card-booking';
+    const cat = spot.category || '';
+    if (cat === '美食咖啡' || spot.bookingType === 'restaurant') return 'spot-card-food';
+    if (cat === '購物逛街') return 'spot-card-shop';
+    if (cat === '夜景體驗') return 'spot-card-night';
+    return 'spot-card-sight';
+  }
+
+  function getCategoryBadgeStyle(cat, spot = null) {
+    if (spot && (['hotel', 'flight', 'train', 'luggage'].includes(spot.bookingType) || /^[🏨✈️🚄🧳]/.test(spot.title || ''))) {
+      return 'bg-teal-600 text-white';
+    }
     const map = {
-      '必訪景點': 'bg-[#162238] text-[#edd6a3]',
-      '美食咖啡': 'bg-amber-100 text-amber-900',
-      '購物逛街': 'bg-rose-50 text-rose-800 border border-rose-200',
-      '夜景體驗': 'bg-indigo-950 text-indigo-100'
+      '必訪景點': 'bg-sky-600 text-white',
+      '美食咖啡': 'bg-orange-500 text-white',
+      '購物逛街': 'bg-rose-600 text-white',
+      '夜景體驗': 'bg-violet-700 text-white'
     };
-    return map[cat] || 'bg-slate-100 text-slate-700';
+    return map[cat] || 'bg-slate-600 text-white';
+  }
+
+  function getCategoryEmoji(cat, spot = null) {
+    if (spot && (['hotel', 'flight', 'train', 'luggage'].includes(spot.bookingType) || /^[🏨✈️🚄🧳]/.test(spot.title || ''))) {
+      return '🎫';
+    }
+    const map = { '必訪景點': '⛩️', '美食咖啡': '🍽️', '購物逛街': '🛍️', '夜景體驗': '🌃' };
+    return map[cat] || '📍';
   }
 
   function renderDaySelectorStrip() {
@@ -1756,8 +1782,8 @@
             <div
               ${isSheet ? '' : 'draggable="true" data-drag-type="spot"'}
               data-spot-id="${escapeHtml(spot.id)}"
-              class="${isSheet ? '' : 'draggable-card'} rounded-2xl border ${
-                sameCity ? 'border-[#c59b4e] bg-[#fffdf7]' : 'border-slate-200 bg-white'
+              class="${isSheet ? '' : 'draggable-card'} ${getSpotCategoryCardClass(spot)} rounded-2xl border ${
+                sameCity ? 'border-[#c59b4e]' : 'border-slate-200'
               } p-3 space-y-2 shadow-sm hover:shadow-md transition"
             >
               <div class="flex items-start gap-2">
@@ -1903,18 +1929,30 @@
 
     const liveMoment = analyzeLiveTripMoment();
     const isViewingToday = liveMoment.todayDay && liveMoment.todayDay.id === day.id;
+    const categoryLegendHtml = `
+      <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 text-[10px] font-extrabold text-slate-500">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200"><span class="w-2 h-2 rounded-full bg-sky-600"></span>景點</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200"><span class="w-2 h-2 rounded-full bg-orange-500"></span>美食餐廳</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200"><span class="w-2 h-2 rounded-full bg-rose-600"></span>購物</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-50 text-violet-800 border border-violet-200"><span class="w-2 h-2 rounded-full bg-violet-700"></span>夜景</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200"><span class="w-2 h-2 rounded-full bg-teal-600"></span>預訂／交通</span>
+        </div>
+      </div>
+    `;
     const dragHintHtml =
       isAdmin() && tl.entries.length > 0
         ? `<div class="drag-hint-bar mb-1">
              <span class="inline-flex items-center gap-1.5 min-w-0">
                ${ico('grip', 'w-3.5 h-3.5 shrink-0')}
-               <span class="truncate">按住卡片左側手把可拖曳排序，電腦可拖至上方日期換日</span>
+               <span class="truncate">按住左側手把拖曳排序 · 點通勤膠囊可改交通方式與路線</span>
              </span>
-             <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-[#c59b4e]/35 text-[#8a621c] font-black">支援觸控拖移</span>
+             <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-[#c59b4e]/35 text-[#8a621c] font-black">可拖移</span>
            </div>`
         : '';
 
     dropzone.innerHTML =
+      categoryLegendHtml +
       dragHintHtml +
       tl.entries
         .map((entry, idx) => {
@@ -1994,16 +2032,16 @@
             data-day-id="${escapeHtml(day.id)}"
             data-index="${idx}"
             style="--stagger:${idx}"
-            class="${adminMode ? 'draggable-card' : ''} cascade-card timeline-item rounded-2xl border ${
+            class="${adminMode ? 'draggable-card' : ''} ${getSpotCategoryCardClass(s)} cascade-card timeline-item rounded-2xl border ${
               isNowActive
                 ? 'now-live-card'
                 : isNowNext
-                  ? 'now-next-card bg-white'
+                  ? 'now-next-card'
                   : isVisited
-                    ? 'border-emerald-300 bg-emerald-50/35'
+                    ? 'border-emerald-300 opacity-90'
                     : isLocked
-                      ? 'border-[#c59b4e] bg-[#fffdf8]'
-                      : 'border-slate-200/90 bg-white'
+                      ? 'border-[#c59b4e]'
+                      : 'border-slate-200/90'
             } p-3.5 shadow-sm transition"
           >
             ${
@@ -2060,7 +2098,7 @@
                     <span class="px-2 py-0.5 rounded-lg bg-[#162238] text-[#edd6a3] text-xs font-black font-mono">
                       ${entry.startLabel}–${entry.endLabel}
                     </span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(s.category)}">${escapeHtml(s.category || '景點')}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(s.category, s)}">${getCategoryEmoji(s.category, s)} ${escapeHtml(s.category || '景點')}</span>
                     ${liveDist ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${liveDist.isClose ? 'bg-emerald-100 text-emerald-800 animate-pulse' : 'bg-sky-100 text-sky-800'}">📡 ${escapeHtml(liveDist.shortText)}</span>` : ''}
                     ${isLocked ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#fbf4e4] text-[#a87e34] font-extrabold">📌 鎖定</span>` : ''}
                     ${Number(s.estimatedCostJpy) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-extrabold">${formatYen(s.estimatedCostJpy)}</span>` : ''}
@@ -2140,7 +2178,7 @@
                     data-spot-id="${escapeHtml(e.spot.id)}"
                     data-day-id="${escapeHtml(day.id)}"
                     data-index="${i}"
-                    class="${isAdmin() ? 'draggable-card' : ''} overview-spot-item flex items-center gap-2 p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/80 text-xs hover:border-[#c59b4e]/60 transition"
+                    class="${isAdmin() ? 'draggable-card' : ''} ${getSpotCategoryCardClass(e.spot)} overview-spot-item flex items-center gap-2 p-2.5 rounded-xl border border-slate-200/80 text-xs hover:border-[#c59b4e]/60 transition"
                   >
                     ${isAdmin() ? `<div class="drag-handle drag-handle-sm" title="按住拖曳至其他日期卡片">${ico('grip', 'w-3.5 h-3.5')}</div>` : ''}
                     <span class="w-5 h-5 rounded-full bg-[#162238] text-[#edd6a3] font-black text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
@@ -2211,7 +2249,7 @@
         const scheduledDay = isScheduled ? appState.days.find((d) => d.id === item.scheduledDayId) : null;
 
         return `
-          <article class="washi-card ${isPending ? 'pending-card' : ''} p-4 flex flex-col justify-between gap-3">
+          <article class="washi-card ${isPending ? 'pending-card' : getSpotCategoryCardClass(item)} p-4 flex flex-col justify-between gap-3">
             <div class="space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -2222,7 +2260,7 @@
                         ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">✓ 已排入 D${scheduledDay.dayNum}</span>`
                         : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#fbf4e4] text-[#946c22]">★ 想去靈感</span>`
                   }
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(item.category)}">${escapeHtml(item.category)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(item.category, item)}">${getCategoryEmoji(item.category, item)} ${escapeHtml(item.category)}</span>
                   <span class="text-[10px] font-bold text-slate-500">${escapeHtml(item.bestTime)} · ${item.duration}h</span>
                 </div>
                 <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(item.id)}" title="刪除此靈感卡" class="w-7 h-7 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition">${ico('trash', 'w-3.5 h-3.5')}</button>
@@ -2380,9 +2418,85 @@
     renderWeatherPanel();
     renderMoneyPanel();
     renderPhrasesPanel();
+    renderDealsPanel();
     renderVaultAndChecklist();
     window.TravelCopilot?.renderStampPassport();
     renderSurvivalPanel();
+  }
+
+  function renderDealsPanel() {
+    const coupons = window.GUIDE_DATA?.coupons || [];
+    const localDeals = window.GUIDE_DATA?.localDeals || [];
+    const cats = ['全部', ...new Set(coupons.map((c) => c.category))];
+
+    const pillsEl = document.getElementById('dealsCategoryPills');
+    if (pillsEl) {
+      pillsEl.innerHTML = cats
+        .map(
+          (c) => `
+            <button type="button" data-deals-cat="${escapeHtml(c)}" class="px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 transition ${
+              appState.ui.dealsCategory === c ? 'bg-[#162238] text-[#edd6a3] shadow-sm' : 'bg-[#f4f3ee] text-slate-700 hover:bg-[#fbf4e4]'
+            }">${escapeHtml(c)}</button>
+          `
+        )
+        .join('');
+    }
+
+    const colorAccentMap = {
+      amber: 'border-l-4 border-l-amber-500',
+      rose: 'border-l-4 border-l-rose-500',
+      sky: 'border-l-4 border-l-sky-500',
+      emerald: 'border-l-4 border-l-emerald-500',
+      violet: 'border-l-4 border-l-violet-600',
+      indigo: 'border-l-4 border-l-indigo-600'
+    };
+
+    const grid = document.getElementById('couponsGrid');
+    if (grid) {
+      const filtered = coupons.filter((c) => appState.ui.dealsCategory === '全部' || c.category === appState.ui.dealsCategory);
+      grid.innerHTML = filtered
+        .map(
+          (c) => `
+            <div class="washi-card ${colorAccentMap[c.color] || ''} p-4 flex flex-col justify-between gap-3">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black">${escapeHtml(c.category)}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10.5px] font-black">${escapeHtml(c.badge)}</span>
+                </div>
+                <div class="text-sm font-black text-[#141c2b] leading-snug">${escapeHtml(c.store)}</div>
+                <div class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/70 space-y-1 text-[11.5px] text-slate-700">
+                  <div><strong>💰 優惠門檻：</strong>${escapeHtml(c.threshold)}</div>
+                  <div><strong>📍 沿途分店：</strong>${escapeHtml(c.cities)}</div>
+                </div>
+                <div class="text-[11px] text-[#75541a] bg-[#fbf4e4]/80 rounded-xl px-2.5 py-1.5 leading-relaxed">${escapeHtml(c.tip)}</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="btn-gold py-2 px-2.5 rounded-xl text-xs">${ico('external-link', 'w-3.5 h-3.5')}<span>開啟官方折價券</span></a>
+                <button type="button" data-coupon-jp="${escapeHtml(c.jpAsk)}" data-coupon-store="${escapeHtml(c.store)}" class="btn-indigo py-2 px-2.5 rounded-xl text-xs">${ico('maximize', 'w-3.5 h-3.5')}<span>給店員看日語</span></button>
+              </div>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    const dealsGrid = document.getElementById('localDealsGrid');
+    if (dealsGrid) {
+      dealsGrid.innerHTML = localDeals
+        .map(
+          (d) => `
+            <div class="p-3.5 rounded-2xl bg-[#f7f6f1] border border-slate-200/80 space-y-1.5 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">${d.icon}</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#fbf4e4] text-[#8a621c] border border-[#c59b4e]/40 text-[10px] font-black">${escapeHtml(d.tag)}</span>
+              </div>
+              <div class="font-black text-[#141c2b] text-sm">${escapeHtml(d.title)}</div>
+              <p class="text-slate-600 leading-relaxed">${escapeHtml(d.desc)}</p>
+            </div>
+          `
+        )
+        .join('');
+    }
   }
 
   function renderConciergeChat() {
@@ -4265,8 +4379,17 @@
       showToast(`🎨 已切換視覺主題：${names[btn.dataset.themeChoice] || btn.dataset.themeChoice}`);
     });
 
-    // Transit Leg Editor Modal (Edit Transport Mode, Minutes & Route Note between Stops!)
+    // Transit Leg Editor Modal (Edit Transport Mode, Minutes, Route Note + Auto Google Maps & AI Route Suggest!)
     let selectedTransitMode = 'subway';
+    let transitEditContext = { fromSpot: null, toSpot: null, day: null };
+
+    const updateTransitModalGmapsHref = () => {
+      const linkEl = document.getElementById('btnTransitOpenGmaps');
+      if (!linkEl || !transitEditContext.fromSpot || !transitEditContext.toSpot) return;
+      const virtualTo = { ...transitEditContext.toSpot, transitFromPrev: { mode: selectedTransitMode } };
+      linkEl.href = buildGoogleMapsLegUrl(transitEditContext.fromSpot, virtualTo);
+    };
+
     const applyTransitModeBtnStyles = () => {
       document.querySelectorAll('.transit-mode-btn').forEach((btn) => {
         const active = btn.dataset.transitMode === selectedTransitMode;
@@ -4277,6 +4400,7 @@
         btn.classList.toggle('text-slate-700', !active);
         btn.classList.toggle('border-slate-200', !active);
       });
+      updateTransitModalGmapsHref();
     };
 
     const openTransitEditModal = (dayId, spotId) => {
@@ -4288,6 +4412,7 @@
       const prevSpot = day.spots[idx - 1];
       const curSpot = day.spots[idx];
       const est = estimateTransit(prevSpot, curSpot);
+      transitEditContext = { fromSpot: prevSpot, toSpot: curSpot, day };
 
       document.getElementById('transitEditDayId').value = dayId;
       document.getElementById('transitEditSpotId').value = spotId;
@@ -4300,6 +4425,8 @@
         Number.isFinite(Number(curSpot.transitFromPrev?.minutes)) ? curSpot.transitFromPrev.minutes : est.minutes
       );
       document.getElementById('transitEditRouteInput').value = curSpot.transitFromPrev?.route ?? est.route ?? '';
+      const autoOpenChk = document.getElementById('transitAutoOpenGmapsCheck');
+      if (autoOpenChk) autoOpenChk.checked = false;
       document.getElementById('transitEditModal')?.classList.remove('hidden');
     };
 
@@ -4328,6 +4455,36 @@
         }
       });
     });
+    document.getElementById('btnTransitAiSuggest')?.addEventListener('click', async () => {
+      if (!transitEditContext.fromSpot || !transitEditContext.toSpot) return;
+      const btn = document.getElementById('btnTransitAiSuggest');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>AI 查詢實際路線中...</span>';
+      try {
+        const res = await fetch('/api/admin/transit/suggest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fromSpot: transitEditContext.fromSpot,
+            toSpot: transitEditContext.toSpot,
+            mode: selectedTransitMode,
+            city: transitEditContext.day?.city || '東京'
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.suggestion) throw new Error(data.error || '查詢失敗');
+        selectedTransitMode = data.suggestion.mode || selectedTransitMode;
+        applyTransitModeBtnStyles();
+        document.getElementById('transitEditMinutesInput').value = String(data.suggestion.minutes);
+        document.getElementById('transitEditRouteInput').value = data.suggestion.route || '';
+        showToast(`✨ AI 已帶入建議：${data.suggestion.minutes} 分鐘（${data.suggestion.route || '可再點 Google Maps 確認'}）`);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `${ico('sparkles', 'w-3.5 h-3.5 text-[#a87e34]')}<span>AI 查實際路線＆時間帶入</span>`;
+      }
+    });
     document.getElementById('btnResetTransitAuto')?.addEventListener('click', () => {
       const spotId = document.getElementById('transitEditSpotId').value;
       const clearOverride = (obj) => {
@@ -4343,6 +4500,7 @@
       const spotId = document.getElementById('transitEditSpotId').value;
       const mins = selectedTransitMode === 'none' ? 0 : Math.max(0, Math.round(Number(document.getElementById('transitEditMinutesInput').value) || 0));
       const route = document.getElementById('transitEditRouteInput').value.trim();
+      const autoOpenGmaps = Boolean(document.getElementById('transitAutoOpenGmapsCheck')?.checked);
       const patchObj = { mode: selectedTransitMode, minutes: mins, route };
 
       const applyPatch = (obj) => {
@@ -4351,10 +4509,33 @@
       applyPatch(appState.items.find((i) => i.id === spotId));
       appState.days.forEach((d) => applyPatch((d.spots || []).find((s) => s.id === spotId)));
 
+      const gmapUrl =
+        autoOpenGmaps && transitEditContext.fromSpot && transitEditContext.toSpot
+          ? buildGoogleMapsLegUrl(transitEditContext.fromSpot, { ...transitEditContext.toSpot, transitFromPrev: patchObj })
+          : '';
+
       closeTransitEditModal();
       const modeName = TRANSIT_MODE_META[selectedTransitMode]?.name || '交通';
       flagItineraryUpdated(`已更新交通方式：${modeName} ${mins} 分鐘`);
       persistState(`✅ 已更新交通：${modeName} ${mins} 分鐘${route ? `（${route}）` : ''}`);
+      if (gmapUrl) window.open(gmapUrl, '_blank', 'noopener');
+    });
+
+    // Deals & Coupons Shortcuts
+    document.getElementById('btnSpotOpenDeals')?.addEventListener('click', () => {
+      document.getElementById('spotlightSheet')?.classList.add('hidden');
+      switchTab('guide');
+      switchGuidePanel('deals');
+    });
+    document.getElementById('btnShowTaxFreeCouponCard')?.addEventListener('click', () => {
+      openTaxiCard({
+        badge: '🎟️ 賣場結帳免稅＋用券出示卡',
+        jpPrompt: '給結帳店員看（免稅＋使用折價券）',
+        mainText: '免税とこちらのクーポンを使いたいです。',
+        subText: 'パスポートはこちらです。（我要辦免稅並使用這張折價券，這是我的護照！）',
+        speakText: '免税とこちらのクーポンを使いたいです。パスポートはこちらです。',
+        copyTarget: '免税とこちらのクーポンを使いたいです。'
+      });
     });
 
     // Admin AI Executive Assistant Window (Natural Language -> Live Itinerary Mutations + 1-Tap Undo + Voice!)
@@ -5661,6 +5842,26 @@
       if (pCatBtn) {
         appState.ui.phraseCategory = pCatBtn.dataset.phraseCat;
         renderPhrasesPanel();
+        return;
+      }
+
+      // Deals / Coupons Category filter & JP Show Card
+      const dCatBtn = e.target.closest('[data-deals-cat]');
+      if (dCatBtn) {
+        appState.ui.dealsCategory = dCatBtn.dataset.dealsCat;
+        renderDealsPanel();
+        return;
+      }
+      const cpJpBtn = e.target.closest('[data-coupon-jp]');
+      if (cpJpBtn) {
+        openTaxiCard({
+          badge: `🎟️ ${cpJpBtn.dataset.couponStore || '日本賣場折扣'}`,
+          jpPrompt: '給結帳店員看（免稅＋使用折價券）',
+          mainText: cpJpBtn.dataset.couponJp,
+          subText: 'パスポートはこちらです。（護照在這裡，請協助免稅與套用優惠券！）',
+          speakText: `${cpJpBtn.dataset.couponJp} パスポートはこちらです。`,
+          copyTarget: cpJpBtn.dataset.couponJp
+        });
         return;
       }
 

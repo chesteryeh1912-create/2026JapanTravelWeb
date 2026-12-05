@@ -184,6 +184,204 @@
       { title: '台北駐日經濟文化代表處（東京）', number: '+81-3-3280-7811', desc: '護照遺失補辦、急難協助（緊急專線：080-1009-7179）', urgent: false },
       { title: '台北駐日經濟文化代表處（札幌分處）', number: '+81-11-222-2930', desc: '北海道地區急難救助（緊急專線：080-1460-2568）', urgent: false },
       { title: '外交部旅外國人急難救助專線', number: '+886-800-085-095', desc: '24 小時全年無休（諧音：你幫我、你救我）', urgent: false }
+    ],
+
+    coupons: [
+      {
+        id: 'cp_donki',
+        category: '家電賣場',
+        store: '驚安殿堂 唐吉訶德（Don Quijote）',
+        badge: '免稅 10% + 最高 7% OFF',
+        color: 'amber',
+        threshold: '未稅滿 ¥10,000 再折 5% ｜ 滿 ¥30,000 再折 7%',
+        cities: '東京・大宮・札幌狸小路・函館・青森皆有門市',
+        tip: '⚠️ 結帳時「必須用手機現場點開網頁按鈕」給店員掃碼，不可用截圖！滿額採購伴手禮、藥妝、保暖衣超划算。',
+        url: 'https://japanportal.donki-global.com/coupon/',
+        jpAsk: '免税とドンキの電子クーポンを使いたいです。'
+      },
+      {
+        id: 'cp_bic',
+        category: '家電賣場',
+        store: 'Bic Camera（ビックカメラ）',
+        badge: '免稅 10% + 電器 7% / 藥妝 5%',
+        color: 'rose',
+        threshold: '未稅滿 ¥5,000（家電／相機 7%、藥妝／日用品 5%、清酒 3%）',
+        cities: '東京新宿／有樂町・大宮西口・札幌站直結東急百貨內',
+        tip: '札幌站直結就能逛！買吹風機、保溫瓶、藥妝與清酒一站退稅，還可付費直送機場或飯店。',
+        url: 'https://www.biccamera.com/bc/c/info/taxfree/index.jsp',
+        jpAsk: '免税とビックカメラの割引クーポンをお願いします。'
+      },
+      {
+        id: 'cp_matsukiyo',
+        category: '藥妝藥局',
+        store: '松本清（Matsumoto Kiyoshi）',
+        badge: '免稅 10% + 最高 7% OFF',
+        color: 'amber',
+        threshold: '滿 ¥10,000 折 3% ｜ 滿 ¥30,000 折 5% ｜ 滿 ¥50,000 折 7%',
+        cities: '東京各區・大宮・札幌狸小路・函館皆有大量門市',
+        tip: '日本最普及藥妝連鎖！常備藥、防寒暖暖包、保濕護唇膏與自有品牌 MK 品質佳又便宜。',
+        url: 'https://www.matsukiyococokara-online.com/store/',
+        jpAsk: '免税とマツキヨのクーポンを使えますか？'
+      },
+      {
+        id: 'cp_satudora',
+        category: '藥妝藥局',
+        store: '札幌藥妝（SATUDORA / サツドラ）',
+        badge: '北海道必備 · 免稅 10% + 5% OFF',
+        color: 'sky',
+        threshold: '未稅滿 ¥5,000 免稅 ＋ 出示觀光客折價券再享額外 5% OFF',
+        cities: '札幌狸小路 5 丁目大店・大通・函館金森周邊超多門市',
+        tip: '北海道在地藥妝霸主！店內寬敞明亮、北海道限定馬油／零食／保暖小物最齊全，常駐中文店員。',
+        url: 'https://satudora.jp/taxfree/',
+        jpAsk: '免税とサツドラの5%オフクーポンをお願いします。'
+      },
+      {
+        id: 'cp_tsuruha',
+        category: '藥妝藥局',
+        store: '鶴羽藥妝（Tsuruha Drug / ツルハドラッグ）',
+        badge: '東北北海道最強 · 免稅 10% + 最高 7%',
+        color: 'rose',
+        threshold: '滿 ¥10,000 折 3% ｜ 滿 ¥30,000 折 5% ｜ 滿 ¥50,000 折 7%',
+        cities: '青森站周邊・函館・札幌門市密度最高',
+        tip: '青森與北海道門市比松本清還多！臨時補買暖暖包、止滑鞋套、飲料零食超方便。',
+        url: 'https://www.tsuruha.co.jp/',
+        jpAsk: '免税とツルハの割引クーポンを使いたいです。'
+      },
+      {
+        id: 'cp_daikoku',
+        category: '藥妝藥局',
+        store: '大國藥妝（Daikoku Drug）',
+        badge: '免稅 10% + 最高 8% OFF',
+        color: 'amber',
+        threshold: '未稅滿 ¥10,000 折 3% 起，滿 ¥50,000 最高折 7–8%',
+        cities: '東京新宿／澀谷／池袋・札幌薄野',
+        tip: '合利他命、EVE、休足時間與日系開架美妝定價常是全街最低，適合一次掃貨！',
+        url: 'https://daikokudrug.com/',
+        jpAsk: '免税とクーポンをお願いします。'
+      },
+      {
+        id: 'cp_sugi',
+        category: '藥妝藥局',
+        store: 'SUGI 藥局（スギ薬局）',
+        badge: '免稅 10% + 最高 8% OFF',
+        color: 'emerald',
+        threshold: '滿 ¥10,000 折 4% ｜ 滿 ¥30,000 折 6% ｜ 滿 ¥50,000 折 8%',
+        cities: '東京各主要車站商圈・大宮',
+        tip: '關東地區門市超多，滿 1 萬日圓就折 4% 門檻友善，買藥品與保健食品很划算。',
+        url: 'https://www.sugi-net.jp/',
+        jpAsk: '免税とスギ薬局のクーポンを使えますか？'
+      },
+      {
+        id: 'cp_edion',
+        category: '家電賣場',
+        store: 'EDION 愛電王 ／ Yodobashi 友都八喜',
+        badge: '免稅 10% + 家電 7% OFF',
+        color: 'sky',
+        threshold: '未稅滿 ¥5,000，家電／美容儀 7%、生活雜貨 5%',
+        cities: '東京秋葉原／新宿・札幌站西口 Yodobashi',
+        tip: '買美容儀、藍牙耳機、Switch 遊戲或日本保溫杯，結帳前先出示護照與優惠券確認折抵。',
+        url: 'https://www.edion.com/',
+        jpAsk: '免税と割引クーポンを使いたいです。'
+      },
+      {
+        id: 'cp_daimaru',
+        category: '百貨Outlet',
+        store: '大丸松坂屋百貨（Daimaru）',
+        badge: '憑護照領 5% 貴賓卡 ＋ 退稅',
+        color: 'violet',
+        threshold: '單筆滿 ¥3,000（含稅）即可用 5% 折扣（部分精品除外）',
+        cities: 'JR 札幌站直結（大丸札幌）・JR 東京站直結（大丸東京）',
+        tip: '下大雪不想走室外時，札幌站直結的大丸百貨超好逛！B1 伴手禮區集結六花亭、北菓樓、LeTAO。',
+        url: 'https://www.daimaru-matsuzakaya.jp/inbound/',
+        jpAsk: 'パスポート提示の5%割引クーポン（ゲストカード）をいただけますか？'
+      },
+      {
+        id: 'cp_sogo',
+        category: '百貨Outlet',
+        store: '西武 SOGO 百貨（大宮站直結）／ 丸井 0101',
+        badge: '憑護照享 5% OFF ＋ 免稅',
+        color: 'violet',
+        threshold: '至服務台憑護照兌換外國人 5% 優惠券',
+        cities: 'JR 大宮站西口直結 SOGO ・ 東京新宿／涉谷／有樂町丸井',
+        tip: '住大宮時晚上逛 SOGO 與 LUMINE 超順路！百貨退稅通常會扣 1.55% 手續費，搭 5% 券依然現省。',
+        url: 'https://www.sogo-seibu.jp/',
+        jpAsk: '外国人向けの5%割引クーポンはどこでもらえますか？'
+      },
+      {
+        id: 'cp_mitsui',
+        category: '百貨Outlet',
+        store: '三井 Outlet Park（札幌北廣島／木更津／幕張）',
+        badge: '最高 10% 折價券 ＋ 免稅',
+        color: 'emerald',
+        threshold: '至綜合案內所出示護照或掃 QR Code 領取實體優惠券冊',
+        cities: '札幌車站直達巴士 50 分（全室內不怕雪！）・東京近郊',
+        tip: '札幌北廣島三井 Outlet 是「全室內暖氣商場」，大雪天備案首選，買羽絨衣、雪靴與運動鞋超便宜！',
+        url: 'https://mitsui-shopping-park.com/lalaport/msp-info/coupon/',
+        jpAsk: '外国人向けの割引クーポンブックをいただけますか？'
+      },
+      {
+        id: 'cp_airport',
+        category: '機場免稅',
+        store: '成田／羽田／新千歲機場免稅預訂（Fa-So-La / ANA / JAL）',
+        badge: '線上預訂再享額外 5% OFF',
+        color: 'indigo',
+        threshold: '回程起飛前 2–30 天線上預約，出境後專用櫃檯 3 分鐘取貨',
+        cities: '成田機場 NRT・羽田機場 HND・新千歲機場 CTS',
+        tip: '神級省時省空間！白色戀人、ROYCE 生巧克力、東京芭娜娜、日本威士忌直接在出境後領取，不佔託運行李額度！',
+        url: 'https://www.fasola-shop.com/',
+        jpAsk: '事前予約した免税品を受け取りたいです。'
+      }
+    ],
+
+    localDeals: [
+      {
+        icon: '📱',
+        tag: '交通神技',
+        title: 'iPhone Apple Pay 綁 Suica／ICOCA',
+        desc: '打開 iPhone「錢包 → ＋ → 交通卡」免實體押金直接開卡，刷台灣海外高回饋信用卡儲值，過閘門免解鎖「嗶」一下就過，超商販賣機也能直接付！'
+      },
+      {
+        icon: '💳',
+        tag: '信用卡＆行動支付',
+        title: 'JCB 免費機場貴賓室 ＋ PayPay 省手續費',
+        desc: '持台灣 JCB 白金／晶緻卡可免費進成田、羽田、新千歲指定機場貴賓室！街口／全支付／玉山 Wallet 綁定日本 PayPay 付款免收 1.5% 海外刷卡費再享回饋。'
+      },
+      {
+        icon: '🧳',
+        tag: '空手觀光',
+        title: 'ecbo cloak 寄放行李 ＋ 黑貓宅急便跨城寄',
+        desc: '車站置物櫃滿了？用 ecbo cloak 預約附近咖啡廳／店鋪寄放（約 ¥800/天）。大宮→札幌跨城移動時，把大行李交給飯店寄黑貓宅急便，輕裝玩越後湯澤最爽！'
+      },
+      {
+        icon: '🍱',
+        tag: '超划算宵夜',
+        title: '日本超市 19:30 後熟食生魚片「半額」＋ Seicomart',
+        desc: 'AEON、Life、東急 Store 等超市每晚 19:30–20:30 會貼「30% OFF／半額」貼紙，草莓、干貝壽司、和牛便當超便宜！北海道必逛橘色超商 Seicomart 現做熱食 Hot Chef 炸雞豬排丼 CP 值爆表！'
+      },
+      {
+        icon: '🚃',
+        tag: '在地一日券',
+        title: '札幌假日地鐵 ¥520 ／ 函館市電 ¥600 ／ 東京 Metro ¥600',
+        desc: '札幌週六日限定「ドニチカキップ」¥520 無限搭地鐵（12/26 週六剛好可用！）；函館市電 1 日券 ¥600 搭 3 趟就回本；東京 Metro 24h 券 ¥600 在地鐵售票機即買即用。'
+      },
+      {
+        icon: '🧾',
+        tag: '退稅防雷',
+        title: '免稅門檻 ¥5,500 與防拆封守則',
+        desc: '同店當日未稅滿 ¥5,000（含稅 ¥5,500）即可退稅。藥妝／零食等消耗品封進透明免稅袋後「出境前絕對不可拆封」，建議自用品與伴手禮分開結帳！'
+      },
+      {
+        icon: '📲',
+        tag: '旅日神 App',
+        title: 'Payke 掃碼翻譯 ／ NAVITIME ／ GO Taxi',
+        desc: '逛藥妝必備「Payke」掃條碼 1 秒顯示繁體中文成分與網友評價；查新幹線月台用「Japan Travel by NAVITIME」；下大雪攔不到車用「GO Taxi」或 Uber 直接叫計程車。'
+      },
+      {
+        icon: '❄️',
+        tag: '雪國必買小物',
+        title: '便利商店／藥妝百元好物防滑保命',
+        desc: '到札幌或函館第一晚，若雪靴會滑，直接在車站超商或鶴羽藥妝買「簡易防滑冰爪鞋套（約 ¥1,000）」套上立刻穩如泰山，並囤幾包「鞋底專用暖暖包」超救命！'
+      }
     ]
   };
 })();

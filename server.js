@@ -25,7 +25,8 @@ const {
   parseHotelBookingWithGemini,
   parseUniversalBookingWithGemini,
   enrichSpotWithGemini,
-  runAssistantCommandWithGemini
+  runAssistantCommandWithGemini,
+  suggestTransitRouteWithGemini
 } = require('./src/gemini');
 const {
   getPushStatus,
@@ -1583,6 +1584,19 @@ app.post('/api/admin/assistant/undo', requireAdmin, async (req, res) => {
       ok: true,
       state: sanitizeStateForClient(loadState(), req.user)
     });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/transit/suggest', requireAdmin, async (req, res) => {
+  try {
+    const { fromSpot = {}, toSpot = {}, mode = 'subway', city = '東京' } = req.body || {};
+    const result = await suggestTransitRouteWithGemini({ fromSpot, toSpot, mode, city });
+    if (!result.ok) {
+      return res.status(503).json({ ok: false, error: result.error || '無法估算路線' });
+    }
+    return res.json(result);
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }

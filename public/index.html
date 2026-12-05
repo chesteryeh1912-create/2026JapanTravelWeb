@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205f" />
+  <link rel="stylesheet" href="/styles.css?v=20261205g" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
@@ -484,6 +484,7 @@
           <button data-guide-panel="weather" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="snowflake" data-icon-class="w-3.5 h-3.5"></i><span>天氣穿搭</span></button>
           <button data-guide-panel="money" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="wallet" data-icon-class="w-3.5 h-3.5"></i><span>匯率記帳</span></button>
           <button data-guide-panel="phrases" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="languages" data-icon-class="w-3.5 h-3.5"></i><span>日語指指通</span></button>
+          <button data-guide-panel="deals" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="ticket-percent" data-icon-class="w-3.5 h-3.5"></i><span>折扣券＆省錢</span></button>
           <button data-guide-panel="vault" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="hotel" data-icon-class="w-3.5 h-3.5"></i><span>住宿／票券</span></button>
           <button data-guide-panel="passport" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="award" data-icon-class="w-3.5 h-3.5"></i><span>集章護照</span></button>
           <button data-guide-panel="survival" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="shield-alert" data-icon-class="w-3.5 h-3.5"></i><span>緊急錦囊</span></button>
@@ -665,6 +666,35 @@
           <div id="phraseCategoryPills" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"></div>
         </div>
         <div id="phraseCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- PANEL D2: 日本賣場折扣券與在地省錢方便情報 -->
+      <div id="guide-panel-deals" class="hidden space-y-4">
+        <div class="indigo-hero rounded-2xl border border-[#c59b4e]/45 shadow-lg text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">TAX-FREE COUPONS & LOCAL DEALS</div>
+            <h3 class="text-base sm:text-lg font-extrabold">🎟️ 日本賣場免稅折扣券 ＋ 在地省錢神技</h3>
+            <p class="text-xs text-slate-300">涵蓋唐吉訶德、Bic Camera、松本清、札幌藥妝、鶴羽、大丸百貨、Outlet 與機場免稅預訂！</p>
+          </div>
+          <button id="btnShowTaxFreeCouponCard" type="button" class="btn-gold px-4 py-2.5 rounded-xl text-xs shrink-0">
+            <i data-icon="maximize" data-icon-class="w-3.5 h-3.5"></i><span>結帳出示：免稅＋用券大字卡</span>
+          </button>
+        </div>
+
+        <div class="washi-card p-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-black text-[#162238]">篩選賣場類別：</span>
+          <div id="dealsCategoryPills" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"></div>
+        </div>
+
+        <div id="couponsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+
+        <div class="washi-card p-4 sm:p-5 space-y-3">
+          <div>
+            <div class="text-[10px] font-black tracking-widest uppercase text-[#a87e34]">LOCAL CONVENIENCE & HACKS</div>
+            <h3 class="text-base font-extrabold text-[#141c2b] mt-0.5">💡 日本在地最方便＆超划算省錢密技（東京・大宮・北海道・青森）</h3>
+          </div>
+          <div id="localDealsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
       </div>
 
       <!-- PANEL E: 航班／飯店／票券卡夾 ＋ 打包清單 -->
@@ -1345,6 +1375,16 @@
             <div class="text-[10.5px] text-emerald-700">含口袋靈感備案，立刻導航去</div>
           </button>
         </div>
+        <button id="btnSpotOpenDeals" type="button" class="w-full p-3 rounded-2xl bg-gradient-to-r from-rose-50 via-[#fffdf7] to-amber-50 border border-rose-200/80 flex items-center justify-between gap-2 text-left hover:brightness-95 active:scale-[0.99] transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm"><i data-icon="ticket-percent" data-icon-class="w-4 h-4"></i></div>
+            <div class="min-w-0">
+              <div class="font-black text-[#141c2b] text-xs">日本賣場免稅折扣券 ＆ 省錢神技</div>
+              <div class="text-[10.5px] text-rose-700 truncate">唐吉訶德 7%・Bic Camera 7%・札幌藥妝 5%・大丸百貨 5%</div>
+            </div>
+          </div>
+          <i data-icon="chevron-right" data-icon-class="w-4 h-4 text-rose-500 shrink-0"></i>
+        </button>
 
         <!-- Luxury Theme Switcher inside Spotlight -->
         <div class="space-y-2">
@@ -1658,11 +1698,26 @@
           </div>
         </div>
 
+        <!-- Google Maps Auto-Route & AI Route Lookup -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <a id="btnTransitOpenGmaps" href="#" target="_blank" rel="noopener noreferrer" class="btn-indigo py-2.5 px-3 rounded-xl text-xs">
+            <i data-icon="navigation" data-icon-class="w-3.5 h-3.5"></i><span>開啟 Google Maps 路線 ↗</span>
+          </a>
+          <button id="btnTransitAiSuggest" type="button" class="btn-soft py-2.5 px-3 rounded-xl text-xs">
+            <i data-icon="sparkles" data-icon-class="w-3.5 h-3.5 text-[#a87e34]"></i><span>AI 查實際路線＆時間帶入</span>
+          </button>
+        </div>
+
         <!-- Custom Route / Line / Platform Note -->
         <div class="space-y-1">
           <label for="transitEditRouteInput" class="block text-[11px] font-black text-[#162238]">交通路線／班次／航廈註記（選填）</label>
           <input id="transitEditRouteInput" type="text" placeholder="例：第 1 航廈步行前往入境大廳、成田特快 N'EX 往大宮、山手線 3 站..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-medium text-[#141c2b]" />
         </div>
+
+        <label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer">
+          <input id="transitAutoOpenGmapsCheck" type="checkbox" class="w-4 h-4 accent-[#162238]" />
+          <span>儲存後自動開啟 Google Maps 顯示此段真實路線</span>
+        </label>
 
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <button id="btnResetTransitAuto" type="button" class="btn-soft px-3 py-2 rounded-xl text-xs">
@@ -1720,10 +1775,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205f"></script>
-  <script src="/guide-data.js?v=20261205f"></script>
-  <script src="/travel-book.js?v=20261205f"></script>
-  <script src="/copilot.js?v=20261205f"></script>
-  <script src="/app.js?v=20261205f"></script>
+  <script src="/icons.js?v=20261205g"></script>
+  <script src="/guide-data.js?v=20261205g"></script>
+  <script src="/travel-book.js?v=20261205g"></script>
+  <script src="/copilot.js?v=20261205g"></script>
+  <script src="/app.js?v=20261205g"></script>
 </body>
 </html>

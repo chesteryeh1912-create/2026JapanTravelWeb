@@ -863,7 +863,7 @@ textarea:focus-visible {
   animation-delay: calc(min(var(--stagger, 0), 8) * 45ms);
 }
 
-/* Tactile Timeline Item Lift */
+/* Tactile Timeline Item Lift & Color-Coded Category Cards */
 .timeline-item {
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
 }
@@ -871,6 +871,57 @@ textarea:focus-visible {
 .timeline-item:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
+}
+
+/* Color-coded cards: Sightseeing (Cobalt Blue) / Food (Warm Amber) / Shopping (Rose Berry) / Night (Royal Violet) / Booking (Emerald Teal) */
+.spot-card-sight {
+  border-left: 4px solid #0284c7 !important;
+  background: linear-gradient(135deg, rgba(240, 249, 255, 0.92) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(239, 246, 255, 0.55) 100%) !important;
+}
+
+.spot-card-food {
+  border-left: 4px solid #ea580c !important;
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.94) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(254, 243, 199, 0.45) 100%) !important;
+}
+
+.spot-card-shop {
+  border-left: 4px solid #e11d48 !important;
+  background: linear-gradient(135deg, rgba(255, 241, 242, 0.94) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(252, 231, 243, 0.45) 100%) !important;
+}
+
+.spot-card-night {
+  border-left: 4px solid #7c3aed !important;
+  background: linear-gradient(135deg, rgba(245, 243, 255, 0.94) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(238, 242, 255, 0.5) 100%) !important;
+}
+
+.spot-card-booking {
+  border-left: 4px solid #0d9488 !important;
+  background: linear-gradient(135deg, rgba(240, 253, 250, 0.94) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(236, 253, 245, 0.5) 100%) !important;
+}
+
+[data-theme="midnight"] .spot-card-sight {
+  border-left: 4px solid #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.22) 0%, rgba(17, 26, 46, 0.92) 60%) !important;
+}
+
+[data-theme="midnight"] .spot-card-food {
+  border-left: 4px solid #fb923c !important;
+  background: linear-gradient(135deg, rgba(194, 65, 12, 0.22) 0%, rgba(17, 26, 46, 0.92) 60%) !important;
+}
+
+[data-theme="midnight"] .spot-card-shop {
+  border-left: 4px solid #fb7185 !important;
+  background: linear-gradient(135deg, rgba(190, 18, 60, 0.22) 0%, rgba(17, 26, 46, 0.92) 60%) !important;
+}
+
+[data-theme="midnight"] .spot-card-night {
+  border-left: 4px solid #a78bfa !important;
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.24) 0%, rgba(17, 26, 46, 0.92) 60%) !important;
+}
+
+[data-theme="midnight"] .spot-card-booking {
+  border-left: 4px solid #2dd4bf !important;
+  background: linear-gradient(135deg, rgba(15, 118, 110, 0.24) 0%, rgba(17, 26, 46, 0.92) 60%) !important;
 }
 
 /* Shimmering Animated Progress Bars */
