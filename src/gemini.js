@@ -1581,6 +1581,247 @@ async function suggestTransitRouteWithGemini({ fromSpot = {}, toSpot = {}, mode 
   return { ok: false, error: 'AI 路線查詢繁忙，請直接點 Google Maps 確認並填入分鐘數' };
 }
 
+async function planDetailedTransitRouteWithGemini({
+  origin = '',
+  destination = '',
+  mode = 'transit',
+  departureDate = '',
+  departureTime = '',
+  city = ''
+}) {
+  const from = String(origin || '').trim();
+  const to = String(destination || '').trim();
+  if (!from || !to) {
+    return { ok: false, error: '請輸入起點與終點名稱或地址' };
+  }
+
+  const dirflg = mode === 'walking' || mode === 'walk' ? 'w' : mode === 'driving' || mode === 'taxi' ? 'd' : 'r';
+  const googleMapsEmbedUrl = `https://maps.google.com/maps?saddr=${encodeURIComponent(from)}&daddr=${encodeURIComponent(to)}&dirflg=${dirflg}&output=embed&hl=zh-TW`;
+  const googleMapsExternalUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}&travelmode=${
+    dirflg === 'w' ? 'walking' : dirflg === 'd' ? 'driving' : 'transit'
+  }`;
+
+  // Tier 1: Live Google Maps Directions API if GOOGLE_MAPS_API_KEY is configured
+  const gmapsKey = String(process.env.GOOGLE_MAPS_API_KEY || '').trim();
+  if (gmapsKey) {
+    try {
+      const gMode = dirflg === 'w' ? 'walking' : dirflg === 'd' ? 'driving' : 'transit';
+      const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}&mode=${gMode}&language=zh-TW&alternatives=true&region=jp&key=${encodeURIComponent(gmapsKey)}`;
+      const gRes = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        if (gData.status === 'OK' && Array.isArray(gData.routes) && gData.routes.length > 0) {
+          const routes = gData.routes.slice(0, 3).map((r, idx) => {
+            const leg = r.legs?.[0] || {};
+            const totalMinutes = Math.max(1, Math.round((leg.duration?.value || 600) / 60));
+            const steps = (leg.steps || []).map((st) => {
+              const td = st.transit_details;
+              if (td) {
+                const lineName = td.line?.short_name || td.line?.name || '大眾運輸';
+                const veh = String(td.line?.vehicle?.type || '').toUpperCase();
+                return {
+                  type: /HIGH_SPEED|HEAVY_RAIL|RAIL/.test(veh) ? 'shinkansen' : /BUS/.test(veh) ? 'bus' : 'subway',
+                  line: lineName,
+                  from: td.departure_stop?.name || '',
+                  to: td.arrival_stop?.name || '',
+                  minutes: Math.max(1, Math.round((st.duration?.value || 60) / 60)),
+                  detail: `${td.departure_time?.text || ''} → ${td.arrival_time?.text || ''}（共 ${td.num_stops || '?'} 站，往 ${td.headsign || ''}）`
+                };
+              }
+              return {
+                type: gMode === 'driving' ? 'taxi' : 'walk',
+                line: gMode === 'driving' ? '開車／計程車' : '步行',
+                from: '',
+                to: '',
+                minutes: Math.max(1, Math.round((st.duration?.value || 60) / 60)),
+                detail: String(st.html_instructions || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+              };
+            });
+            const transitLines = steps.filter((s) => !['walk', 'taxi'].includes(s.type)).map((s) => s.line);
+            const recMode =
+              gMode === 'walking'
+                ? 'walk'
+                : gMode === 'driving'
+                  ? 'taxi'
+                  : steps.some((s) => s.type === 'shinkansen')
+                    ? 'shinkansen'
+                    : steps.some((s) => s.type === 'bus') && transitLines.length === 1
+                      ? 'bus'
+                      : 'subway';
+            return {
+              title: idx === 0 ? `Google 推薦方案 · ${transitLines.join(' → ') || (gMode === 'walking' ? '步行' : '計程車')}` : `備選方案 ${idx + 1} · ${transitLines.join(' → ') || '其他路線'}`,
+              recommendedMode: recMode,
+              totalMinutes,
+              distanceText: leg.distance?.text || '',
+              fareText: r.fare?.text || (gMode === 'walking' ? '免費' : '依 IC 卡／現場票價'),
+              jrPassCovered: transitLines.some((l) => /JR|新幹線|Shinkansen|Narita Express|はやぶさ|とき/i.test(l)),
+              summaryRouteNote: transitLines.length > 0 ? `${transitLines.join(' → ')}（約 ${totalMinutes} 分）` : `${gMode === 'walking' ? '步行' : '計程車'}約 ${totalMinutes} 分`,
+              steps,
+              tips: ['即時來自 Google Maps Directions API 路線資料']
+            };
+          });
+          return {
+            ok: true,
+            source: 'Google Maps Directions API',
+            googleMapsEmbedUrl,
+            googleMapsExternalUrl,
+            routes
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('[TransitPlan] Google Directions fallback:', err.message);
+    }
+  }
+
+  // Tier 2: Gemini Japanese Transit Planner (works immediately with GEMINI_API_KEY!)
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    const isWalk = dirflg === 'w';
+    const isDrive = dirflg === 'd';
+    const sameAirport = /機場|空港|航廈|NRT|HND|CTS/i.test(from) && /機場|空港|航廈|NRT|HND|CTS/i.test(to);
+    const demoRoute = sameAirport
+      ? {
+          title: '航廈內直達步行',
+          recommendedMode: 'same_venue',
+          totalMinutes: 5,
+          distanceText: '約 300 公尺',
+          fareText: '免費',
+          jrPassCovered: false,
+          summaryRouteNote: '同機場航廈內步行約 5 分鐘',
+          steps: [
+            { type: 'walk', line: '航廈內步行', from, to, minutes: 5, detail: '依機場指標步行移動，無需搭車' }
+          ],
+          tips: ['機場內指標清楚（繁體中文／漢字皆有），預留 5 分鐘即可輕鬆到達。']
+        }
+      : {
+          title: isWalk ? '市區步行路線' : isDrive ? '計程車／包車直達' : `推薦大眾運輸（${from} → ${to}）`,
+          recommendedMode: isWalk ? 'walk' : isDrive ? 'taxi' : 'subway',
+          totalMinutes: isWalk ? 15 : isDrive ? 20 : 28,
+          distanceText: isWalk ? '約 1.1 km' : '約 8.5 km',
+          fareText: isWalk ? '免費' : isDrive ? '約 ¥3,200' : '約 ¥220–¥580（可用 Suica）',
+          jrPassCovered: !isWalk && !isDrive,
+          summaryRouteNote: isWalk ? `步行至 ${to}（約 15 分）` : isDrive ? `計程車直達 ${to}（約 20 分）` : `JR／地鐵轉乘往 ${to}（約 28 分）`,
+          steps: [
+            { type: 'walk', line: '步行進站', from, to: '最近車站', minutes: 4, detail: '步行至鄰近 JR／地鐵入口' },
+            { type: isWalk ? 'walk' : isDrive ? 'taxi' : 'subway', line: isWalk ? '市區步行' : isDrive ? '計程車' : 'JR / 地鐵主要路線', from, to, minutes: isWalk ? 11 : 20, detail: '連上 GEMINI_API_KEY 後會顯示真實日本路線名、月台與轉乘站！' },
+            { type: 'walk', line: '步行抵達', from: '目的地出口', to, minutes: 4, detail: '依出口指標步行即達' }
+          ],
+          tips: ['上方已同步內嵌真實 Google Maps 路線地圖，免跳轉即可直接查看！']
+        };
+    return {
+      ok: true,
+      source: '站內路線示範引擎（內嵌 Google Maps 地圖）',
+      googleMapsEmbedUrl,
+      googleMapsExternalUrl,
+      routes: [demoRoute]
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const modeLabel = dirflg === 'w' ? '步行' : dirflg === 'd' ? '計程車／自駕' : '大眾運輸（JR／新幹線／地鐵／私鐵／巴士）';
+  const prompt = `你是精通日本全國鐵道與市區大眾運輸的頂級轉乘導遊（熟悉 Google Maps 日本路線、JR 東日本、北海道新幹線、東京 Metro、都營地下鐵、京成 Skyliner、N'EX、札幌地鐵、函館市電、青森市營巴士）。
+
+請規劃從「${from}」到「${to}」的詳細日本交通轉乘路線（優先交通方式：${modeLabel}${city ? `，所在城市參考：${city}` : ''}${departureDate ? `，日期：${departureDate}` : ''}${departureTime ? `，出發時間：${departureTime}` : ''}）。
+
+重要規則：
+1. 若兩點都在同一個機場、同一棟車站或步行 8 分鐘內，請直接給 1 條步行／航廈內方案（不要硬湊搭車）。
+2. 一般跨區或跨城路線請提供 **2 條實用方案**（方案 1：最快／最順路；方案 2：省錢／JR Pass 適用或免轉車備案）。
+3. 每個步驟（steps）都要寫出真實的日本路線名稱（例：JR 宇都宮線、東京 Metro 銀座線、成田特快 N'EX、上越新幹線 とき、函館市電 2 號系統）、上車站、下車站、所需分鐘數、出口／月台／車廂建議！
+4. 請回傳純 JSON：
+{
+  "routes": [
+    {
+      "title": "方案名稱（例：最快直達 · 成田特快 N'EX）",
+      "recommendedMode": "same_venue | walk | subway | shinkansen | taxi | bus | flight",
+      "totalMinutes": 68,
+      "distanceText": "約 74 km",
+      "fareText": "約 ¥3,290（可用 Suica / JR Pass）",
+      "jrPassCovered": true,
+      "summaryRouteNote": "精簡 25 字內路線註記，適合直接存入行程表（例：成田特快 N'EX 直達大宮站）",
+      "steps": [
+        {
+          "type": "walk | subway | shinkansen | bus | taxi | flight",
+          "line": "路線或交通名稱（例：JR 成田特快 N'EX）",
+          "from": "上車站／起點",
+          "to": "下車站／終點",
+          "minutes": 58,
+          "detail": "月台、出口方向、是否需劃位或大件行李提醒"
+        }
+      ],
+      "tips": ["實戰轉乘避坑提醒 1（例：12 月大雪預留轉乘緩衝、推薦車廂或出口）"]
+    }
+  ]
+}`;
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 1) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json', temperature: 0.2 }
+        });
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        const allowedModes = ['same_venue', 'walk', 'subway', 'shinkansen', 'taxi', 'bus', 'flight', 'none'];
+        const routes = (Array.isArray(parsed?.routes) ? parsed.routes : []).slice(0, 3).map((r) => ({
+          title: String(r.title || '推薦交通方案').trim(),
+          recommendedMode: allowedModes.includes(r.recommendedMode) ? r.recommendedMode : 'subway',
+          totalMinutes: Math.max(0, Math.round(Number(r.totalMinutes) || 15)),
+          distanceText: String(r.distanceText || '').trim(),
+          fareText: String(r.fareText || '').trim(),
+          jrPassCovered: Boolean(r.jrPassCovered),
+          summaryRouteNote: String(r.summaryRouteNote || r.title || '').trim(),
+          steps: Array.isArray(r.steps)
+            ? r.steps.map((st) => ({
+                type: String(st.type || 'walk').trim(),
+                line: String(st.line || '').trim(),
+                from: String(st.from || '').trim(),
+                to: String(st.to || '').trim(),
+                minutes: Math.max(0, Math.round(Number(st.minutes) || 5)),
+                detail: String(st.detail || '').trim()
+              }))
+            : [],
+          tips: Array.isArray(r.tips) ? r.tips.map(String).filter(Boolean).slice(0, 3) : []
+        }));
+        if (routes.length === 0) throw new Error('未能產生轉乘方案');
+        return {
+          ok: true,
+          source: `Google Maps 內嵌地圖 ＋ Gemini (${model})`,
+          googleMapsEmbedUrl,
+          googleMapsExternalUrl,
+          routes
+        };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 1) {
+          await sleep(600);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    source: 'Google Maps 內嵌地圖（AI 轉乘明細暫時繁忙）',
+    googleMapsEmbedUrl,
+    googleMapsExternalUrl,
+    routes: []
+  };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
@@ -1592,5 +1833,6 @@ module.exports = {
   parseUniversalBookingWithGemini,
   enrichSpotWithGemini,
   runAssistantCommandWithGemini,
-  suggestTransitRouteWithGemini
+  suggestTransitRouteWithGemini,
+  planDetailedTransitRouteWithGemini
 };

@@ -1168,7 +1168,7 @@
 
   function switchGuidePanel(panelName) {
     appState.ui.guidePanel = panelName;
-    ['ai', 'vision', 'weather', 'money', 'phrases', 'deals', 'vault', 'passport', 'survival'].forEach((name) => {
+    ['ai', 'transit', 'vision', 'weather', 'money', 'phrases', 'deals', 'vault', 'passport', 'survival'].forEach((name) => {
       const el = document.getElementById(`guide-panel-${name}`);
       if (!el) return;
       el.classList.toggle('hidden', name !== panelName);
@@ -1183,6 +1183,25 @@
     });
     if (panelName === 'passport') window.TravelCopilot?.renderStampPassport();
     if (panelName === 'deals') renderDealsPanel();
+    if (panelName === 'transit') populateTransitApplySpotSelect();
+  }
+
+  function populateTransitApplySpotSelect() {
+    const sel = document.getElementById('transitPlanApplySpotSelect');
+    if (!sel) return;
+    const prevVal = sel.value;
+    const opts = ['<option value="">（選填）查完直接導入行程站點...</option>'];
+    (appState.days || []).forEach((d) => {
+      (d.spots || []).forEach((s, idx) => {
+        if (idx === 0) return; // First stop of a day has no incoming leg
+        const prevTitle = d.spots[idx - 1]?.title || '';
+        opts.push(
+          `<option value="${escapeHtml(s.id)}">D${d.dayNum} (${escapeHtml(d.shortDate)}) ${escapeHtml(prevTitle.slice(0, 10))} → ${escapeHtml(s.title.slice(0, 14))}</option>`
+        );
+      });
+    });
+    sel.innerHTML = opts.join('');
+    if (prevVal) sel.value = prevVal;
   }
 
   // =========================================================================
@@ -2006,6 +2025,14 @@
                   }
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-action="plan-leg-inapp"
+                    data-day-id="${escapeHtml(day.id)}"
+                    data-spot-id="${escapeHtml(s.id)}"
+                    title="直接在網頁內查詢 Google Maps 與轉乘明細（免跳轉）"
+                    class="btn-chip btn-chip-soft !min-h-[26px] !py-1 !px-2 !rounded-full !text-[10.5px]"
+                  >${ico('train', 'w-3 h-3')}<span>站內轉乘</span></button>
                   <a
                     href="${buildGoogleMapsLegUrl(prevSpot, s)}"
                     target="_blank"
@@ -2459,20 +2486,32 @@
           (c) => `
             <div class="washi-card ${colorAccentMap[c.color] || ''} p-4 flex flex-col justify-between gap-3">
               <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black">${escapeHtml(c.category)}</span>
                   <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10.5px] font-black">${escapeHtml(c.badge)}</span>
                 </div>
                 <div class="text-sm font-black text-[#141c2b] leading-snug">${escapeHtml(c.store)}</div>
+                ${
+                  c.validity
+                    ? `<div class="text-[10.5px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-lg px-2 py-1">✅ ${escapeHtml(c.validity)}</div>`
+                    : ''
+                }
                 <div class="p-2.5 rounded-xl bg-[#f7f6f1] border border-slate-200/70 space-y-1 text-[11.5px] text-slate-700">
                   <div><strong>💰 優惠門檻：</strong>${escapeHtml(c.threshold)}</div>
                   <div><strong>📍 沿途分店：</strong>${escapeHtml(c.cities)}</div>
                 </div>
                 <div class="text-[11px] text-[#75541a] bg-[#fbf4e4]/80 rounded-xl px-2.5 py-1.5 leading-relaxed">${escapeHtml(c.tip)}</div>
               </div>
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="btn-gold py-2 px-2.5 rounded-xl text-xs">${ico('external-link', 'w-3.5 h-3.5')}<span>開啟官方折價券</span></a>
-                <button type="button" data-coupon-jp="${escapeHtml(c.jpAsk)}" data-coupon-store="${escapeHtml(c.store)}" class="btn-indigo py-2 px-2.5 rounded-xl text-xs">${ico('maximize', 'w-3.5 h-3.5')}<span>給店員看日語</span></button>
+              <div class="space-y-1.5 pt-1">
+                <div class="grid grid-cols-2 gap-1.5">
+                  <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="btn-gold py-2 px-2 rounded-xl text-[11.5px]">${ico('external-link', 'w-3.5 h-3.5')}<span>官方優惠頁</span></a>
+                  <button type="button" data-coupon-jp="${escapeHtml(c.jpAsk)}" data-coupon-store="${escapeHtml(c.store)}" class="btn-indigo py-2 px-2 rounded-xl text-[11.5px]">${ico('maximize', 'w-3.5 h-3.5')}<span>給店員看日語</span></button>
+                </div>
+                ${
+                  c.searchQuery
+                    ? `<a href="https://www.google.com/search?q=${encodeURIComponent(c.searchQuery)}" target="_blank" rel="noopener noreferrer" class="w-full btn-soft py-1.5 px-2.5 rounded-xl text-[11px]">${ico('search', 'w-3 h-3')}<span>備援：搜 2026/12 最新掃碼條碼 ↗</span></a>`
+                    : ''
+                }
               </div>
             </div>
           `
@@ -4379,15 +4418,29 @@
       showToast(`🎨 已切換視覺主題：${names[btn.dataset.themeChoice] || btn.dataset.themeChoice}`);
     });
 
-    // Transit Leg Editor Modal (Edit Transport Mode, Minutes, Route Note + Auto Google Maps & AI Route Suggest!)
+    // Transit Leg Editor Modal (Edit Transport Mode, Minutes, Route Note + In-App Zero-Redirect Google Maps & AI Transfer Planner!)
     let selectedTransitMode = 'subway';
     let transitEditContext = { fromSpot: null, toSpot: null, day: null };
+    let lastModalPlannedRoutes = [];
+
+    const buildGoogleMapsEmbedUrl = (fromSpot, toSpot, mode) => {
+      const origin = fromSpot?.address && fromSpot.address.length > 4 ? `${fromSpot.title} ${fromSpot.address}` : `${fromSpot?.title || ''} ${fromSpot?.city || 'Japan'}`;
+      const dest = toSpot?.address && toSpot.address.length > 4 ? `${toSpot.title} ${toSpot.address}` : `${toSpot?.title || ''} ${toSpot?.city || 'Japan'}`;
+      const gmMode = TRANSIT_MODE_META[mode]?.gmapMode || 'transit';
+      const dirflg = gmMode === 'walking' ? 'w' : gmMode === 'driving' ? 'd' : 'r';
+      return `https://maps.google.com/maps?saddr=${encodeURIComponent(origin)}&daddr=${encodeURIComponent(dest)}&dirflg=${dirflg}&output=embed&hl=zh-TW`;
+    };
 
     const updateTransitModalGmapsHref = () => {
       const linkEl = document.getElementById('btnTransitOpenGmaps');
       if (!linkEl || !transitEditContext.fromSpot || !transitEditContext.toSpot) return;
       const virtualTo = { ...transitEditContext.toSpot, transitFromPrev: { mode: selectedTransitMode } };
       linkEl.href = buildGoogleMapsLegUrl(transitEditContext.fromSpot, virtualTo);
+      const wrap = document.getElementById('transitModalInlineWrap');
+      const iframe = document.getElementById('transitModalMapIframe');
+      if (wrap && !wrap.classList.contains('hidden') && iframe) {
+        iframe.src = buildGoogleMapsEmbedUrl(transitEditContext.fromSpot, transitEditContext.toSpot, selectedTransitMode);
+      }
     };
 
     const applyTransitModeBtnStyles = () => {
@@ -4413,6 +4466,7 @@
       const curSpot = day.spots[idx];
       const est = estimateTransit(prevSpot, curSpot);
       transitEditContext = { fromSpot: prevSpot, toSpot: curSpot, day };
+      lastModalPlannedRoutes = [];
 
       document.getElementById('transitEditDayId').value = dayId;
       document.getElementById('transitEditSpotId').value = spotId;
@@ -4425,6 +4479,9 @@
         Number.isFinite(Number(curSpot.transitFromPrev?.minutes)) ? curSpot.transitFromPrev.minutes : est.minutes
       );
       document.getElementById('transitEditRouteInput').value = curSpot.transitFromPrev?.route ?? est.route ?? '';
+      document.getElementById('transitModalInlineWrap')?.classList.add('hidden');
+      const cardsBox = document.getElementById('transitModalPlanCards');
+      if (cardsBox) cardsBox.innerHTML = '';
       const autoOpenChk = document.getElementById('transitAutoOpenGmapsCheck');
       if (autoOpenChk) autoOpenChk.checked = false;
       document.getElementById('transitEditModal')?.classList.remove('hidden');
@@ -4455,35 +4512,263 @@
         }
       });
     });
+
+    document.getElementById('btnTransitEmbedGmaps')?.addEventListener('click', () => {
+      if (!transitEditContext.fromSpot || !transitEditContext.toSpot) return;
+      document.getElementById('transitModalInlineWrap')?.classList.remove('hidden');
+      const iframe = document.getElementById('transitModalMapIframe');
+      if (iframe) {
+        iframe.src = buildGoogleMapsEmbedUrl(transitEditContext.fromSpot, transitEditContext.toSpot, selectedTransitMode);
+      }
+      updateTransitModalGmapsHref();
+    });
+
     document.getElementById('btnTransitAiSuggest')?.addEventListener('click', async () => {
       if (!transitEditContext.fromSpot || !transitEditContext.toSpot) return;
       const btn = document.getElementById('btnTransitAiSuggest');
       btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span><span>AI 查詢實際路線中...</span>';
+      btn.innerHTML = '<span>⏳</span><span>站內查詢 Google 路線與轉乘中...</span>';
       try {
-        const res = await fetch('/api/admin/transit/suggest', {
+        const gmMode = TRANSIT_MODE_META[selectedTransitMode]?.gmapMode || 'transit';
+        const origin = `${transitEditContext.fromSpot.title} ${transitEditContext.fromSpot.address || transitEditContext.fromSpot.city || ''}`.trim();
+        const destination = `${transitEditContext.toSpot.title} ${transitEditContext.toSpot.address || transitEditContext.toSpot.city || ''}`.trim();
+        const res = await fetch('/api/transit/plan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            fromSpot: transitEditContext.fromSpot,
-            toSpot: transitEditContext.toSpot,
-            mode: selectedTransitMode,
+            origin,
+            destination,
+            mode: gmMode,
+            departureDate: transitEditContext.day?.date || '',
             city: transitEditContext.day?.city || '東京'
           })
         });
         const data = await res.json();
-        if (!res.ok || !data.ok || !data.suggestion) throw new Error(data.error || '查詢失敗');
-        selectedTransitMode = data.suggestion.mode || selectedTransitMode;
-        applyTransitModeBtnStyles();
-        document.getElementById('transitEditMinutesInput').value = String(data.suggestion.minutes);
-        document.getElementById('transitEditRouteInput').value = data.suggestion.route || '';
-        showToast(`✨ AI 已帶入建議：${data.suggestion.minutes} 分鐘（${data.suggestion.route || '可再點 Google Maps 確認'}）`);
+        if (!res.ok || !data.ok) throw new Error(data.error || '查詢失敗');
+
+        document.getElementById('transitModalInlineWrap')?.classList.remove('hidden');
+        const iframe = document.getElementById('transitModalMapIframe');
+        if (iframe && data.googleMapsEmbedUrl) iframe.src = data.googleMapsEmbedUrl;
+
+        lastModalPlannedRoutes = Array.isArray(data.routes) ? data.routes : [];
+        const cardsBox = document.getElementById('transitModalPlanCards');
+        if (cardsBox) {
+          cardsBox.innerHTML = lastModalPlannedRoutes
+            .map(
+              (r, idx) => `
+                <button type="button" data-pick-modal-route="${idx}" class="w-full text-left p-2.5 rounded-xl border ${idx === 0 ? 'border-[#c59b4e] bg-[#fffdf6]' : 'border-slate-200 bg-white'} hover:border-[#c59b4e] transition space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-black text-[#141c2b] text-[11.5px]">${escapeHtml(r.title)}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black shrink-0">${r.totalMinutes} 分${r.fareText ? ` · ${escapeHtml(r.fareText.slice(0, 14))}` : ''}</span>
+                  </div>
+                  <div class="text-[10.5px] text-slate-600">${(r.steps || []).map((st) => `${st.line}(${st.minutes}分)`).join(' → ')}</div>
+                </button>
+              `
+            )
+            .join('');
+        }
+        if (lastModalPlannedRoutes[0]) {
+          const top = lastModalPlannedRoutes[0];
+          selectedTransitMode = top.recommendedMode || selectedTransitMode;
+          applyTransitModeBtnStyles();
+          document.getElementById('transitEditMinutesInput').value = String(top.totalMinutes);
+          document.getElementById('transitEditRouteInput').value = top.summaryRouteNote || top.title || '';
+          showToast(`✨ 已直接導入推薦轉乘：${top.totalMinutes} 分鐘（${top.summaryRouteNote}）`);
+        }
       } catch (err) {
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `${ico('sparkles', 'w-3.5 h-3.5 text-[#a87e34]')}<span>AI 查實際路線＆時間帶入</span>`;
+        btn.innerHTML = `${ico('sparkles', 'w-3.5 h-3.5 text-[#a87e34]')}<span>站內查轉乘＆自動帶入</span>`;
       }
+    });
+
+    document.getElementById('transitModalPlanCards')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pick-modal-route]');
+      if (!b) return;
+      const r = lastModalPlannedRoutes[Number(b.dataset.pickModalRoute)];
+      if (!r) return;
+      selectedTransitMode = r.recommendedMode || selectedTransitMode;
+      applyTransitModeBtnStyles();
+      document.getElementById('transitEditMinutesInput').value = String(r.totalMinutes);
+      document.getElementById('transitEditRouteInput').value = r.summaryRouteNote || r.title || '';
+      showToast(`已切換套用方案：${r.title}（${r.totalMinutes} 分）`);
+    });
+
+    // ---- Dedicated In-App Zero-Redirect Google Maps Transit Planner Panel ----
+    let lastStandalonePlannedRoutes = [];
+
+    const runInAppTransitPlanner = async (origin, destination, mode = 'transit') => {
+      const area = document.getElementById('transitPlanResultArea');
+      const iframe = document.getElementById('transitPlannerIframe');
+      const extLink = document.getElementById('transitPlanExternalGmapsLink');
+      const badge = document.getElementById('transitPlanSourceBadge');
+      const box = document.getElementById('transitPlannerResults');
+      const btn = document.getElementById('btnRunTransitPlan');
+
+      if (!origin || !destination) return showToast('請輸入起點與終點', true);
+
+      area?.classList.remove('hidden');
+      const dirflg = mode === 'walking' ? 'w' : mode === 'driving' ? 'd' : 'r';
+      if (iframe) {
+        iframe.src = `https://maps.google.com/maps?saddr=${encodeURIComponent(origin)}&daddr=${encodeURIComponent(destination)}&dirflg=${dirflg}&output=embed&hl=zh-TW`;
+      }
+      if (extLink) {
+        extLink.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&travelmode=${mode}`;
+      }
+      if (box) {
+        box.innerHTML = `<div class="washi-card p-6 text-center text-xs font-bold text-[#a87e34]">⏳ 正在整理日本逐段轉乘班次、車資與出口提醒...</div>`;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span><span>查詢轉乘中...</span>';
+      }
+
+      try {
+        const activeDay = appState.days.find((d) => d.id === appState.ui.activeDayId);
+        const res = await fetch('/api/transit/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            origin,
+            destination,
+            mode,
+            departureDate: activeDay?.date || '',
+            city: activeDay?.city || ''
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '查詢失敗');
+        if (badge) badge.textContent = `📡 資料來源：${data.source || 'Google Maps ＋ AI 轉乘引擎'}`;
+        if (iframe && data.googleMapsEmbedUrl) iframe.src = data.googleMapsEmbedUrl;
+        if (extLink && data.googleMapsExternalUrl) extLink.href = data.googleMapsExternalUrl;
+
+        lastStandalonePlannedRoutes = Array.isArray(data.routes) ? data.routes : [];
+        const stepIcon = { walk: '🚶', subway: '🚇', shinkansen: '🚄', bus: '🚌', taxi: '🚕', flight: '✈️' };
+        if (box) {
+          box.innerHTML =
+            lastStandalonePlannedRoutes.length > 0
+              ? lastStandalonePlannedRoutes
+                  .map(
+                    (r, rIdx) => `
+                      <div class="washi-card p-4 space-y-3 text-xs border-l-4 ${rIdx === 0 ? 'border-l-[#c59b4e]' : 'border-l-sky-500'}">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                          <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              <span class="px-2 py-0.5 rounded-full bg-[#162238] text-[#edd6a3] text-[10px] font-black">${rIdx === 0 ? '👑 推薦方案' : `備選方案 ${rIdx + 1}`}</span>
+                              ${r.jrPassCovered ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">✓ 適用 JR Pass</span>' : ''}
+                            </div>
+                            <h4 class="text-sm font-black text-[#141c2b]">${escapeHtml(r.title)}</h4>
+                          </div>
+                          <div class="text-right shrink-0">
+                            <div class="text-base font-black text-[#162238]">約 ${r.totalMinutes} 分鐘</div>
+                            <div class="text-[11px] font-bold text-[#a87e34]">${escapeHtml(r.fareText || '')}${r.distanceText ? ` · ${escapeHtml(r.distanceText)}` : ''}</div>
+                          </div>
+                        </div>
+
+                        <div class="space-y-2 border-l-2 border-dashed border-[#c59b4e]/60 pl-3 ml-1">
+                          ${(r.steps || [])
+                            .map(
+                              (st) => `
+                                <div class="p-2 rounded-xl bg-[#f7f6f1] border border-slate-200/70 space-y-0.5">
+                                  <div class="flex items-center justify-between gap-2">
+                                    <span class="font-black text-[#141c2b]">${stepIcon[st.type] || '🚃'} ${escapeHtml(st.line)}</span>
+                                    <span class="font-mono font-bold text-[#a87e34] shrink-0">${st.minutes} 分</span>
+                                  </div>
+                                  ${st.from || st.to ? `<div class="text-[11px] font-bold text-slate-700">${escapeHtml(st.from)} → ${escapeHtml(st.to)}</div>` : ''}
+                                  ${st.detail ? `<div class="text-[11px] text-slate-500">${escapeHtml(st.detail)}</div>` : ''}
+                                </div>
+                              `
+                            )
+                            .join('')}
+                        </div>
+
+                        ${
+                          (r.tips || []).length > 0
+                            ? `<div class="p-2.5 rounded-xl bg-[#fbf4e4]/80 text-[11px] text-[#75541a] font-medium space-y-0.5">${r.tips.map((t) => `<div>✦ ${escapeHtml(t)}</div>`).join('')}</div>`
+                            : ''
+                        }
+
+                        ${
+                          isAdmin()
+                            ? `<div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                                 <button type="button" data-apply-planned-route="${rIdx}" class="btn-gold px-3.5 py-2 rounded-xl text-xs">
+                                   ${ico('download', 'w-3.5 h-3.5')}<span>一鍵導入行程通勤</span>
+                                 </button>
+                               </div>`
+                            : ''
+                        }
+                      </div>
+                    `
+                  )
+                  .join('')
+              : `<div class="washi-card p-5 text-center text-xs text-slate-500">已於左側載入 Google Maps 路線地圖，可直接縮放檢視！</div>`;
+        }
+      } catch (err) {
+        if (box) box.innerHTML = `<div class="washi-card p-4 text-xs font-bold text-red-600">⚠️ ${escapeHtml(err.message)}</div>`;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `${ico('route', 'w-4 h-4')}<span>站內查路線（免跳轉）</span>`;
+        }
+      }
+    };
+
+    document.getElementById('btnSwapTransitPlan')?.addEventListener('click', () => {
+      const o = document.getElementById('transitPlanOriginInput');
+      const d = document.getElementById('transitPlanDestInput');
+      if (o && d) {
+        const tmp = o.value;
+        o.value = d.value;
+        d.value = tmp;
+      }
+    });
+    document.querySelectorAll('[data-quick-route]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [orig, dest] = (btn.dataset.quickRoute || '').split('|');
+        document.getElementById('transitPlanOriginInput').value = orig || '';
+        document.getElementById('transitPlanDestInput').value = dest || '';
+        runInAppTransitPlanner(orig, dest, document.getElementById('transitPlanModeSelect')?.value || 'transit');
+      });
+    });
+    document.getElementById('transitPlannerForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runInAppTransitPlanner(
+        document.getElementById('transitPlanOriginInput')?.value.trim(),
+        document.getElementById('transitPlanDestInput')?.value.trim(),
+        document.getElementById('transitPlanModeSelect')?.value || 'transit'
+      );
+    });
+    document.getElementById('transitPlannerResults')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-apply-planned-route]');
+      if (!btn || !isAdmin()) return;
+      const r = lastStandalonePlannedRoutes[Number(btn.dataset.applyPlannedRoute)];
+      if (!r) return;
+      const spotId = document.getElementById('transitPlanApplySpotSelect')?.value;
+      if (!spotId) {
+        showToast('請先在上方下拉選單選擇要導入哪一段行程站點！', true);
+        document.getElementById('transitPlanApplySpotSelect')?.focus();
+        return;
+      }
+      const patchObj = {
+        mode: r.recommendedMode || 'subway',
+        minutes: r.totalMinutes,
+        route: r.summaryRouteNote || r.title
+      };
+      const applyPatch = (obj) => {
+        if (obj) obj.transitFromPrev = { ...patchObj };
+      };
+      applyPatch(appState.items.find((i) => i.id === spotId));
+      appState.days.forEach((d) => applyPatch((d.spots || []).find((s) => s.id === spotId)));
+      flagItineraryUpdated(`已導入轉乘路線：${patchObj.route}（${patchObj.minutes}分）`);
+      persistState(`✅ 已將「${patchObj.route} · ${patchObj.minutes} 分鐘」導入行程時間軸！`);
+      switchTab('planner');
+    });
+
+    document.getElementById('btnSpotOpenTransitPlanner')?.addEventListener('click', () => {
+      document.getElementById('spotlightSheet')?.classList.add('hidden');
+      switchTab('guide');
+      switchGuidePanel('transit');
     });
     document.getElementById('btnResetTransitAuto')?.addEventListener('click', () => {
       const spotId = document.getElementById('transitEditSpotId').value;
@@ -6052,6 +6337,25 @@
         }, 120);
       } else if (action === 'edit-transit') {
         openTransitEditModal(dayId, spotId);
+      } else if (action === 'plan-leg-inapp') {
+        const day = appState.days.find((d) => d.id === dayId);
+        const idx = (day?.spots || []).findIndex((s) => s.id === spotId);
+        if (day && idx > 0) {
+          const prevSp = day.spots[idx - 1];
+          const curSp = day.spots[idx];
+          const orig = `${prevSp.title} ${prevSp.address || prevSp.city || ''}`.trim();
+          const dest = `${curSp.title} ${curSp.address || curSp.city || ''}`.trim();
+          const gmMode = TRANSIT_MODE_META[curSp.transitFromPrev?.mode]?.gmapMode || 'transit';
+          switchTab('guide');
+          switchGuidePanel('transit');
+          document.getElementById('transitPlanOriginInput').value = orig;
+          document.getElementById('transitPlanDestInput').value = dest;
+          const mSel = document.getElementById('transitPlanModeSelect');
+          if (mSel) mSel.value = gmMode;
+          const aSel = document.getElementById('transitPlanApplySpotSelect');
+          if (aSel) aSel.value = curSp.id;
+          runInAppTransitPlanner(orig, dest, gmMode);
+        }
       } else if (action === 'enrich-spot') {
         const sp = appState.items.find((i) => i.id === spotId);
         if (!sp || !isAdmin()) return;

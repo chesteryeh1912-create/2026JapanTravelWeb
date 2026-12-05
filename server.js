@@ -26,7 +26,8 @@ const {
   parseUniversalBookingWithGemini,
   enrichSpotWithGemini,
   runAssistantCommandWithGemini,
-  suggestTransitRouteWithGemini
+  suggestTransitRouteWithGemini,
+  planDetailedTransitRouteWithGemini
 } = require('./src/gemini');
 const {
   getPushStatus,
@@ -1584,6 +1585,34 @@ app.post('/api/admin/assistant/undo', requireAdmin, async (req, res) => {
       ok: true,
       state: sanitizeStateForClient(loadState(), req.user)
     });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// In-App Google Maps + Step-by-Step Transit Route Planner (Zero Redirect Required! Available to Admin & Travelers)
+app.post('/api/transit/plan', requireAuth, async (req, res) => {
+  try {
+    const {
+      origin = '',
+      destination = '',
+      mode = 'transit',
+      departureDate = '',
+      departureTime = '',
+      city = ''
+    } = req.body || {};
+    const result = await planDetailedTransitRouteWithGemini({
+      origin,
+      destination,
+      mode,
+      departureDate,
+      departureTime,
+      city
+    });
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
