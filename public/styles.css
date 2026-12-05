@@ -651,27 +651,32 @@ body::before {
   color: #141c2b !important;
 }
 
-/* Native Fixed App Shell on Mobile & Tablet (< 1024px) — Strictly pinned to visible viewport, body uses #0b162a so iOS tints top status/glass area deep blue (NEVER white!) */
+/* Native Fixed App Shell on Mobile & Tablet (< 1024px)
+   Fixes iOS WebKit black-translucent + viewport-fit=cover "bottom chin gap" bug:
+   In iOS standalone PWA, 100% omits env(safe-area-inset-top), so html must be calc(100% + env(safe-area-inset-top))
+   and #appShell must fill body (position: relative; height: 100%) instead of position: fixed; bottom: 0! */
 @media (max-width: 1023px) {
-  html,
+  html {
+    height: calc(100% + env(safe-area-inset-top, 0px)) !important;
+    min-height: calc(100% + env(safe-area-inset-top, 0px)) !important;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: #0b162a !important;
+  }
+
   body {
     height: 100% !important;
-    min-height: 0 !important;
+    min-height: 100% !important;
     overflow: hidden;
     overscroll-behavior: none;
     background-color: #0b162a !important;
   }
 
   #appShell:not(.hidden) {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    position: relative !important;
     width: 100%;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: 100% !important;
+    height: 100% !important;
+    min-height: 100% !important;
     display: flex;
     flex-direction: column;
     overflow: hidden;
