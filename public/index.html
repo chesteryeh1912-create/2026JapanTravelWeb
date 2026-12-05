@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#162238" />
+  <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="旅拾手帖" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="icon" type="image/png" href="/icons/icon-192.png" />
@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205j" />
+  <link rel="stylesheet" href="/styles.css?v=20261205k" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
@@ -237,85 +237,113 @@
   <!-- ==================== PROTECTED APP SHELL (Hidden until authenticated) ==================== -->
   <div id="appShell" class="hidden min-h-screen flex flex-col">
 
-  <!-- ==================== TOP BAR (Fixed Native App Header on Mobile + Full Nav on Desktop) ==================== -->
+  <!-- ==================== TOP BAR (Clean Zero-Truncation Header + Overflow Utility Menu) ==================== -->
   <header id="appHeader" class="glass-header text-white sticky top-0 z-50">
-    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 h-[52px] lg:h-16 flex items-center justify-between gap-2">
-      <!-- Brand -->
-      <button type="button" data-tab-jump="planner" class="flex items-center gap-2.5 text-left min-w-0 group">
+    <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 h-[54px] lg:h-16 flex items-center justify-between gap-3">
+      <!-- Brand (Guaranteed Never Truncated) -->
+      <button type="button" data-tab-jump="planner" class="flex items-center gap-2.5 text-left shrink-0 group">
         <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#f6e3b5] via-[#cca256] to-[#946b26] flex items-center justify-center text-[#0e1628] font-black text-sm sm:text-base shadow-md ring-1 ring-white/25 shrink-0 font-serif-editorial group-hover:scale-105 transition-transform">
           旅
         </div>
-        <div class="min-w-0">
+        <div class="shrink-0">
           <div class="flex items-center gap-2">
-            <span id="mobileHeaderTitle" class="text-[15px] sm:text-[16px] font-black tracking-wide text-white truncate font-serif-editorial">旅拾手帖</span>
-            <span class="hidden sm:inline text-[9.5px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full bg-[#c59b4e]/20 text-[#f2d89c] border border-[#c59b4e]/40 font-extrabold">JAPAN 26/27</span>
+            <span id="mobileHeaderTitle" class="text-[15px] sm:text-[16px] font-black tracking-wide text-white whitespace-nowrap font-serif-editorial">旅拾手帖</span>
+            <span class="hidden xl:inline text-[9.5px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full bg-[#c59b4e]/20 text-[#f2d89c] border border-[#c59b4e]/40 font-extrabold whitespace-nowrap">JAPAN 26/27</span>
           </div>
-          <p class="text-[10px] tracking-[0.06em] text-slate-300/80 truncate leading-tight tabular-nums">12.22 – 01.02 · 12 DAYS WINTER EDITION</p>
+          <p class="hidden sm:block text-[10px] tracking-[0.06em] text-slate-300/80 whitespace-nowrap leading-tight tabular-nums">12.22 – 01.02 · 日本 12 日冬旅</p>
         </div>
       </button>
 
-      <!-- Desktop Primary Navigation (lg+) -->
-      <nav class="hidden lg:flex items-center gap-1 bg-white/5 p-1 rounded-2xl border border-white/10">
-        <button data-tab="planner" class="desktop-nav-tab active px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+      <!-- Desktop Primary Navigation (lg+, crisp whitespace-nowrap pills) -->
+      <nav class="hidden lg:flex items-center gap-1 bg-white/5 p-1 rounded-2xl border border-white/10 shrink-0">
+        <button data-tab="planner" class="desktop-nav-tab active px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap">
           <i data-icon="calendar-days" data-icon-class="w-4 h-4"></i><span>排行程</span>
           <span data-badge="scheduled" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0</span>
         </button>
-        <button data-tab="inbox" class="admin-only desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+        <button data-tab="inbox" class="admin-only desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap">
           <i data-icon="inbox" data-icon-class="w-4 h-4"></i><span>靈感箱</span>
           <span data-badge="inbox" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0</span>
         </button>
-        <button data-tab="guide" class="desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+        <button data-tab="guide" class="desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap">
           <i data-icon="compass" data-icon-class="w-4 h-4"></i><span>行動導遊</span>
         </button>
-        <button data-tab="book" class="desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
-          <i data-icon="book-open" data-icon-class="w-4 h-4"></i><span>匯出旅行書</span>
+        <button data-tab="book" class="desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap">
+          <i data-icon="book-open" data-icon-class="w-4 h-4"></i><span>旅行書</span>
         </button>
-        <button data-tab="instagram" class="admin-only desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 relative">
-          <i data-icon="send" data-icon-class="w-4 h-4"></i><span>IG 小飛機</span>
+        <button data-tab="instagram" class="admin-only desktop-nav-tab px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap relative">
+          <i data-icon="send" data-icon-class="w-4 h-4"></i><span>IG 收件</span>
           <span data-badge="pending-dot" class="hidden w-2 h-2 rounded-full bg-[#e7ca8f] animate-pulse"></span>
         </button>
       </nav>
 
-      <!-- Right Compact Utility Buttons (Uniform 36px Frosted Squircle Controls) -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <div id="headerUserBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-[#edd6a3] bg-white/10 border border-[#c59b4e]/35 px-2.5 py-1.5 rounded-full">
-          <span id="headerUserRoleIcon">👑</span>
-          <span id="headerUserName" class="max-w-[90px] truncate">管理者</span>
-        </div>
-        <button id="btnOpenAiAssistant" type="button" title="AI 行程執行助理（用說的直接幫你修改行程、調整住宿、排景點）" class="admin-only relative btn-glass-gold h-9 px-2.5 rounded-xl text-xs">
-          <i data-icon="bot" data-icon-class="w-3.5 h-3.5"></i><span class="hidden xs:inline sm:inline">AI 助理</span>
+      <!-- Right Clean Primary Actions (Max 3 Controls → Zero Clutter & Zero Truncation!) -->
+      <div class="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnOpenAiAssistant" type="button" title="AI 行程執行助理（用說的直接幫你修改行程、調整住宿、排景點）" class="admin-only relative btn-glass-gold h-9 px-2.5 sm:px-3 rounded-xl text-xs whitespace-nowrap">
+          <i data-icon="bot" data-icon-class="w-3.5 h-3.5"></i><span>AI 助理</span>
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
         </button>
-        <button id="btnOpenSpotlight" type="button" title="超級旅神快捷中樞（GPS／拍照翻譯／回飯店司機卡／找超商置物櫃）" class="btn-spotlight-glow h-9 px-3 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5">
-          <i data-icon="zap" data-icon-class="w-3.5 h-3.5"></i><span class="hidden xs:inline sm:inline">快捷</span>
+        <button id="btnOpenSpotlight" type="button" title="超級旅神快捷中樞（GPS／拍照翻譯／回飯店司機卡／找超商置物櫃）" class="btn-spotlight-glow h-9 px-2.5 sm:px-3.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <i data-icon="zap" data-icon-class="w-3.5 h-3.5"></i><span>快捷</span>
         </button>
-        <span class="hidden sm:inline-block w-px h-5 bg-white/15 mx-0.5" aria-hidden="true"></span>
-        <button id="btnOpenAnnouncementSheet" type="button" title="發佈行程公告並同步推播給旅行者" class="admin-only btn-glass-gold h-9 px-2.5 rounded-xl text-xs">
-          <i data-icon="megaphone" data-icon-class="w-3.5 h-3.5"></i><span class="hidden md:inline">公告</span>
+        <button id="btnToggleHeaderMenu" type="button" aria-haspopup="true" aria-expanded="false" title="帳號、通知、音樂與系統選單" class="relative btn-glass-dark w-9 h-9 rounded-xl text-[#f2da9f]">
+          <i data-icon="more-horizontal" data-icon-class="w-4 h-4"></i>
+          <span id="headerPushStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0c1528]"></span>
         </button>
-        <button id="btnOpenAccountsSheet" type="button" title="旅伴帳號與權限管理" class="admin-only btn-glass-gold h-9 px-2.5 rounded-xl text-xs">
-          <i data-icon="users" data-icon-class="w-3.5 h-3.5"></i><span class="hidden md:inline">帳號</span>
-        </button>
-        <div id="syncIndicator" class="hidden xl:flex items-center gap-1.5 text-[11px] text-slate-200 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-full">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="syncText">已同步</span>
+
+        <!-- Clean Floating Utility & Settings Popover Menu -->
+        <div id="headerMoreMenu" class="header-more-menu hidden" role="menu">
+          <!-- User & Sync Header -->
+          <div class="px-3.5 py-3 border-b border-white/10 flex items-center justify-between gap-2">
+            <div id="headerUserBadge" class="flex items-center gap-2 text-xs font-extrabold text-[#f2da9f] min-w-0">
+              <span id="headerUserRoleIcon" class="text-sm shrink-0">👑</span>
+              <span id="headerUserName" class="truncate">管理者</span>
+            </div>
+            <div id="syncIndicator" class="flex items-center gap-1.5 text-[10.5px] text-slate-300 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="syncText">已同步</span>
+            </div>
+          </div>
+
+          <!-- Admin Management Group -->
+          <div class="admin-only p-1.5 border-b border-white/10 space-y-0.5">
+            <button id="btnOpenAnnouncementSheet" type="button" class="header-menu-item" role="menuitem">
+              <i data-icon="megaphone" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>行程公告與旅伴推播</span>
+            </button>
+            <button id="btnOpenAccountsSheet" type="button" class="header-menu-item" role="menuitem">
+              <i data-icon="users" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>旅伴帳號與權限管理</span>
+            </button>
+          </div>
+
+          <!-- Personal & Experience Group -->
+          <div class="p-1.5 border-b border-white/10 space-y-0.5">
+            <button id="btnOpenPushSheet" type="button" class="header-menu-item" role="menuitem">
+              <i data-icon="bell" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>推播通知設定</span>
+            </button>
+            <button id="btnHeaderMusicToggle" type="button" class="header-menu-item" role="menuitem">
+              <span id="headerMusicIcon" class="inline-flex text-[#f2da9f]"><i data-icon="music" data-icon-class="w-4 h-4"></i></span>
+              <span>冬日旅拾音樂盒</span>
+            </button>
+            <button id="btnToggleSnow" type="button" class="header-menu-item" role="menuitem">
+              <i data-icon="snowflake" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>飄雪視覺特效開關</span>
+            </button>
+            <button id="btnReplayIntro" type="button" class="header-menu-item" role="menuitem">
+              <i data-icon="sparkles" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>重播東京鐵塔點燈序幕</span>
+            </button>
+          </div>
+
+          <!-- Logout -->
+          <div class="p-1.5">
+            <button id="btnLogout" type="button" class="header-menu-item !text-rose-300 hover:!bg-rose-500/20" role="menuitem">
+              <i data-icon="log-out" data-icon-class="w-4 h-4"></i>
+              <span>登出帳號</span>
+            </button>
+          </div>
         </div>
-        <button id="btnReplayIntro" type="button" title="重播 Travel Japan 東京鐵塔點燈開場動畫" class="hidden md:inline-flex btn-glass-dark w-9 h-9 rounded-xl text-[#edd6a3]">
-          <i data-icon="sparkles" data-icon-class="w-4 h-4"></i>
-        </button>
-        <button id="btnOpenPushSheet" type="button" title="新行程推播通知設定" class="relative btn-glass-dark w-9 h-9 rounded-xl text-[#edd6a3]">
-          <i data-icon="bell" data-icon-class="w-4 h-4"></i>
-          <span id="headerPushStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#111b31]"></span>
-        </button>
-        <button id="btnHeaderMusicToggle" type="button" title="冬日音樂盒" class="btn-glass-dark w-9 h-9 rounded-xl text-[#edd6a3]">
-          <span id="headerMusicIcon" class="inline-flex"><i data-icon="music" data-icon-class="w-4 h-4"></i></span>
-        </button>
-        <button id="btnToggleSnow" type="button" title="飄雪特效" class="hidden sm:inline-flex btn-glass-dark w-9 h-9 rounded-xl text-[#edd6a3]">
-          <i data-icon="snowflake" data-icon-class="w-4 h-4"></i>
-        </button>
-        <button id="btnLogout" type="button" title="登出帳號" class="btn-glass-dark h-9 px-2.5 rounded-xl text-[11px] hover:!bg-red-500/30 hover:!border-red-400/50">
-          <i data-icon="log-out" data-icon-class="w-3.5 h-3.5"></i><span class="hidden sm:inline">登出</span>
-        </button>
       </div>
     </div>
   </header>
@@ -2079,10 +2107,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205j"></script>
-  <script src="/guide-data.js?v=20261205j"></script>
-  <script src="/travel-book.js?v=20261205j"></script>
-  <script src="/copilot.js?v=20261205j"></script>
-  <script src="/app.js?v=20261205j"></script>
+  <script src="/icons.js?v=20261205k"></script>
+  <script src="/guide-data.js?v=20261205k"></script>
+  <script src="/travel-book.js?v=20261205k"></script>
+  <script src="/copilot.js?v=20261205k"></script>
+  <script src="/app.js?v=20261205k"></script>
 </body>
 </html>

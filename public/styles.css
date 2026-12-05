@@ -92,7 +92,7 @@
 html {
   margin: 0;
   padding: 0;
-  background-color: var(--indigo-900);
+  background-color: #09101f;
   height: 100%;
 }
 
@@ -694,7 +694,7 @@ body::before {
   #appHeader {
     flex-shrink: 0;
     position: relative !important;
-    z-index: 40;
+    z-index: 60;
   }
 
   #appMainScroll {
@@ -810,14 +810,63 @@ body.role-traveler #mobileBottomNavGrid {
   opacity: 0;
 }
 
-/* Top Bar (Luminous Luxury Header + Safe Area) */
+/* Top Bar (Solid Crisp Deep-Indigo Header — No Frosted Glass Overlay Blocking iPhone PWA!) */
 .glass-header {
-  background: linear-gradient(135deg, rgba(9, 16, 31, 0.96) 0%, rgba(17, 28, 51, 0.94) 55%, rgba(27, 43, 74, 0.94) 100%);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  background: linear-gradient(135deg, #09101f 0%, #111c33 58%, #1a2947 100%);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid rgba(200, 157, 80, 0.3);
   padding-top: var(--safe-top);
-  box-shadow: 0 8px 28px rgba(7, 12, 24, 0.22);
+  box-shadow: 0 6px 24px rgba(7, 12, 24, 0.24);
+}
+
+/* Extra clearance when an already-pinned iPhone Home Screen shortcut has legacy translucent status bar */
+body.ios-standalone-safe #appHeader {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+}
+
+/* Clean Floating Header Overflow Menu */
+.header-more-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(260px, calc(100vw - 24px));
+  background: #0e172a;
+  border: 1px solid rgba(200, 157, 80, 0.38);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(5, 9, 20, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  z-index: 80;
+  overflow: hidden;
+  transform-origin: top right;
+  animation: headerMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes headerMenuPop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.header-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+  text-align: left;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.header-menu-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.header-menu-item:active {
+  background: rgba(200, 157, 80, 0.2);
 }
 
 /* Subtle Horizontal Edge-Fade Cue for International Polish */

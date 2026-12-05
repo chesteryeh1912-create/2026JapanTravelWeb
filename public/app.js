@@ -1099,13 +1099,13 @@
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
 
-    // Update mobile App Header title dynamically like a native iOS App
+    // Update mobile App Header title dynamically (concise so it NEVER truncates on small iPhones)
     const headerTitleMap = {
-      planner: '旅拾手帖 · 行程',
-      inbox: '靈感收集箱',
-      guide: '隨身行動導遊',
-      book: '專屬旅行書',
-      instagram: 'IG 小飛機收件'
+      planner: '旅拾手帖',
+      inbox: '靈感箱',
+      guide: '行動導遊',
+      book: '旅行書',
+      instagram: 'IG 收件'
     };
     const mTitle = document.getElementById('mobileHeaderTitle');
     if (mTitle) mTitle.textContent = window.innerWidth < 1024 ? (headerTitleMap[tabName] || '旅拾手帖') : '旅拾手帖';
@@ -6505,7 +6505,60 @@
     }, totalMs);
   }
 
+  function initHeaderMoreMenuAndIosSafeTop() {
+    const toggleBtn = document.getElementById('btnToggleHeaderMenu');
+    const menuEl = document.getElementById('headerMoreMenu');
+
+    const closeMenu = () => {
+      if (!menuEl) return;
+      menuEl.classList.add('hidden');
+      toggleBtn?.setAttribute('aria-expanded', 'false');
+    };
+
+    toggleBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!menuEl) return;
+      const isHidden = menuEl.classList.toggle('hidden');
+      toggleBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    menuEl?.addEventListener('click', (e) => {
+      if (e.target.closest('button')) {
+        // Let the button's own click handler run, then close the popover cleanly
+        setTimeout(closeMenu, 0);
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!menuEl || menuEl.classList.contains('hidden')) return;
+      if (!menuEl.contains(e.target) && !toggleBtn?.contains(e.target)) {
+        closeMenu();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMenu();
+    });
+
+    // If opened from an already-pinned iPhone Home Screen shortcut that still has legacy translucent status bar,
+    // probe env(safe-area-inset-top) and add subtle clearance so top buttons are NEVER obscured!
+    try {
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (isStandalone) {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;';
+        document.body.appendChild(probe);
+        const insetTop = probe.getBoundingClientRect().height || 0;
+        probe.remove();
+        if (insetTop > 12) {
+          document.body.classList.add('ios-standalone-safe');
+        }
+      }
+    } catch {}
+  }
+
   async function init() {
+    initHeaderMoreMenuAndIosSafeTop();
     playJapanIntroSplash();
     document.getElementById('btnSkipIntro')?.addEventListener('click', dismissJapanIntroSplash);
     document.getElementById('btnReplayIntro')?.addEventListener('click', playJapanIntroSplash);
