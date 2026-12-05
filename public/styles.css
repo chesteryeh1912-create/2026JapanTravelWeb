@@ -1,59 +1,54 @@
 :root,
 [data-theme="aurora"] {
-  --indigo-950: #09101f;
-  --indigo-900: #111c33;
-  --indigo-800: #1b2b4a;
-  --indigo-700: #273e69;
-  --gold-500: #c89d50;
-  --gold-600: #a57b30;
+  --indigo-950: #0b162a;
+  --indigo-900: #0b162a;
+  --indigo-800: #132544;
+  --indigo-700: #1d355e;
+  --apple-blue: #0071e3;
+  --gold-500: #c59645;
+  --gold-600: #a1762c;
   --gold-300: #f2da9f;
-  --gold-100: #fcf6e8;
-  --vermilion: #d94c3d;
-  --jade: #158063;
-  --washi-bg: #f4f3ef;
-  --washi-soft: #eceae3;
+  --gold-100: #faf5e8;
+  --vermilion: #ff3b30;
+  --jade: #34c759;
+  --washi-bg: #f5f5f7;
+  --washi-soft: #e8e8ed;
   --card-surface: #ffffff;
   --card-solid: #ffffff;
-  --ink-900: #0f172a;
-  --ink-700: #334155;
-  --ink-500: #64748b;
-  --border-soft: rgba(15, 23, 42, 0.085);
-  --glass-highlight: rgba(255, 255, 255, 0.96);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 10px 30px -6px rgba(15, 23, 42, 0.065);
-  --shadow-card-hover: 0 4px 10px rgba(15, 23, 42, 0.05), 0 18px 40px -8px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(200, 157, 80, 0.34);
-  --aurora-1: rgba(56, 130, 246, 0.09);
-  --aurora-2: rgba(200, 157, 80, 0.14);
-  --aurora-3: rgba(232, 121, 149, 0.06);
+  --ink-900: #1d1d1f;
+  --ink-700: #424245;
+  --ink-500: #6e6e73;
+  --border-soft: rgba(0, 0, 0, 0.07);
+  --glass-highlight: rgba(255, 255, 255, 1);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.035);
+  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.05), 0 12px 28px rgba(0, 0, 0, 0.07);
   --nav-bg: #ffffff;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Luxury OLED Midnight Obsidian Theme */
+/* Apple True Dark Mode (iOS System Dark Palette) */
 [data-theme="midnight"] {
-  --indigo-950: #050811;
-  --indigo-900: #0b1120;
-  --indigo-800: #131e36;
-  --indigo-700: #1f3054;
-  --gold-500: #d8b164;
-  --gold-600: #b88f3e;
+  --indigo-950: #0b162a;
+  --indigo-900: #0b162a;
+  --indigo-800: #142645;
+  --indigo-700: #1e3761;
+  --gold-500: #d6ad60;
+  --gold-600: #b58c3e;
   --gold-300: #f5dfb0;
-  --gold-100: rgba(216, 177, 100, 0.14);
-  --washi-bg: #070b15;
-  --washi-soft: #10182b;
-  --card-surface: rgba(16, 24, 42, 0.84);
-  --card-solid: #111a2e;
-  --ink-900: #f1f5f9;
-  --ink-700: #cbd5e1;
-  --ink-500: #94a3b8;
-  --border-soft: rgba(216, 177, 100, 0.16);
-  --glass-highlight: rgba(255, 255, 255, 0.08);
-  --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.45);
-  --shadow-card-hover: 0 16px 42px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(216, 177, 100, 0.45);
-  --aurora-1: rgba(56, 130, 246, 0.22);
-  --aurora-2: rgba(216, 177, 100, 0.18);
-  --aurora-3: rgba(139, 92, 246, 0.18);
-  --nav-bg: rgba(11, 17, 32, 0.9);
+  --gold-100: rgba(214, 173, 96, 0.14);
+  --washi-bg: #000000;
+  --washi-soft: #1c1c1e;
+  --card-surface: #1c1c1e;
+  --card-solid: #1c1c1e;
+  --ink-900: #f5f5f7;
+  --ink-700: #d2d2d7;
+  --ink-500: #86868b;
+  --border-soft: rgba(255, 255, 255, 0.11);
+  --glass-highlight: rgba(255, 255, 255, 0.05);
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --nav-bg: #1c1c1e;
 }
 
 /* Warm Kyoto Sakura Silk Theme */
@@ -92,7 +87,7 @@
 html {
   margin: 0;
   padding: 0;
-  background-color: #09101f;
+  background-color: #0b162a;
   height: 100%;
 }
 
@@ -101,13 +96,17 @@ body {
   padding: 0;
   background-color: var(--washi-bg);
   color: var(--ink-900);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
   min-height: 100%;
-  transition: background-color 0.35s ease, color 0.35s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.02em;
 }
 
 .tabular-nums,
@@ -573,25 +572,9 @@ body {
   }
 }
 
-/* Living Ambient Aurora Mesh Backdrop (60fps GPU Breathing Glow) */
+/* Clean Apple Minimal Canvas (Zero distracting background aurora blobs) */
 body::before {
-  content: '';
-  position: fixed;
-  inset: -20%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 18% 18%, var(--aurora-1) 0%, transparent 45%),
-    radial-gradient(circle at 82% 24%, var(--aurora-2) 0%, transparent 46%),
-    radial-gradient(circle at 52% 82%, var(--aurora-3) 0%, transparent 50%);
-  animation: ambientAuroraDrift 18s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@keyframes ambientAuroraDrift {
-  0% { transform: translate3d(-2%, -1%, 0) scale(1); }
-  50% { transform: translate3d(2%, 1.5%, 0) scale(1.04); }
-  100% { transform: translate3d(-1%, 2%, 0) scale(1.02); }
+  display: none;
 }
 
 #appShell {
@@ -691,7 +674,7 @@ body::before {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: var(--washi-bg);
+    background-color: #0b162a;
   }
 
   #appHeader {
@@ -707,6 +690,7 @@ body::before {
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
+    background-color: var(--washi-bg);
     padding-bottom: 20px !important;
   }
 
@@ -813,35 +797,30 @@ body.role-traveler #mobileBottomNavGrid {
   opacity: 0;
 }
 
-/* Top Bar (Solid Crisp Deep-Indigo Header — No Frosted Glass Overlay Blocking iPhone PWA!) */
+/* Top Bar — Seamless Solid Deep Blue (#0b162a) Filling Edge-to-Edge Behind iPhone Status Bar (Zero Blank Block, Zero Blur) */
 .glass-header {
-  background: linear-gradient(135deg, #09101f 0%, #111c33 58%, #1a2947 100%);
+  background: #0b162a !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border-bottom: 1px solid rgba(200, 157, 80, 0.3);
-  padding-top: var(--safe-top);
-  box-shadow: 0 6px 24px rgba(7, 12, 24, 0.24);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: env(safe-area-inset-top, 0px);
+  box-shadow: none;
 }
 
-/* Extra clearance when an already-pinned iPhone Home Screen shortcut has legacy translucent status bar */
-body.ios-standalone-safe #appHeader {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
-}
-
-/* Clean Floating Header Overflow Menu */
+/* Clean Apple-Style Floating Header Overflow Menu */
 .header-more-menu {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 8px);
   right: 0;
   width: min(260px, calc(100vw - 24px));
-  background: #0e172a;
-  border: 1px solid rgba(200, 157, 80, 0.38);
-  border-radius: 18px;
-  box-shadow: 0 20px 50px rgba(5, 9, 20, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: #14223d;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
   z-index: 80;
   overflow: hidden;
   transform-origin: top right;
-  animation: headerMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: headerMenuPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes headerMenuPop {
@@ -878,7 +857,7 @@ body.ios-standalone-safe #appHeader {
   mask-image: linear-gradient(to right, #000 0%, #000 94%, transparent 100%);
 }
 
-/* Mobile Bottom Navigation Bar (Crisp Solid Surface — Zero Frosted Blur!) */
+/* Mobile Bottom Navigation Bar — Authentic iOS Solid Tab Bar */
 .mobile-bottom-nav {
   position: fixed;
   left: 0;
@@ -886,56 +865,60 @@ body.ios-standalone-safe #appHeader {
   bottom: 0;
   z-index: 55;
   background: var(--nav-bg);
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid rgba(0, 0, 0, 0.09);
   padding-bottom: max(6px, var(--safe-bottom));
-  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+  box-shadow: none;
 }
 
 .bottom-nav-btn {
   position: relative;
   color: var(--ink-500);
-  transition: color 0.2s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: color 0.16s ease, transform 0.14s ease;
 }
 
 .bottom-nav-btn:active {
-  transform: scale(0.88);
+  transform: scale(0.92);
 }
 
 .bottom-nav-btn.active {
-  color: var(--ink-900);
+  color: #0b162a;
+}
+
+[data-theme="midnight"] .bottom-nav-btn.active {
+  color: #ffffff;
 }
 
 .bottom-nav-btn .bottom-nav-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
+  width: 48px;
   height: 30px;
   border-radius: 999px;
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.25s ease, color 0.2s ease;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .bottom-nav-btn.active .bottom-nav-pill {
-  background: linear-gradient(135deg, rgba(242, 216, 156, 0.42), rgba(204, 162, 86, 0.22));
-  border-color: rgba(204, 162, 86, 0.65);
-  color: var(--indigo-900);
-  transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 4px 14px rgba(204, 162, 86, 0.28);
+  background: rgba(11, 22, 42, 0.1);
+  border-color: transparent;
+  color: #0b162a;
+  transform: none;
+  box-shadow: none;
 }
 
 [data-theme="midnight"] .bottom-nav-btn.active .bottom-nav-pill {
-  background: linear-gradient(135deg, rgba(216, 177, 100, 0.28), rgba(216, 177, 100, 0.14));
-  color: #f5dfb0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .bottom-nav-btn.active .ui-svg {
-  stroke-width: 2.35;
+  stroke-width: 2.25;
 }
 
-/* Desktop Nav Tabs */
+/* Desktop Nav Tabs — Apple Segmented Dark Bar */
 .desktop-nav-tab {
   color: rgba(255, 255, 255, 0.72);
-  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .desktop-nav-tab:hover {
@@ -944,52 +927,41 @@ body.ios-standalone-safe #appHeader {
 }
 
 .desktop-nav-tab.active {
-  color: var(--indigo-950);
-  background: linear-gradient(135deg, #f5e0ae 0%, #cca256 100%);
-  box-shadow: 0 6px 18px rgba(204, 162, 86, 0.42);
-  transform: translateY(-1px);
+  color: #0b162a;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  transform: none;
 }
 
-/* Crisp Solid Architectural Cards (Zero Frosted Blur!) */
+/* Apple Clean Architectural Cards (Continuous Radius, Quiet Hairline, Pure White) */
 .washi-card {
   background: var(--card-surface);
   border: 1px solid var(--border-soft);
-  border-radius: 22px;
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-card);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .washi-card:hover {
-  border-color: rgba(204, 162, 86, 0.45);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-card-hover);
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .pending-card {
-  background: rgba(255, 251, 240, 0.92);
+  background: #fffcf5;
   border: 1.5px dashed var(--gold-500);
 }
 
-/* Dynamic Ambient Sky Hero with Living Aurora Sheen */
+/* Calm Apple Deep Navy Hero Surface (No Distracting Moving Gradient) */
 .indigo-hero {
-  background: linear-gradient(135deg, var(--indigo-950) 0%, var(--indigo-900) 48%, var(--indigo-700) 100%);
-  background-size: 180% 180%;
-  animation: heroAuroraShift 14s ease-in-out infinite alternate;
+  background: linear-gradient(180deg, #0b162a 0%, #122340 100%);
   position: relative;
   overflow: hidden;
-  transition: background 0.8s ease;
+  transition: background 0.5s ease;
 }
 
 .indigo-hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 86% 14%, rgba(240, 215, 159, 0.18) 0%, transparent 48%);
-  pointer-events: none;
-}
-
-@keyframes heroAuroraShift {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 100% 50%; }
+  display: none;
 }
 
 .sky-dawn {
@@ -1029,7 +1001,7 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* Primary Metallic Champagne Gold CTA */
+/* Primary Apple Matte Champagne Accent CTA (Zero Flashing Shine Gimmicks) */
 .btn-gold {
   position: relative;
   overflow: hidden;
@@ -1037,70 +1009,55 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: linear-gradient(140deg, #f7e4b4 0%, #d4ab5e 48%, #b38333 100%);
-  color: #101726;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  border: 1px solid rgba(255, 244, 214, 0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 18px rgba(184, 134, 49, 0.32);
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, filter 0.18s ease;
+  background: #e5c37e;
+  color: #0b162a;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  border: 1px solid rgba(11, 22, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
 
 .btn-gold::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -130%;
-  width: 75%;
-  height: 100%;
-  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.56) 50%, transparent 80%);
-  animation: goldLightSweep 5.2s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes goldLightSweep {
-  0%, 64% { left: -130%; }
-  100% { left: 160%; }
+  display: none;
 }
 
 .btn-gold:hover {
-  filter: brightness(1.04);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 10px 24px rgba(184, 134, 49, 0.44);
-  transform: translateY(-1.5px);
+  background: #eccf92;
+  box-shadow: 0 4px 12px rgba(11, 22, 42, 0.14);
 }
 
 .btn-gold:active {
-  transform: scale(0.955);
+  transform: scale(0.97);
 }
 
 .btn-gold:disabled {
-  opacity: 0.52;
+  opacity: 0.48;
   cursor: not-allowed;
   transform: none;
 }
 
-/* Secondary Deep Indigo CTA */
+/* Secondary Apple Deep Navy Solid CTA */
 .btn-indigo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: linear-gradient(145deg, var(--indigo-700) 0%, var(--indigo-900) 58%, var(--indigo-950) 100%);
-  color: #f8fafc;
-  font-weight: 700;
-  border: 1px solid rgba(204, 162, 86, 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 5px 15px rgba(11, 17, 32, 0.22);
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  background: #0b162a;
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition: background-color 0.16s ease, transform 0.14s ease;
 }
 
 .btn-indigo:hover {
-  border-color: var(--gold-300);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 9px 22px rgba(11, 17, 32, 0.3);
-  transform: translateY(-1.5px);
+  background: #172b4d;
 }
 
 .btn-indigo:active {
-  transform: scale(0.955);
+  transform: scale(0.97);
 }
 
 /* Crisp Translucent-Free Dark Buttons for Headers & Hero Cards */
@@ -1171,41 +1128,38 @@ textarea:focus-visible {
   transform: scale(0.94);
 }
 
-/* Soft Surface Secondary Button */
+/* Apple Secondary Fill Button */
 .btn-soft {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  background: rgba(255, 255, 255, 0.88);
+  background: #f5f5f7;
   color: var(--ink-900);
-  font-weight: 700;
-  border: 1px solid rgba(15, 23, 42, 0.11);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  font-weight: 600;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
 .btn-soft:hover {
-  border-color: var(--gold-500);
-  background: var(--gold-100);
-  box-shadow: 0 4px 12px rgba(204, 162, 86, 0.18);
-  transform: translateY(-1px);
+  border-color: rgba(0, 0, 0, 0.14);
+  background: #e8e8ed;
 }
 
 .btn-soft:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 
 [data-theme="midnight"] .btn-soft {
-  background: rgba(30, 41, 66, 0.85) !important;
-  color: #e2e8f0 !important;
-  border-color: rgba(216, 177, 100, 0.22) !important;
+  background: #2c2c2e !important;
+  color: #f5f5f7 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 [data-theme="midnight"] .btn-soft:hover {
-  background: rgba(216, 177, 100, 0.2) !important;
-  color: #f5dfb0 !important;
-  border-color: rgba(216, 177, 100, 0.55) !important;
+  background: #3a3a3c !important;
+  color: #ffffff !important;
 }
 
 /* Circular Modal Close Button */
@@ -1407,30 +1361,30 @@ textarea:focus-visible {
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
 }
 
-/* Editorial Color-Coded Category Cards (Clean International Calm + Instant Visual Recognition) */
+/* Apple HIG Semantic Color-Coded Category Cards (Pure White Surface + Crisp 3px System Accent) */
 .spot-card-sight {
-  border-left: 3.5px solid #0284c7 !important;
-  background: linear-gradient(135deg, rgba(240, 249, 255, 0.72) 0%, rgba(255, 255, 255, 0.98) 42%, #ffffff 100%) !important;
+  border-left: 3px solid #0071e3 !important;
+  background: #ffffff !important;
 }
 
 .spot-card-food {
-  border-left: 3.5px solid #ea580c !important;
-  background: linear-gradient(135deg, rgba(255, 247, 237, 0.76) 0%, rgba(255, 255, 255, 0.98) 42%, #ffffff 100%) !important;
+  border-left: 3px solid #ff9500 !important;
+  background: #ffffff !important;
 }
 
 .spot-card-shop {
-  border-left: 3.5px solid #e11d48 !important;
-  background: linear-gradient(135deg, rgba(255, 241, 242, 0.74) 0%, rgba(255, 255, 255, 0.98) 42%, #ffffff 100%) !important;
+  border-left: 3px solid #ff2d55 !important;
+  background: #ffffff !important;
 }
 
 .spot-card-night {
-  border-left: 3.5px solid #7c3aed !important;
-  background: linear-gradient(135deg, rgba(245, 243, 255, 0.74) 0%, rgba(255, 255, 255, 0.98) 42%, #ffffff 100%) !important;
+  border-left: 3px solid #5856d6 !important;
+  background: #ffffff !important;
 }
 
 .spot-card-booking {
-  border-left: 3.5px solid #0d9488 !important;
-  background: linear-gradient(135deg, rgba(240, 253, 250, 0.76) 0%, rgba(255, 255, 255, 0.98) 42%, #ffffff 100%) !important;
+  border-left: 3px solid #0d9488 !important;
+  background: #ffffff !important;
 }
 
 [data-theme="midnight"] .spot-card-sight {
@@ -1494,18 +1448,22 @@ textarea:focus-visible {
   100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 2px 8px rgba(0, 0, 0, 0.35); }
 }
 
-/* Glowing Quick-Action Spotlight Button */
+/* Clean Apple Primary Pill Quick-Action Button (Zero Neon Outer Glow) */
 .btn-spotlight-glow {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #f5e0ae 0%, #cca256 58%, #a67a2e 100%);
-  color: #111827;
-  box-shadow: 0 0 18px rgba(204, 162, 86, 0.48);
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease;
+  background: #ffffff;
+  color: #0b162a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  transition: background-color 0.16s ease, transform 0.14s ease;
+}
+
+.btn-spotlight-glow:hover {
+  background: #f5f5f7;
 }
 
 .btn-spotlight-glow:active {
-  transform: scale(0.9);
+  transform: scale(0.95);
 }
 
 .compass-arrow {
@@ -1558,43 +1516,43 @@ textarea:focus-visible {
   border-radius: 99px;
 }
 
-/* Day Pills with Spring Selection */
+/* Apple Calendar Style Day Pills */
 .day-pill {
   background: var(--card-solid);
   border: 1px solid var(--border-soft);
   color: var(--ink-900);
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.16s ease, background-color 0.18s ease, border-color 0.18s ease;
   scroll-snap-align: start;
 }
 
 .day-pill:active {
-  transform: scale(0.94);
+  transform: scale(0.96);
 }
 
 .day-pill.active {
-  background: linear-gradient(145deg, var(--indigo-800) 0%, var(--indigo-950) 100%);
-  border-color: var(--gold-500);
+  background: #0b162a;
+  border-color: #0b162a;
   color: #ffffff;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(204, 162, 86, 0.35);
-  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(11, 22, 42, 0.2);
+  transform: none;
 }
 
 .day-pill.drag-over-pill {
   outline: 2px solid var(--gold-500) !important;
   background: var(--indigo-800) !important;
   color: var(--gold-300) !important;
-  transform: translateY(-2px);
 }
 
+/* iOS Native Segmented Control Pills */
 .seg-pill {
   color: var(--ink-500);
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .seg-pill.active {
-  background: linear-gradient(135deg, var(--indigo-800) 0%, var(--indigo-950) 100%);
-  color: var(--gold-300);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+  background: #0b162a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 22, 42, 0.18);
 }
 
 /* ==========================================================================

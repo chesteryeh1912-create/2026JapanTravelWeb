@@ -6539,22 +6539,6 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeMenu();
     });
-
-    // If opened from an already-pinned iPhone Home Screen shortcut that still has legacy translucent status bar,
-    // probe env(safe-area-inset-top) and add subtle clearance so top buttons are NEVER obscured!
-    try {
-      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-      if (isStandalone) {
-        const probe = document.createElement('div');
-        probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;';
-        document.body.appendChild(probe);
-        const insetTop = probe.getBoundingClientRect().height || 0;
-        probe.remove();
-        if (insetTop > 12) {
-          document.body.classList.add('ios-standalone-safe');
-        }
-      }
-    } catch {}
   }
 
   async function init() {
