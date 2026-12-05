@@ -226,7 +226,7 @@
                 .map((entry, idx) => {
                   const s = entry.spot;
                   const transitBadge = entry.transit
-                    ? `<div class="pl-5 py-1 text-[11px] text-slate-500 font-semibold">${entry.transit.mode === 'walk' ? '🚶' : '🚃'} ${esc(entry.transit.label)}${entry.gapMinutes >= 15 ? ` · ☕ 彈性空檔 ${entry.gapMinutes} 分鐘` : ''}</div>`
+                    ? `<div class="pl-5 py-1 text-[11px] text-slate-600 font-semibold">${esc(entry.transit.icon || (entry.transit.mode === 'walk' ? '🚶' : '🚃'))} ${esc(entry.transit.label)}${entry.transit.route ? ` · <strong>${esc(entry.transit.route)}</strong>` : ''}${entry.gapMinutes >= 15 ? ` · ☕ 彈性空檔 ${entry.gapMinutes} 分鐘` : ''}</div>`
                     : '';
                   return `
                     ${transitBadge}

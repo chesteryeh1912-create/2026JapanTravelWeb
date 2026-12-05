@@ -1325,7 +1325,7 @@ async function executeAssistantActions(state, actions = []) {
     } else if (type === 'update_spot' && act.patch && typeof act.patch === 'object') {
       const spot = findSpotInState(state, act.spotId, act.spotTitle);
       if (!spot) continue;
-      const allowed = ['title', 'duration', 'customStartTime', 'address', 'transitTip', 'openHours', 'estimatedCostJpy', 'bookingRef', 'userMemo', 'note', 'tips', 'trivia', 'visited'];
+      const allowed = ['title', 'duration', 'customStartTime', 'address', 'transitTip', 'openHours', 'estimatedCostJpy', 'bookingRef', 'userMemo', 'note', 'tips', 'trivia', 'visited', 'transitFromPrev'];
       const applyPatch = (obj) => {
         if (!obj) return;
         for (const k of allowed) {
@@ -1440,6 +1440,67 @@ async function executeAssistantActions(state, actions = []) {
       if (act.travelers) state.tripMeta.travelers = String(act.travelers).trim();
       if (Number(act.currencyRate) > 0) state.tripMeta.currencyRate = Number(act.currencyRate);
       logs.push('已更新旅程基本資訊');
+    } else if (type === 'set_transit') {
+      const allowedModes = ['same_venue', 'walk', 'subway', 'shinkansen', 'taxi', 'bus', 'flight', 'none'];
+      const modeLabels = {
+        same_venue: '同場館／航廈內',
+        walk: '步行',
+        subway: '地鐵／電車',
+        shinkansen: 'JR／新幹線',
+        taxi: '計程車／包車',
+        bus: '巴士／接駁車',
+        flight: '飛機',
+        none: '無需通勤'
+      };
+      const targetDay = act.dayId ? (state.days || []).find((d) => d.id === act.dayId || d.date === act.dayId) : null;
+      let targetSpot = null;
+      if (targetDay) {
+        targetSpot =
+          (act.spotId && (targetDay.spots || []).find((s) => s.id === act.spotId)) ||
+          (act.spotTitle &&
+            (targetDay.spots || []).find((s) => String(s.title || '').toLowerCase().includes(String(act.spotTitle).toLowerCase()))) ||
+          null;
+      }
+      if (!targetSpot) {
+        targetSpot = findSpotInState(state, act.spotId, act.spotTitle);
+      }
+      if (!targetSpot) continue;
+
+      const applyTransit = (obj) => {
+        if (!obj) return;
+        if (act.resetAuto) {
+          delete obj.transitFromPrev;
+          return;
+        }
+        const cur = obj.transitFromPrev && typeof obj.transitFromPrev === 'object' ? obj.transitFromPrev : {};
+        const nextMode = allowedModes.includes(act.mode) ? act.mode : cur.mode || 'subway';
+        const nextMins =
+          nextMode === 'none'
+            ? 0
+            : Number.isFinite(Number(act.minutes)) && Number(act.minutes) >= 0
+              ? Math.round(Number(act.minutes))
+              : Number.isFinite(Number(cur.minutes))
+                ? cur.minutes
+                : 10;
+        obj.transitFromPrev = {
+          mode: nextMode,
+          minutes: nextMins,
+          route: act.route !== undefined ? String(act.route || '').trim() : cur.route || ''
+        };
+      };
+
+      applyTransit(targetSpot);
+      applyTransit((state.items || []).find((i) => i.id === targetSpot.id));
+      (state.days || []).forEach((d) => applyTransit((d.spots || []).find((s) => s.id === targetSpot.id)));
+
+      if (act.resetAuto) {
+        logs.push(`已將前往「${targetSpot.title}」的通勤恢復為自動估算`);
+      } else {
+        const tf = targetSpot.transitFromPrev;
+        logs.push(
+          `前往「${targetSpot.title}」交通已改為：${modeLabels[tf.mode] || tf.mode} ${tf.minutes} 分鐘${tf.route ? `（${tf.route}）` : ''}`
+        );
+      }
     }
   }
 

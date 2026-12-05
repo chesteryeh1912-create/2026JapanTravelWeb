@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205e" />
+  <link rel="stylesheet" href="/styles.css?v=20261205f" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Subtle Snowfall Overlay -->
@@ -1578,10 +1578,10 @@
       <div class="px-4 py-2.5 bg-[#f9f8f4] border-b border-slate-100 space-y-1.5">
         <div class="text-[10.5px] font-bold text-slate-500">💬 點一下試試，或直接輸入／語音交代任何修改：</div>
         <div id="aiAssistantQuickChips" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <button type="button" data-ai-cmd="1/2 當天已經回到台灣了，不會有住宿資訊，幫我拿掉" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🏨 1/2 回台灣拿掉住宿</button>
-          <button type="button" data-ai-cmd="幫我把 Day 4 的出發時間改成 08:30，晚上上限改到 22:00" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">⏰ 改 Day 4 出發時間</button>
+          <button type="button" data-ai-cmd="12/22 前三個點都在機場內，通勤都改成航廈內移動 5 分鐘" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">✈️ 機場通勤改 5 分</button>
+          <button type="button" data-ai-cmd="1/2 當天已經回到台灣了，不會有住宿資訊，幫我拿掉" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🏨 1/2 拿掉住宿</button>
+          <button type="button" data-ai-cmd="幫我把 Day 4 的出發時間改成 08:30，晚上上限改到 22:00" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">⏰ 改 Day 4 時間</button>
           <button type="button" data-ai-cmd="幫我把目前這天的行程順路重排" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🔄 順路重排今天</button>
-          <button type="button" data-ai-cmd="在打包清單新增一個：防滑簡易冰爪" class="btn-soft px-2.5 py-1.5 rounded-xl text-[11px] shrink-0">🎒 打包清單加冰爪</button>
         </div>
       </div>
 
@@ -1602,6 +1602,76 @@
         <button id="btnSendAiAssistant" type="submit" class="btn-gold px-4 py-2.5 rounded-xl text-xs sm:text-sm whitespace-nowrap">
           <i data-icon="send" data-icon-class="w-3.5 h-3.5"></i><span>執行</span>
         </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 15: 編輯兩站之間通勤方式、時間與交通路線 ==================== -->
+  <div id="transitEditModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-md">
+      <div class="indigo-hero text-white px-5 py-4 flex items-center justify-between gap-2 border-b border-[#c59b4e]/40">
+        <div class="min-w-0">
+          <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">TRANSIT LEG EDITOR</div>
+          <h3 class="text-base font-extrabold mt-0.5">編輯通勤方式與交通路線</h3>
+          <p id="transitEditLegTitle" class="text-[11px] text-slate-300 mt-0.5 truncate"></p>
+        </div>
+        <button id="btnCloseTransitEdit" type="button" class="btn-close-circle" aria-label="關閉">
+          <i data-icon="x" data-icon-class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="transitEditForm" class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-4 text-xs">
+        <input id="transitEditSpotId" type="hidden" value="" />
+        <input id="transitEditDayId" type="hidden" value="" />
+
+        <!-- Transport Mode Selector -->
+        <div class="space-y-1.5">
+          <label class="block text-[11px] font-black text-[#162238]">選擇交通方式</label>
+          <div id="transitModeGrid" class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-transit-mode="same_venue" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">🏢 同場館／航廈內</button>
+            <button type="button" data-transit-mode="walk" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">🚶 步行</button>
+            <button type="button" data-transit-mode="subway" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">🚇 地鐵／電車</button>
+            <button type="button" data-transit-mode="shinkansen" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">🚄 JR／新幹線</button>
+            <button type="button" data-transit-mode="taxi" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">🚕 計程車／包車</button>
+            <button type="button" data-transit-mode="bus" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">🚌 巴士／接駁車</button>
+            <button type="button" data-transit-mode="flight" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">✈️ 國內線飛機</button>
+            <button type="button" data-transit-mode="none" class="transit-mode-btn px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-[#f4f3ee] text-slate-700 text-left">✨ 無需通勤 (0分)</button>
+          </div>
+        </div>
+
+        <!-- Transit Minutes + Quick Presets -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="transitEditMinutesInput" class="text-[11px] font-black text-[#162238]">預估通勤時間（分鐘）</label>
+            <span class="text-[10.5px] text-slate-400">可填 0 分鐘（原地／免移動）</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="transitEditMinutesInput" type="number" inputmode="numeric" min="0" max="600" value="10" class="w-24 px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-sm font-black text-center text-[#141c2b]" />
+            <div class="flex flex-wrap gap-1 flex-1">
+              <button type="button" data-transit-min-preset="0" class="btn-soft px-2 py-1 rounded-lg text-[11px]">0分</button>
+              <button type="button" data-transit-min-preset="5" class="btn-soft px-2 py-1 rounded-lg text-[11px]">5分</button>
+              <button type="button" data-transit-min-preset="10" class="btn-soft px-2 py-1 rounded-lg text-[11px]">10分</button>
+              <button type="button" data-transit-min-preset="15" class="btn-soft px-2 py-1 rounded-lg text-[11px]">15分</button>
+              <button type="button" data-transit-min-preset="30" class="btn-soft px-2 py-1 rounded-lg text-[11px]">30分</button>
+              <button type="button" data-transit-min-preset="60" class="btn-soft px-2 py-1 rounded-lg text-[11px]">60分</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Route / Line / Platform Note -->
+        <div class="space-y-1">
+          <label for="transitEditRouteInput" class="block text-[11px] font-black text-[#162238]">交通路線／班次／航廈註記（選填）</label>
+          <input id="transitEditRouteInput" type="text" placeholder="例：第 1 航廈步行前往入境大廳、成田特快 N'EX 往大宮、山手線 3 站..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-medium text-[#141c2b]" />
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button id="btnResetTransitAuto" type="button" class="btn-soft px-3 py-2 rounded-xl text-xs">
+            <i data-icon="undo" data-icon-class="w-3.5 h-3.5"></i><span>恢復自動估算</span>
+          </button>
+          <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs">
+            <i data-icon="check" data-icon-class="w-3.5 h-3.5"></i><span>儲存交通設定</span>
+          </button>
+        </div>
       </form>
     </div>
   </div>
@@ -1650,10 +1720,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205e"></script>
-  <script src="/guide-data.js?v=20261205e"></script>
-  <script src="/travel-book.js?v=20261205e"></script>
-  <script src="/copilot.js?v=20261205e"></script>
-  <script src="/app.js?v=20261205e"></script>
+  <script src="/icons.js?v=20261205f"></script>
+  <script src="/guide-data.js?v=20261205f"></script>
+  <script src="/travel-book.js?v=20261205f"></script>
+  <script src="/copilot.js?v=20261205f"></script>
+  <script src="/app.js?v=20261205f"></script>
 </body>
 </html>

@@ -1192,13 +1192,16 @@ function buildAssistantStateContext(state, activeDayId = '') {
     startTime: d.startTime,
     endTime: d.endTime,
     noHotel: Boolean(d.noHotel),
-    spots: (d.spots || []).map((s) => ({
+    spots: (d.spots || []).map((s, idx) => ({
+      index: idx + 1,
       id: s.id,
       title: s.title,
+      address: s.address || '',
       customStartTime: s.customStartTime || '',
       duration: s.duration,
       visited: Boolean(s.visited),
-      bookingRef: s.bookingRef || ''
+      bookingRef: s.bookingRef || '',
+      transitFromPrev: s.transitFromPrev || null
     }))
   }));
 
@@ -1287,6 +1290,48 @@ function parseLocalAssistantFallback(message = '', state = {}, activeDayId = 'da
       return {
         ok: true,
         reply: `好的！已幫你調整 **Day ${targetDay.dayNum}（${targetDay.shortDate}）** 的時間設定。`,
+        actions,
+        modelUsed: 'local-assistant-demo'
+      };
+    }
+  }
+
+  // Case 2b: Adjust transit time / mode / route (e.g., "12/22 前三個點都在機場內，通勤改成 5 分鐘")
+  if (/(通勤|交通|移動時間|航廈|車程|步行)/.test(msg)) {
+    const targetDay = findMentionedDay();
+    if (targetDay && Array.isArray(targetDay.spots) && targetDay.spots.length > 1) {
+      const minMatch = msg.match(/(\d+)\s*分/);
+      const mins = minMatch ? Number(minMatch[1]) : /(機場|航廈|同棟|館內)/.test(msg) ? 5 : 15;
+      const mode = /(無需|不用通勤|0\s*分)/.test(msg)
+        ? 'none'
+        : /(機場|航廈|同場館|館內)/.test(msg)
+          ? 'same_venue'
+          : /(新幹線|JR|特快|N'EX|NEX|Skyliner)/i.test(msg)
+            ? 'shinkansen'
+            : /(計程車|包車|uber|taxi)/i.test(msg)
+              ? 'taxi'
+              : /(巴士|公車|接駁)/.test(msg)
+                ? 'bus'
+                : /(步行|走路)/.test(msg)
+                  ? 'walk'
+                  : 'subway';
+      const routeNote = /(機場|航廈)/.test(msg) ? '機場航廈內步行移動' : '';
+      const targetSpots = /(前三個|前3個|全部|都)/.test(msg)
+        ? targetDay.spots.slice(1, /(前三個|前3個)/.test(msg) ? 3 : targetDay.spots.length)
+        : [targetDay.spots[1]];
+      for (const sp of targetSpots) {
+        actions.push({
+          type: 'set_transit',
+          dayId: targetDay.id,
+          spotId: sp.id,
+          mode,
+          minutes: mins,
+          route: routeNote
+        });
+      }
+      return {
+        ok: true,
+        reply: `收到！已幫你把 **Day ${targetDay.dayNum}（${targetDay.shortDate}）** 的相關路段通勤調整為 **${mins} 分鐘**${routeNote ? `（${routeNote}）` : ''} ✨`,
         actions,
         modelUsed: 'local-assistant-demo'
       };
@@ -1382,6 +1427,9 @@ async function runAssistantCommandWithGemini({ message = '', history = [], state
     { "type": "optimize_day_route", "dayId": "day-4" }
 14. 更新旅程標題／副標／匯率：
     { "type": "update_trip_meta", "title": "", "subtitle": "", "travelers": "", "currencyRate": 0.21 }
+15. 調整兩站之間的通勤時間、交通方式或路線備註（spotId 為「目的地站點」的真實 id；若要一次改多段可輸出多個 set_transit 物件！）：
+    { "type": "set_transit", "dayId": "day-1", "spotId": "目的地站點真實 id", "spotTitle": "備援站點關鍵字", "mode": "same_venue | walk | subway | shinkansen | taxi | bus | flight | none", "minutes": 5, "route": "交通路線／班次／航廈移動說明（例：成田第1航廈步行、成田特快 N'EX 往大宮、上越新幹線 Toki）", "resetAuto": false }
+    （特別提示：如果使用者說「前三個點都在機場內通勤不該 50 分鐘」，第 1 站沒有前段通勤，請針對第 2 站與第 3 站各自輸出 set_transit，設 mode: "same_venue", minutes: 5, route: "同機場／航廈內步行移動"！）
 
 【目前完整行程資料 JSON】
 ${stateJson}

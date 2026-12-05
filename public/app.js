@@ -212,14 +212,151 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function estimateTransit(fromSpot, toSpot) {
-    const km = haversineKm(fromSpot.lat, fromSpot.lng, toSpot.lat, toSpot.lng);
-    if (km <= 0.85) {
-      const mins = Math.max(3, Math.round(km * 14));
-      return { km, minutes: mins, mode: 'walk', label: `步行約 ${mins} 分鐘（${km.toFixed(2)} km）` };
+  const TRANSIT_MODE_META = {
+    same_venue: { icon: '🏢', name: '同場館／航廈內', pillClass: 'bg-teal-50 text-teal-800 border-teal-200', gmapMode: 'walking' },
+    walk: { icon: '🚶', name: '步行', pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200', gmapMode: 'walking' },
+    subway: { icon: '🚇', name: '地鐵／電車', pillClass: 'bg-sky-50 text-sky-900 border-sky-200', gmapMode: 'transit' },
+    shinkansen: { icon: '🚄', name: 'JR／新幹線', pillClass: 'bg-indigo-50 text-indigo-900 border-indigo-200', gmapMode: 'transit' },
+    taxi: { icon: '🚕', name: '計程車／包車', pillClass: 'bg-amber-50 text-amber-900 border-amber-200', gmapMode: 'driving' },
+    bus: { icon: '🚌', name: '巴士／接駁車', pillClass: 'bg-orange-50 text-orange-900 border-orange-200', gmapMode: 'transit' },
+    flight: { icon: '✈️', name: '國內線飛機', pillClass: 'bg-purple-50 text-purple-900 border-purple-200', gmapMode: 'transit' },
+    none: { icon: '✨', name: '無需通勤', pillClass: 'bg-slate-100 text-slate-600 border-slate-200', gmapMode: 'walking' }
+  };
+
+  function detectSharedHubVenue(a, b) {
+    const tA = `${a?.title || ''} ${a?.area || ''} ${a?.address || ''} ${a?.note || ''}`;
+    const tB = `${b?.title || ''} ${b?.area || ''} ${b?.address || ''} ${b?.note || ''}`;
+
+    const airportHubs = [
+      { name: '成田機場航廈內', re: /成田機場|成田国際空港|成田空港|\bNRT\b|narita\s*airport|narita\s*terminal/i },
+      { name: '羽田機場航廈內', re: /羽田機場|羽田空港|\bHND\b|haneda/i },
+      { name: '新千歲機場航廈內', re: /新千歲機場|新千歳空港|\bCTS\b|new\s*chitose/i },
+      { name: '桃園機場航廈內', re: /桃園機場|\bTPE\b|taoyuan/i },
+      { name: '函館機場航廈內', re: /函館機場|函館空港|\bHKD\b/i },
+      { name: '青森機場航廈內', re: /青森機場|青森空港|\bAOJ\b/i }
+    ];
+    for (const hub of airportHubs) {
+      if (hub.re.test(tA) && hub.re.test(tB)) return hub.name;
     }
-    const mins = Math.min(50, Math.max(15, Math.round(12 + km * 3.8)));
-    return { km, minutes: mins, mode: 'transit', label: `搭車約 ${mins} 分鐘（直線 ${km.toFixed(1)} km）` };
+
+    // Generic same-airport detection when both stops mention airport/terminal/flight operations in the same city
+    const genericAirportRe = /機場|空港|航廈|terminal|免稅店|入境|出境|海關|報到|領行李|貴賓室|lounge|登機|航班/i;
+    if (genericAirportRe.test(tA) && genericAirportRe.test(tB) && (a?.city === b?.city || !a?.city || !b?.city)) {
+      return '同機場航廈內';
+    }
+
+    const stationComplexHubs = [
+      { name: '東京車站內', re: /東京車站|東京駅|東京站一番街/i },
+      { name: '新宿車站內', re: /新宿車站|新宿駅|LUMINE\s*新宿|NEWoMan\s*新宿|EATo\s*LUMINE/i },
+      { name: '大宮車站內', re: /大宮車站|大宮駅|大宮站/i },
+      { name: '越後湯澤站內', re: /越後湯澤站|越後湯沢駅|CoCoLo\s*湯澤|ぽんしゅ館/i },
+      { name: '札幌車站內', re: /札幌車站|札幌駅|JR\s*Tower\s*札幌/i },
+      { name: '金森紅磚倉庫園區內', re: /金森紅磚|金森赤レンガ/i },
+      { name: '東京迪士尼園區內', re: /迪士尼|disney/i }
+    ];
+    for (const hub of stationComplexHubs) {
+      if (hub.re.test(tA) && hub.re.test(tB)) return hub.name;
+    }
+    return '';
+  }
+
+  function estimateTransit(fromSpot, toSpot) {
+    const rawKm = haversineKm(fromSpot.lat, fromSpot.lng, toSpot.lat, toSpot.lng);
+
+    // 1. Explicit User or AI Assistant Transit Override!
+    const custom = toSpot?.transitFromPrev;
+    if (custom && typeof custom === 'object' && (custom.mode || Number.isFinite(Number(custom.minutes)) || custom.route)) {
+      const mode = TRANSIT_MODE_META[custom.mode] ? custom.mode : 'subway';
+      const meta = TRANSIT_MODE_META[mode];
+      const minutes = mode === 'none' ? 0 : Math.max(0, Math.round(Number(custom.minutes) || 0));
+      const route = String(custom.route || '').trim();
+      const isSameOrZero = mode === 'same_venue' || mode === 'none';
+      const label =
+        mode === 'none'
+          ? '無需通勤（0 分鐘）'
+          : `${meta.name} ${minutes} 分鐘`;
+      return {
+        km: isSameOrZero ? 0 : rawKm,
+        minutes,
+        mode,
+        icon: meta.icon,
+        pillClass: meta.pillClass,
+        route,
+        isCustom: true,
+        label
+      };
+    }
+
+    // 2. Smart Same-Airport / Same-Station / Same-Complex Detection (Prevents false 50-min airport bugs!)
+    const sharedHub = detectSharedHubVenue(fromSpot, toSpot);
+    if (sharedHub) {
+      const meta = TRANSIT_MODE_META.same_venue;
+      return {
+        km: 0,
+        minutes: 5,
+        mode: 'same_venue',
+        icon: meta.icon,
+        pillClass: meta.pillClass,
+        route: sharedHub,
+        isCustom: false,
+        label: `${sharedHub}步行約 5 分鐘`
+      };
+    }
+
+    // 3. Distance-Based Smart Estimation
+    if (rawKm <= 0.08) {
+      const meta = TRANSIT_MODE_META.same_venue;
+      return {
+        km: rawKm,
+        minutes: 3,
+        mode: 'same_venue',
+        icon: meta.icon,
+        pillClass: meta.pillClass,
+        route: '',
+        isCustom: false,
+        label: '原地／同棟步行約 3 分鐘'
+      };
+    }
+    if (rawKm <= 0.9) {
+      const mins = Math.max(3, Math.round(rawKm * 13));
+      const meta = TRANSIT_MODE_META.walk;
+      return {
+        km: rawKm,
+        minutes: mins,
+        mode: 'walk',
+        icon: meta.icon,
+        pillClass: meta.pillClass,
+        route: '',
+        isCustom: false,
+        label: `步行約 ${mins} 分鐘（${rawKm.toFixed(2)} km）`
+      };
+    }
+    if (rawKm > 60) {
+      const mins = Math.max(45, Math.round(25 + rawKm * 0.45));
+      const meta = TRANSIT_MODE_META.shinkansen;
+      return {
+        km: rawKm,
+        minutes: mins,
+        mode: 'shinkansen',
+        icon: meta.icon,
+        pillClass: meta.pillClass,
+        route: '',
+        isCustom: false,
+        label: `跨區搭車約 ${mins} 分鐘（直線 ${Math.round(rawKm)} km）`
+      };
+    }
+    const mins = Math.max(12, Math.round(10 + rawKm * 2.4));
+    const meta = TRANSIT_MODE_META.subway;
+    return {
+      km: rawKm,
+      minutes: mins,
+      mode: 'subway',
+      icon: meta.icon,
+      pillClass: meta.pillClass,
+      route: '',
+      isCustom: false,
+      label: `搭車約 ${mins} 分鐘（直線 ${rawKm.toFixed(1)} km）`
+    };
   }
 
   function buildGoogleMapsSpotUrl(spot) {
@@ -236,7 +373,10 @@
       Number.isFinite(Number(toSpot.lat)) && Number.isFinite(Number(toSpot.lng))
         ? `${toSpot.lat},${toSpot.lng}`
         : encodeURIComponent(`${toSpot.title} ${toSpot.city || 'Japan'}`);
-    const travelmode = haversineKm(fromSpot.lat, fromSpot.lng, toSpot.lat, toSpot.lng) <= 0.9 ? 'walking' : 'transit';
+    const customMode = toSpot?.transitFromPrev?.mode;
+    const travelmode =
+      (customMode && TRANSIT_MODE_META[customMode]?.gmapMode) ||
+      (haversineKm(fromSpot.lat, fromSpot.lng, toSpot.lat, toSpot.lng) <= 0.9 ? 'walking' : 'transit');
     return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&travelmode=${travelmode}`;
   }
 
@@ -1793,29 +1933,48 @@
           ? `<div id="liveNowTimeDivider" class="now-time-divider"><span class="px-2.5 py-0.5 rounded-full bg-[#c94a3d] text-white text-[10px] font-black shadow-sm">🕒 現在時間 ${escapeHtml(liveMoment.now.hhmm)} · ${liveMoment.phase === 'in_transit' ? '前往下一站中' : '即將出發'}</span></div>`
           : '';
 
+        const adminMode = isAdmin();
         const transitHtml =
           entry.transit && prevSpot
             ? `
-              <div class="flex flex-wrap items-center justify-between gap-2 py-1 pl-3.5 text-[11px]">
-                <div class="flex items-center gap-2">
-                  <div class="w-0.5 h-6 bg-[#c59b4e]/60 rounded-full"></div>
-                  <span class="px-2.5 py-1 rounded-full font-bold ${
-                    entry.transit.mode === 'walk'
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                      : 'bg-slate-100 text-slate-700 border border-slate-200'
-                  }">${entry.transit.mode === 'walk' ? '🚶' : '🚃'} ${escapeHtml(entry.transit.label)}</span>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 py-1 pl-3 text-[11px]">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <div class="w-0.5 h-6 bg-[#c59b4e]/60 rounded-full shrink-0"></div>
+                  ${
+                    adminMode
+                      ? `<button
+                           type="button"
+                           data-action="edit-transit"
+                           data-day-id="${escapeHtml(day.id)}"
+                           data-spot-id="${escapeHtml(s.id)}"
+                           title="點擊編輯交通方式、通勤分鐘數與路線備註"
+                           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold border transition hover:brightness-95 active:scale-95 ${entry.transit.pillClass || 'bg-slate-100 text-slate-700 border-slate-200'}"
+                         >
+                           <span>${entry.transit.icon || '🚃'} ${escapeHtml(entry.transit.label)}</span>
+                           ${entry.transit.isCustom ? '<span class="text-[9px] px-1 rounded bg-white/70 font-black">自訂</span>' : ''}
+                           <span class="opacity-65">${ico('edit', 'w-3 h-3')}</span>
+                         </button>`
+                      : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold border ${entry.transit.pillClass || 'bg-slate-100 text-slate-700 border-slate-200'}">${entry.transit.icon || '🚃'} ${escapeHtml(entry.transit.label)}</span>`
+                  }
+                  ${
+                    entry.transit.route
+                      ? `<span class="px-2 py-0.5 rounded-full bg-white/90 border border-slate-200 text-slate-700 font-semibold text-[10.5px] max-w-[220px] truncate" title="${escapeHtml(entry.transit.route)}">📍 ${escapeHtml(entry.transit.route)}</span>`
+                      : ''
+                  }
                   ${
                     entry.gapMinutes >= 15
                       ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">☕ 空檔 ${entry.gapMinutes} 分</span>`
                       : ''
                   }
                 </div>
-                <a
-                  href="${buildGoogleMapsLegUrl(prevSpot, s)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn-chip btn-chip-gold !min-h-[26px] !py-1 !px-2.5 !rounded-full !text-[10.5px]"
-                >${ico('navigation', 'w-3 h-3')}<span>導航至此站</span></a>
+                <div class="flex items-center gap-1 shrink-0">
+                  <a
+                    href="${buildGoogleMapsLegUrl(prevSpot, s)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn-chip btn-chip-gold !min-h-[26px] !py-1 !px-2.5 !rounded-full !text-[10.5px]"
+                  >${ico('navigation', 'w-3 h-3')}<span>導航</span></a>
+                </div>
               </div>
             `
             : '';
@@ -1824,7 +1983,6 @@
           ? `<div class="mt-2 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-1.5">⚠️ 指定時間 ${escapeHtml(s.customStartTime)} 與前站重疊，請調整順序或停留時間</div>`
           : '';
 
-        const adminMode = isAdmin();
         const liveDist = window.TravelCopilot?.getLiveDistanceForSpot(s);
         return `
           ${transitHtml}
@@ -4107,6 +4265,98 @@
       showToast(`🎨 已切換視覺主題：${names[btn.dataset.themeChoice] || btn.dataset.themeChoice}`);
     });
 
+    // Transit Leg Editor Modal (Edit Transport Mode, Minutes & Route Note between Stops!)
+    let selectedTransitMode = 'subway';
+    const applyTransitModeBtnStyles = () => {
+      document.querySelectorAll('.transit-mode-btn').forEach((btn) => {
+        const active = btn.dataset.transitMode === selectedTransitMode;
+        btn.classList.toggle('bg-[#162238]', active);
+        btn.classList.toggle('text-[#edd6a3]', active);
+        btn.classList.toggle('border-[#c59b4e]', active);
+        btn.classList.toggle('bg-[#f4f3ee]', !active);
+        btn.classList.toggle('text-slate-700', !active);
+        btn.classList.toggle('border-slate-200', !active);
+      });
+    };
+
+    const openTransitEditModal = (dayId, spotId) => {
+      if (!isAdmin()) return;
+      const day = appState.days.find((d) => d.id === dayId);
+      if (!day) return;
+      const idx = (day.spots || []).findIndex((s) => s.id === spotId);
+      if (idx <= 0) return;
+      const prevSpot = day.spots[idx - 1];
+      const curSpot = day.spots[idx];
+      const est = estimateTransit(prevSpot, curSpot);
+
+      document.getElementById('transitEditDayId').value = dayId;
+      document.getElementById('transitEditSpotId').value = spotId;
+      const legTitle = document.getElementById('transitEditLegTitle');
+      if (legTitle) legTitle.textContent = `${prevSpot.title} → ${curSpot.title}`;
+
+      selectedTransitMode = curSpot.transitFromPrev?.mode || est.mode || 'subway';
+      applyTransitModeBtnStyles();
+      document.getElementById('transitEditMinutesInput').value = String(
+        Number.isFinite(Number(curSpot.transitFromPrev?.minutes)) ? curSpot.transitFromPrev.minutes : est.minutes
+      );
+      document.getElementById('transitEditRouteInput').value = curSpot.transitFromPrev?.route ?? est.route ?? '';
+      document.getElementById('transitEditModal')?.classList.remove('hidden');
+    };
+
+    const closeTransitEditModal = () => document.getElementById('transitEditModal')?.classList.add('hidden');
+    document.getElementById('btnCloseTransitEdit')?.addEventListener('click', closeTransitEditModal);
+    document.getElementById('transitEditModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'transitEditModal') closeTransitEditModal();
+    });
+    document.getElementById('transitModeGrid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.transit-mode-btn');
+      if (!btn) return;
+      selectedTransitMode = btn.dataset.transitMode || 'subway';
+      applyTransitModeBtnStyles();
+      const minEl = document.getElementById('transitEditMinutesInput');
+      if (selectedTransitMode === 'none' && minEl) minEl.value = '0';
+      else if (selectedTransitMode === 'same_venue' && minEl && Number(minEl.value) > 15) minEl.value = '5';
+    });
+    document.querySelectorAll('[data-transit-min-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.transitMinPreset);
+        const minEl = document.getElementById('transitEditMinutesInput');
+        if (minEl) minEl.value = String(val);
+        if (val === 0) {
+          selectedTransitMode = 'none';
+          applyTransitModeBtnStyles();
+        }
+      });
+    });
+    document.getElementById('btnResetTransitAuto')?.addEventListener('click', () => {
+      const spotId = document.getElementById('transitEditSpotId').value;
+      const clearOverride = (obj) => {
+        if (obj) delete obj.transitFromPrev;
+      };
+      clearOverride(appState.items.find((i) => i.id === spotId));
+      appState.days.forEach((d) => clearOverride((d.spots || []).find((s) => s.id === spotId)));
+      closeTransitEditModal();
+      persistState('↺ 已恢復此段通勤為系統自動估算');
+    });
+    document.getElementById('transitEditForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const spotId = document.getElementById('transitEditSpotId').value;
+      const mins = selectedTransitMode === 'none' ? 0 : Math.max(0, Math.round(Number(document.getElementById('transitEditMinutesInput').value) || 0));
+      const route = document.getElementById('transitEditRouteInput').value.trim();
+      const patchObj = { mode: selectedTransitMode, minutes: mins, route };
+
+      const applyPatch = (obj) => {
+        if (obj) obj.transitFromPrev = { ...patchObj };
+      };
+      applyPatch(appState.items.find((i) => i.id === spotId));
+      appState.days.forEach((d) => applyPatch((d.spots || []).find((s) => s.id === spotId)));
+
+      closeTransitEditModal();
+      const modeName = TRANSIT_MODE_META[selectedTransitMode]?.name || '交通';
+      flagItineraryUpdated(`已更新交通方式：${modeName} ${mins} 分鐘`);
+      persistState(`✅ 已更新交通：${modeName} ${mins} 分鐘${route ? `（${route}）` : ''}`);
+    });
+
     // Admin AI Executive Assistant Window (Natural Language -> Live Itinerary Mutations + 1-Tap Undo + Voice!)
     const renderAiAssistantChat = () => {
       const box = document.getElementById('aiAssistantMessages');
@@ -5599,6 +5849,8 @@
             marker.openPopup();
           }
         }, 120);
+      } else if (action === 'edit-transit') {
+        openTransitEditModal(dayId, spotId);
       } else if (action === 'enrich-spot') {
         const sp = appState.items.find((i) => i.id === spotId);
         if (!sp || !isAdmin()) return;
