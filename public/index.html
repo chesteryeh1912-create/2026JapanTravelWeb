@@ -24,9 +24,154 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205i" />
+  <link rel="stylesheet" href="/styles.css?v=20261205j" />
 </head>
 <body class="min-h-screen flex flex-col">
+  <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
+  <div id="japanIntroSplash" class="japan-intro-splash" role="dialog" aria-label="Travel Japan 開場動畫">
+    <div class="intro-starfield" aria-hidden="true">
+      <span class="intro-star" style="top:12%;left:18%;animation-delay:0.2s"></span>
+      <span class="intro-star" style="top:20%;left:78%;animation-delay:0.7s"></span>
+      <span class="intro-star" style="top:34%;left:12%;animation-delay:1.1s"></span>
+      <span class="intro-star" style="top:16%;left:52%;animation-delay:0.4s"></span>
+      <span class="intro-star" style="top:28%;left:86%;animation-delay:1.5s"></span>
+      <span class="intro-star" style="top:44%;left:24%;animation-delay:0.9s"></span>
+      <span class="intro-star" style="top:42%;left:74%;animation-delay:1.3s"></span>
+      <span class="intro-star" style="top:9%;left:36%;animation-delay:0.6s"></span>
+      <span class="intro-star" style="top:24%;left:64%;animation-delay:1.7s"></span>
+      <span class="intro-snow-flake" style="left:15%;animation-duration:5.5s;animation-delay:0s"></span>
+      <span class="intro-snow-flake" style="left:32%;animation-duration:6.4s;animation-delay:0.8s"></span>
+      <span class="intro-snow-flake" style="left:58%;animation-duration:5.8s;animation-delay:0.3s"></span>
+      <span class="intro-snow-flake" style="left:76%;animation-duration:6.9s;animation-delay:1.1s"></span>
+      <span class="intro-snow-flake" style="left:88%;animation-duration:5.2s;animation-delay:0.5s"></span>
+    </div>
+
+    <button id="btnSkipIntro" type="button" class="intro-skip-btn" aria-label="略過開場動畫">
+      <span>略過</span>
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+    </button>
+
+    <div class="intro-stage">
+      <!-- Radiant Illumination Aura (Ignites in Phase 3) -->
+      <div class="intro-tower-aura" aria-hidden="true"></div>
+
+      <svg class="intro-svg" viewBox="0 0 420 470" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="introGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f7e6bd"/>
+            <stop offset="50%" stop-color="#e5bc6a"/>
+            <stop offset="100%" stop-color="#fff0cc"/>
+          </linearGradient>
+          <linearGradient id="towerRedWhite" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#f05336"/>
+            <stop offset="22%" stop-color="#f46b45"/>
+            <stop offset="30%" stop-color="#fff4e0"/>
+            <stop offset="44%" stop-color="#f25738"/>
+            <stop offset="56%" stop-color="#fff5e4"/>
+            <stop offset="72%" stop-color="#f05336"/>
+            <stop offset="84%" stop-color="#ffebd2"/>
+            <stop offset="100%" stop-color="#ff6b42"/>
+          </linearGradient>
+          <linearGradient id="towerWarmLight" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#ff9d42" stop-opacity="0.72"/>
+            <stop offset="45%" stop-color="#ffd07b" stop-opacity="0.45"/>
+            <stop offset="85%" stop-color="#fff4d6" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="horizonLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#cca256" stop-opacity="0"/>
+            <stop offset="25%" stop-color="#f0d79f" stop-opacity="0.65"/>
+            <stop offset="50%" stop-color="#fff2cf" stop-opacity="0.95"/>
+            <stop offset="75%" stop-color="#f0d79f" stop-opacity="0.65"/>
+            <stop offset="100%" stop-color="#cca256" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="introGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3.5" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          <filter id="towerLitGlow" x="-40%" y="-25%" width="180%" height="150%">
+            <feGaussianBlur stdDeviation="6" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- PHASE 1: "Travel Japan" Monoline Kinetic Typography & Bouncing Energy Wave -->
+        <g class="intro-word-group">
+          <text x="210" y="256" text-anchor="middle" class="intro-word-stroke">Travel Japan</text>
+          <text x="210" y="256" text-anchor="middle" class="intro-word-fill">Travel Japan</text>
+          <!-- Flowing signature baseline that bounces & launches into the Tower -->
+          <path class="intro-wave-line" d="M 68 286 C 122 266, 158 302, 210 282 C 262 262, 298 298, 352 280" stroke="url(#introGoldGrad)" stroke-width="2.2" stroke-linecap="round" filter="url(#introGlow)"/>
+          <path class="intro-spark-thread" d="M 210 284 L 210 38" stroke="url(#introGoldGrad)" stroke-width="2" stroke-linecap="round" filter="url(#introGlow)"/>
+        </g>
+
+        <!-- PHASE 2 & 3: TOKYO TOWER ARCHITECTURAL LINE DRAWING + ILLUMINATION -->
+        <g class="intro-tower-group">
+          <!-- Warm Floodlight Illumination Cones (Phase 3) -->
+          <g class="intro-light-beams">
+            <polygon points="132,398 184,230 236,230 288,398" fill="url(#towerWarmLight)"/>
+            <polygon points="188,218 202,128 218,128 232,218" fill="url(#towerWarmLight)"/>
+            <polygon points="203,120 208,42 212,42 217,120" fill="url(#towerWarmLight)"/>
+          </g>
+
+          <!-- Horizon Ground Line -->
+          <line class="tower-horizon" x1="56" y1="398" x2="364" y2="398" stroke="url(#horizonLineGrad)" stroke-width="1.6" stroke-linecap="round"/>
+
+          <!-- Primary Structural Outer Silhouette & Spire (Draws upward with spring pop) -->
+          <path class="tower-line tower-outline-l" d="M 120 398 Q 166 320 183 230 L 196 132 L 205 74 L 210 30" stroke="url(#towerRedWhite)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="tower-line tower-outline-r" d="M 300 398 Q 254 320 237 230 L 224 132 L 215 74 L 210 30" stroke="url(#towerRedWhite)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- Inner Sweeping Legs & Iconic Grand Base Arch -->
+          <path class="tower-line tower-arch" d="M 156 398 Q 210 330 264 398" stroke="url(#towerRedWhite)" stroke-width="2.2" stroke-linecap="round"/>
+          <path class="tower-line tower-inner-legs" d="M 150 398 Q 182 325 196 230 M 270 398 Q 238 325 224 230" stroke="url(#towerRedWhite)" stroke-width="1.45" stroke-linecap="round" opacity="0.88"/>
+
+          <!-- Precision Cross-Bracing Steel Lattice (X-Truss) -->
+          <path class="tower-line tower-truss" d="M 145 362 L 275 362 M 162 322 L 258 322 M 174 282 L 246 282 M 162 322 L 246 282 M 258 322 L 174 282 M 174 282 L 236 236 M 246 282 L 184 236 M 188 214 L 228 176 M 232 214 L 192 176 M 192 176 L 224 138 M 228 176 L 196 138 M 199 124 L 218 92 M 221 124 L 202 92" stroke="url(#towerRedWhite)" stroke-width="1.25" stroke-linecap="round" opacity="0.86"/>
+
+          <!-- Main Deck (150m) & Top Deck (250m) Architectural Platforms -->
+          <rect class="tower-deck-frame" x="171" y="218" width="78" height="18" rx="3" stroke="#ffecd2" stroke-width="2" fill="rgba(16, 26, 48, 0.85)"/>
+          <line class="tower-deck-frame" x1="166" y1="224" x2="254" y2="224" stroke="#f46b45" stroke-width="1.8" stroke-linecap="round"/>
+          <rect class="tower-deck-frame" x="190" y="124" width="40" height="12" rx="2.5" stroke="#ffecd2" stroke-width="1.8" fill="rgba(16, 26, 48, 0.85)"/>
+
+          <!-- Antenna Mast Tip & Crossbars -->
+          <line class="tower-line tower-spire" x1="210" y1="74" x2="210" y2="26" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/>
+          <line class="tower-line tower-spire" x1="203" y1="54" x2="217" y2="54" stroke="#ff9d5c" stroke-width="1.4" stroke-linecap="round"/>
+
+          <!-- PHASE 3 ILLUMINATION LIGHTS (Deck Windows, Diamond Facets, Spire Beacon Star) -->
+          <g class="intro-lights-on" filter="url(#towerLitGlow)">
+            <!-- Glowing Main Deck Windows -->
+            <rect x="176" y="227" width="68" height="5" rx="2" fill="#ffe49e"/>
+            <!-- Glowing Top Deck Windows -->
+            <rect x="194" y="128" width="32" height="4" rx="1.5" fill="#ffe8ad"/>
+            <!-- Landmark Light Jewels along the Tower -->
+            <circle cx="210" cy="340" r="3" fill="#ffd480"/>
+            <circle cx="192" cy="302" r="2.2" fill="#ffbe66"/>
+            <circle cx="228" cy="302" r="2.2" fill="#ffbe66"/>
+            <circle cx="198" cy="260" r="2.2" fill="#ffd98c"/>
+            <circle cx="222" cy="260" r="2.2" fill="#ffd98c"/>
+            <circle cx="210" cy="176" r="2.6" fill="#ffe5a3"/>
+            <circle cx="210" cy="96" r="2.2" fill="#fff0c2"/>
+            <!-- Iconic Spire Beacon 4-Point Star & Pulse Ring -->
+            <circle class="spire-halo" cx="210" cy="26" r="14" stroke="#ffe5a3" stroke-width="1.2" fill="none"/>
+            <path class="spire-star" d="M 210 10 L 213 23 L 226 26 L 213 29 L 210 42 L 207 29 L 194 26 L 207 23 Z" fill="#fff7df"/>
+          </g>
+        </g>
+      </svg>
+
+      <!-- Editorial Brand Reveal Caption (Fades in as Tokyo Tower Illuminates) -->
+      <div class="intro-caption">
+        <div class="intro-caption-kicker">TRAVEL JAPAN · TOKYO TOWER ILLUMINATION</div>
+        <div class="intro-caption-title font-serif-editorial">旅拾手帖</div>
+        <div class="intro-caption-route">TOKYO · YUZAWA · SAPPORO · HAKODATE · AOMORI &nbsp;|&nbsp; 2026.12.22 – 2027.01.02</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Subtle Snowfall Overlay -->
   <canvas id="snowCanvas"></canvas>
 
@@ -79,8 +224,11 @@
           <i data-icon="lock" data-icon-class="w-4 h-4"></i><span>驗證身分並進入手帖</span>
         </button>
 
-        <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 text-center leading-relaxed">
-          管理者登入可完整編輯行程與管理旅伴帳號；<br/>旅伴登入後可查看專屬資訊、即時導航與下載離線旅行書（不可更動行程）。
+        <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 text-center leading-relaxed space-y-2">
+          <div>管理者登入可完整編輯行程與管理旅伴帳號；<br/>旅伴登入後可查看專屬資訊、即時導航與下載離線旅行書（不可更動行程）。</div>
+          <button id="btnReplayIntroAuth" type="button" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#a87e34] hover:text-[#162238] transition">
+            <span>🗼 重播 Travel Japan 東京鐵塔序幕</span>
+          </button>
         </div>
       </form>
     </div>
@@ -93,16 +241,16 @@
   <header id="appHeader" class="glass-header text-white sticky top-0 z-50">
     <div class="max-w-[1440px] mx-auto px-3 sm:px-6 h-[52px] lg:h-16 flex items-center justify-between gap-2">
       <!-- Brand -->
-      <button type="button" data-tab-jump="planner" class="flex items-center gap-2 text-left min-w-0">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-sm sm:text-base shadow shrink-0 font-serif-editorial">
+      <button type="button" data-tab-jump="planner" class="flex items-center gap-2.5 text-left min-w-0 group">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#f6e3b5] via-[#cca256] to-[#946b26] flex items-center justify-center text-[#0e1628] font-black text-sm sm:text-base shadow-md ring-1 ring-white/25 shrink-0 font-serif-editorial group-hover:scale-105 transition-transform">
           旅
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span id="mobileHeaderTitle" class="text-[15px] sm:text-base font-extrabold tracking-wide text-white truncate">旅拾手帖</span>
-            <span class="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded-full bg-[#c59b4e]/25 text-[#edd6a3] border border-[#c59b4e]/40 font-bold">2026 冬</span>
+          <div class="flex items-center gap-2">
+            <span id="mobileHeaderTitle" class="text-[15px] sm:text-[16px] font-black tracking-wide text-white truncate font-serif-editorial">旅拾手帖</span>
+            <span class="hidden sm:inline text-[9.5px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full bg-[#c59b4e]/20 text-[#f2d89c] border border-[#c59b4e]/40 font-extrabold">JAPAN 26/27</span>
           </div>
-          <p class="text-[10px] text-slate-300/85 truncate leading-tight">12.22–01.02 · 日本 12 日</p>
+          <p class="text-[10px] tracking-[0.06em] text-slate-300/80 truncate leading-tight tabular-nums">12.22 – 01.02 · 12 DAYS WINTER EDITION</p>
         </div>
       </button>
 
@@ -141,16 +289,20 @@
         <button id="btnOpenSpotlight" type="button" title="超級旅神快捷中樞（GPS／拍照翻譯／回飯店司機卡／找超商置物櫃）" class="btn-spotlight-glow h-9 px-3 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5">
           <i data-icon="zap" data-icon-class="w-3.5 h-3.5"></i><span class="hidden xs:inline sm:inline">快捷</span>
         </button>
+        <span class="hidden sm:inline-block w-px h-5 bg-white/15 mx-0.5" aria-hidden="true"></span>
         <button id="btnOpenAnnouncementSheet" type="button" title="發佈行程公告並同步推播給旅行者" class="admin-only btn-glass-gold h-9 px-2.5 rounded-xl text-xs">
-          <i data-icon="megaphone" data-icon-class="w-3.5 h-3.5"></i><span class="hidden sm:inline">公告</span>
+          <i data-icon="megaphone" data-icon-class="w-3.5 h-3.5"></i><span class="hidden md:inline">公告</span>
         </button>
         <button id="btnOpenAccountsSheet" type="button" title="旅伴帳號與權限管理" class="admin-only btn-glass-gold h-9 px-2.5 rounded-xl text-xs">
-          <i data-icon="users" data-icon-class="w-3.5 h-3.5"></i><span class="hidden sm:inline">帳號</span>
+          <i data-icon="users" data-icon-class="w-3.5 h-3.5"></i><span class="hidden md:inline">帳號</span>
         </button>
         <div id="syncIndicator" class="hidden xl:flex items-center gap-1.5 text-[11px] text-slate-200 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-full">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span id="syncText">已同步</span>
         </div>
+        <button id="btnReplayIntro" type="button" title="重播 Travel Japan 東京鐵塔點燈開場動畫" class="hidden md:inline-flex btn-glass-dark w-9 h-9 rounded-xl text-[#edd6a3]">
+          <i data-icon="sparkles" data-icon-class="w-4 h-4"></i>
+        </button>
         <button id="btnOpenPushSheet" type="button" title="新行程推播通知設定" class="relative btn-glass-dark w-9 h-9 rounded-xl text-[#edd6a3]">
           <i data-icon="bell" data-icon-class="w-4 h-4"></i>
           <span id="headerPushStatusDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#111b31]"></span>
@@ -169,10 +321,10 @@
   </header>
 
   <!-- ==================== MAIN WORKSPACE (Internal Scroll Container on Mobile App Shell) ==================== -->
-  <main id="appMainScroll" class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 pb-6 lg:pb-12">
+  <main id="appMainScroll" class="flex-1 max-w-[1440px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-5 pb-8 lg:pb-14">
 
     <!-- ==================== TAB 1: 排行程 (Mobile-First Default) ==================== -->
-    <section id="tab-planner" class="space-y-3">
+    <section id="tab-planner" class="space-y-4">
       <!-- Announcements Board (Only shown when announcements exist) -->
       <div id="announcementBoard" class="hidden space-y-2"></div>
 
@@ -255,11 +407,11 @@
       <div id="travelerProfileCard" class="traveler-only washi-card overflow-hidden border-[#c59b4e]/50"></div>
 
       <!-- Sticky Horizontal D1–D12 Day Selector -->
-      <div class="washi-card p-2.5 sm:p-3 space-y-2">
+      <div class="washi-card p-3 sm:p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="text-[10px] font-black tracking-wider uppercase text-[#a87e34] bg-[#fbf4e4] px-2 py-0.5 rounded-md">12日</span>
-            <h2 class="text-xs sm:text-base font-extrabold text-[#141c2b] truncate">冬日行程</h2>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-black tracking-[0.14em] uppercase text-[#986f27] bg-[#fbf4e4] border border-[#c59b4e]/35 px-2.5 py-0.5 rounded-full">12 DAYS</span>
+            <h2 class="text-sm sm:text-base font-black text-[#141c2b] tracking-tight truncate font-serif-editorial">冬日行程時間軸</h2>
           </div>
 
           <!-- iOS-Style Segmented View Switcher -->
@@ -277,11 +429,11 @@
         </div>
 
         <!-- Swipeable D1-D12 Strip -->
-        <div id="daySelectorStrip" class="no-scrollbar flex items-center gap-1.5 sm:gap-2 overflow-x-auto snap-x pb-0.5"></div>
+        <div id="daySelectorStrip" class="no-scrollbar scroll-fade-x flex items-center gap-2 sm:gap-2.5 overflow-x-auto snap-x pb-1"></div>
       </div>
 
       <!-- Single Day Workspace (Mobile stacked/switched; Desktop 3-col) -->
-      <div id="plannerSingleView" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div id="plannerSingleView" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <!-- Desktop Left Column: Unscheduled Want Cards (Admin Only; hidden on mobile & traveler) -->
         <aside class="admin-only hidden lg:flex lg:col-span-3 washi-card p-4 flex-col max-h-[840px]">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -394,11 +546,11 @@
       </div>
 
       <!-- 12-Day Overview Grid -->
-      <div id="plannerOverviewView" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      <div id="plannerOverviewView" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
     </section>
 
     <!-- ==================== TAB 2: 靈感收集箱 ==================== -->
-    <section id="tab-inbox" class="hidden space-y-4">
+    <section id="tab-inbox" class="hidden space-y-5">
       <!-- Compact Editorial Hero + AI Import Form -->
       <div class="indigo-hero rounded-2xl border border-[#c59b4e]/40 shadow-lg text-white p-4 sm:p-6">
         <div class="max-w-3xl space-y-3">
@@ -471,14 +623,14 @@
       </div>
 
       <!-- Cards Grid -->
-      <div id="inboxGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      <div id="inboxGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
     </section>
 
     <!-- ==================== TAB 3: 行動助理兼私人導遊 ==================== -->
-    <section id="tab-guide" class="hidden space-y-4">
+    <section id="tab-guide" class="hidden space-y-5">
       <!-- Guide Sub-Navigation Pills (Scrollable on Mobile) -->
-      <div class="washi-card p-2">
-        <div id="guideSubNav" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+      <div class="washi-card p-2.5">
+        <div id="guideSubNav" class="no-scrollbar scroll-fade-x flex items-center gap-1.5 overflow-x-auto">
           <button data-guide-panel="ai" class="seg-pill active px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="bot" data-icon-class="w-3.5 h-3.5"></i><span>AI 導遊</span></button>
           <button data-guide-panel="transit" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="train" data-icon-class="w-3.5 h-3.5"></i><span>路線轉乘</span></button>
           <button data-guide-panel="vision" class="seg-pill px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center gap-1.5"><i data-icon="camera" data-icon-class="w-3.5 h-3.5"></i><span>拍菜單翻譯</span></button>
@@ -544,34 +696,34 @@
             <p class="text-xs text-slate-300 mt-1">輸入任意起點與終點，直接在網頁內顯示 Google Maps 路線地圖、JR／地鐵逐段轉乘、車資與 JR Pass 適用提醒，完全不用跳轉！</p>
           </div>
 
-          <form id="transitPlannerForm" class="p-4 sm:p-5 space-y-3 text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-              <div class="sm:col-span-5">
+          <form id="transitPlannerForm" class="p-4 sm:p-6 space-y-3.5 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2.5 items-end">
+              <div>
                 <label class="block text-[11px] font-black text-[#162238] mb-1">起點（車站／機場／景點／飯店）</label>
                 <input id="transitPlanOriginInput" type="text" required placeholder="例：成田機場第1航廈" class="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs sm:text-sm font-bold text-[#141c2b]" />
               </div>
-              <div class="sm:col-span-1 flex justify-center">
-                <button id="btnSwapTransitPlan" type="button" title="起終點互換" class="btn-soft w-10 h-10 rounded-xl font-black">⇅</button>
+              <div class="flex justify-center">
+                <button id="btnSwapTransitPlan" type="button" title="起終點互換" class="btn-soft w-10 h-10 rounded-xl font-black text-sm">⇄</button>
               </div>
-              <div class="sm:col-span-6">
+              <div>
                 <label class="block text-[11px] font-black text-[#162238] mb-1">終點（車站／景點／飯店）</label>
                 <input id="transitPlanDestInput" type="text" required placeholder="例：大宮站 或 札幌車站" class="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs sm:text-sm font-bold text-[#141c2b]" />
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <select id="transitPlanModeSelect" class="px-3 py-2 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-extrabold text-[#141c2b]">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
+                <select id="transitPlanModeSelect" class="w-full sm:w-auto px-3 py-2.5 rounded-xl bg-[#f5f4ef] border border-slate-200 text-xs font-extrabold text-[#141c2b]">
                   <option value="transit">🚇 大眾運輸（JR／新幹線／地鐵／巴士）</option>
                   <option value="walking">🚶 步行路線</option>
                   <option value="driving">🚕 計程車／開車</option>
                 </select>
-                <select id="transitPlanApplySpotSelect" class="admin-only px-3 py-2 rounded-xl bg-[#fbf4e4] border border-[#c59b4e]/45 text-xs font-bold text-[#75541a] max-w-[230px]">
+                <select id="transitPlanApplySpotSelect" class="admin-only w-full sm:w-auto px-3 py-2.5 rounded-xl bg-[#fbf4e4] border border-[#c59b4e]/45 text-xs font-bold text-[#75541a] sm:max-w-[260px]">
                   <option value="">（選填）查完直接導入行程站點...</option>
                 </select>
               </div>
 
-              <button id="btnRunTransitPlan" type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-xs sm:text-sm">
+              <button id="btnRunTransitPlan" type="submit" class="w-full sm:w-auto btn-gold px-5 py-2.5 rounded-xl text-xs sm:text-sm shrink-0">
                 <i data-icon="route" data-icon-class="w-4 h-4"></i><span>站內查路線（免跳轉）</span>
               </button>
             </div>
@@ -778,19 +930,19 @@
           <div id="dealsCategoryPills" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto"></div>
         </div>
 
-        <div id="couponsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+        <div id="couponsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
 
-        <div class="washi-card p-4 sm:p-5 space-y-3">
+        <div class="washi-card p-5 sm:p-6 space-y-3.5">
           <div>
-            <div class="text-[10px] font-black tracking-widest uppercase text-[#a87e34]">LOCAL CONVENIENCE & HACKS</div>
-            <h3 class="text-base font-extrabold text-[#141c2b] mt-0.5">💡 日本在地最方便＆超划算省錢密技（東京・大宮・北海道・青森）</h3>
+            <div class="text-[10px] font-black tracking-[0.16em] uppercase text-[#a87e34]">LOCAL CONVENIENCE & HACKS</div>
+            <h3 class="text-base sm:text-lg font-extrabold font-serif-editorial text-[#141c2b] mt-0.5">💡 日本在地最方便＆超划算省錢密技（東京・大宮・北海道・青森）</h3>
           </div>
-          <div id="localDealsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          <div id="localDealsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
         </div>
       </div>
 
       <!-- PANEL E: 航班／飯店／票券卡夾 ＋ 打包清單 -->
-      <div id="guide-panel-vault" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div id="guide-panel-vault" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Flights, Hotels, Passes -->
         <div class="lg:col-span-7 space-y-4">
           <div class="washi-card p-4 sm:p-5 space-y-3">
@@ -849,9 +1001,9 @@
       </div>
 
       <!-- PANEL F: 城市錦囊與緊急救援 SOS -->
-      <div id="guide-panel-survival" class="hidden space-y-4">
-        <div id="emergencySosCard" class="washi-card p-4 sm:p-5 border-red-200 bg-red-50/40"></div>
-        <div id="citySurvivalGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      <div id="guide-panel-survival" class="hidden space-y-5">
+        <div id="emergencySosCard" class="washi-card p-5 border-red-200 bg-red-50/40"></div>
+        <div id="citySurvivalGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
       </div>
     </section>
 
@@ -1019,6 +1171,19 @@
         <div id="webhookLogList" class="space-y-2.5"></div>
       </div>
     </section>
+
+    <!-- Minimal International Editorial Footer -->
+    <footer class="no-print mt-10 pt-5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div class="flex items-center gap-2 tracking-[0.1em] uppercase font-bold">
+        <span class="font-serif-editorial text-[#a87e34] tracking-widest">旅拾手帖</span>
+        <span>·</span>
+        <span>TRAVEL JAPAN WINTER 2026–2027</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="hidden sm:inline tracking-wider">TOKYO · YUZAWA · SAPPORO · HAKODATE · AOMORI</span>
+        <button id="btnReplayIntroFooter" type="button" class="text-[#a87e34] hover:text-[#162238] font-bold transition">🗼 重播東京鐵塔序幕</button>
+      </div>
+    </footer>
   </main>
 
   <!-- ==================== MOBILE BOTTOM NAVIGATION (Crisp Vector Icons · 5 tabs Admin / 3 tabs Traveler) ==================== -->
@@ -1914,10 +2079,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205i"></script>
-  <script src="/guide-data.js?v=20261205i"></script>
-  <script src="/travel-book.js?v=20261205i"></script>
-  <script src="/copilot.js?v=20261205i"></script>
-  <script src="/app.js?v=20261205i"></script>
+  <script src="/icons.js?v=20261205j"></script>
+  <script src="/guide-data.js?v=20261205j"></script>
+  <script src="/travel-book.js?v=20261205j"></script>
+  <script src="/copilot.js?v=20261205j"></script>
+  <script src="/app.js?v=20261205j"></script>
 </body>
 </html>

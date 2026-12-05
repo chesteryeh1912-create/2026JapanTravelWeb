@@ -6471,7 +6471,50 @@
     }, 700);
   }
 
+  // =========================================================================
+  // Cinematic Opening Splash: "Travel Japan" Line Bounce → Tokyo Tower Illumination
+  // =========================================================================
+  let introExitTimer = null;
+  let introHideTimer = null;
+
+  function dismissJapanIntroSplash() {
+    const splash = document.getElementById('japanIntroSplash');
+    if (!splash || splash.classList.contains('intro-hidden')) return;
+    clearTimeout(introExitTimer);
+    clearTimeout(introHideTimer);
+    splash.classList.add('intro-exiting');
+    introHideTimer = setTimeout(() => {
+      splash.classList.add('intro-hidden');
+      splash.classList.remove('is-playing', 'intro-exiting');
+    }, 660);
+  }
+
+  function playJapanIntroSplash() {
+    const splash = document.getElementById('japanIntroSplash');
+    if (!splash) return;
+    clearTimeout(introExitTimer);
+    clearTimeout(introHideTimer);
+    splash.classList.remove('intro-hidden', 'intro-exiting', 'is-playing');
+    void splash.offsetWidth;
+    splash.classList.add('is-playing');
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const totalMs = reducedMotion ? 1100 : 3500;
+    introExitTimer = setTimeout(() => {
+      dismissJapanIntroSplash();
+    }, totalMs);
+  }
+
   async function init() {
+    playJapanIntroSplash();
+    document.getElementById('btnSkipIntro')?.addEventListener('click', dismissJapanIntroSplash);
+    document.getElementById('btnReplayIntro')?.addEventListener('click', playJapanIntroSplash);
+    document.getElementById('btnReplayIntroAuth')?.addEventListener('click', playJapanIntroSplash);
+    document.getElementById('btnReplayIntroFooter')?.addEventListener('click', playJapanIntroSplash);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') dismissJapanIntroSplash();
+    });
+
     applyVisualTheme(localStorage.getItem('reelstrip_theme') || 'aurora', false);
     window.TravelCopilot?.init({
       getState: () => appState,
