@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b162a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="旅拾手帖" />
+  <meta name="apple-mobile-web-app-title" content="TABI 旅日" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
-  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
-  <title>ReelsTrip AI 旅拾手帖 — 2026 冬日日本隨身行動導遊與排程</title>
+  <link rel="manifest" href="/manifest.json?v=20261206" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261206" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=20261206" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261206" />
+  <title>TABI 旅日 — 2026 日本冬旅專屬行程</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261205m" />
+  <link rel="stylesheet" href="/styles.css?v=20261206a" />
 </head>
 <body class="lg:min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
@@ -166,7 +167,7 @@
       <!-- Editorial Brand Reveal Caption (Fades in as Tokyo Tower Illuminates) -->
       <div class="intro-caption">
         <div class="intro-caption-kicker">TRAVEL JAPAN · TOKYO TOWER ILLUMINATION</div>
-        <div class="intro-caption-title font-serif-editorial">旅拾手帖</div>
+        <div class="intro-caption-title font-serif-editorial">TABI 旅日</div>
         <div class="intro-caption-route">TOKYO · YUZAWA · SAPPORO · HAKODATE · AOMORI &nbsp;|&nbsp; 2026.12.22 – 2027.01.02</div>
       </div>
     </div>
@@ -184,13 +185,13 @@
   <!-- ==================== FULLSCREEN AUTH LOGIN GATE (Shown when not logged in) ==================== -->
   <div id="authGateScreen" class="auth-gate-bg fixed inset-0 z-[90] flex items-center justify-center p-4 overflow-y-auto">
     <div class="auth-gate-card w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#c59b4e]/55 overflow-hidden my-auto">
-      <div class="indigo-hero text-white px-6 py-7 text-center space-y-2 border-b border-[#c59b4e]/40">
-        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] font-black text-2xl shadow-lg font-serif-editorial">
-          旅
+      <div class="indigo-hero text-white px-6 py-7 text-center space-y-2 border-b border-white/10">
+        <div class="w-16 h-16 mx-auto rounded-[18px] overflow-hidden shadow-lg ring-1 ring-white/20">
+          <img src="/icons/icon.svg?v=20261206" alt="TABI 旅日" class="w-full h-full object-cover" />
         </div>
-        <div class="text-[11px] font-black tracking-[0.26em] uppercase text-[#edd6a3]">REELSTRIP AI · PRIVATE ACCESS</div>
-        <h1 class="text-2xl font-black font-serif-editorial tracking-wide">旅拾手帖 · 專屬登入</h1>
-        <p class="text-xs text-slate-300">2026 冬日日本 12 日行程與隨身導遊系統<br/>本手帖為私人行程，請輸入帳號密碼後瀏覽</p>
+        <div class="text-[10.5px] font-bold tracking-[0.26em] uppercase text-[#ebd09a]">TABI · PRIVATE JAPAN EDITION</div>
+        <h1 class="text-2xl font-bold tracking-tight">TABI 旅日</h1>
+        <p class="text-xs text-slate-300">2026 冬日日本 12 日專屬行程與隨身導遊<br/>請輸入帳號密碼後進入行程</p>
       </div>
 
       <form id="authLoginForm" class="p-6 space-y-4">
@@ -242,15 +243,15 @@
     <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 h-[54px] lg:h-16 flex items-center justify-between gap-3">
       <!-- Brand (Guaranteed Never Truncated) -->
       <button type="button" data-tab-jump="planner" class="flex items-center gap-2.5 text-left shrink-0 group">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#f6e3b5] via-[#cca256] to-[#946b26] flex items-center justify-center text-[#0e1628] font-black text-sm sm:text-base shadow-md ring-1 ring-white/25 shrink-0 font-serif-editorial group-hover:scale-105 transition-transform">
-          旅
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] overflow-hidden shadow-sm ring-1 ring-white/20 shrink-0 group-hover:scale-105 transition-transform">
+          <img src="/icons/icon.svg?v=20261206" alt="TABI 旅日" class="w-full h-full object-cover" />
         </div>
         <div class="shrink-0">
           <div class="flex items-center gap-2">
-            <span id="mobileHeaderTitle" class="text-[15px] sm:text-[16px] font-black tracking-wide text-white whitespace-nowrap font-serif-editorial">旅拾手帖</span>
-            <span class="hidden xl:inline text-[9.5px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full bg-[#c59b4e]/20 text-[#f2d89c] border border-[#c59b4e]/40 font-extrabold whitespace-nowrap">JAPAN 26/27</span>
+            <span id="mobileHeaderTitle" class="text-[15px] sm:text-[16px] font-bold tracking-tight text-white whitespace-nowrap">TABI 旅日</span>
+            <span class="hidden xl:inline text-[9.5px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full bg-white/10 text-[#ebd09a] border border-white/15 font-semibold whitespace-nowrap">JAPAN 26/27</span>
           </div>
-          <p class="hidden sm:block text-[10px] tracking-[0.06em] text-slate-300/80 whitespace-nowrap leading-tight tabular-nums">12.22 – 01.02 · 日本 12 日冬旅</p>
+          <p class="hidden sm:block text-[10px] tracking-[0.04em] text-slate-300/80 whitespace-nowrap leading-tight tabular-nums">12.22 – 01.02 · 日本 12 日冬旅</p>
         </div>
       </button>
 
@@ -1203,7 +1204,7 @@
     <!-- Minimal International Editorial Footer -->
     <footer class="no-print mt-10 pt-5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
       <div class="flex items-center gap-2 tracking-[0.1em] uppercase font-bold">
-        <span class="font-serif-editorial text-[#a87e34] tracking-widest">旅拾手帖</span>
+        <span class="font-semibold text-[#1d1d1f] tracking-wider">TABI 旅日</span>
         <span>·</span>
         <span>TRAVEL JAPAN WINTER 2026–2027</span>
       </div>
@@ -1453,7 +1454,7 @@
           <ol class="list-decimal pl-4 space-y-1.5 text-xs text-[#4b3813] leading-relaxed font-medium">
             <li>用 <strong>Safari 瀏覽器</strong> 開啟本網站，點底部中間的「<strong>分享 ⎋</strong>」按鈕。</li>
             <li>往下滑點選「<strong>加入主畫面（Add to Home Screen）</strong>」→ 按右上角「新增」。</li>
-            <li><strong>關閉 Safari，改從桌面上的「旅拾手帖」App 圖示打開</strong>，再點右上角「🔔」開啟推播即可！</li>
+            <li><strong>關閉 Safari，改從桌面上的「TABI 旅日」App 圖示打開</strong>，再點右上角「⋯ → 推播通知設定」開啟推播即可！</li>
           </ol>
         </div>
 
@@ -1588,11 +1589,11 @@
     <div class="sheet-panel sm:max-w-md">
       <div class="indigo-hero text-white px-5 py-5 text-center space-y-2 border-b border-[#c59b4e]/40 relative">
         <button id="btnCloseOnboarding" type="button" class="btn-close-circle absolute top-3.5 right-3.5" aria-label="關閉"><i data-icon="x" data-icon-class="w-4 h-4"></i></button>
-        <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-[#edd6a3] via-[#c59b4e] to-[#986f2a] flex items-center justify-center text-[#121a2a] text-2xl shadow-lg">
-          📲
+        <div class="w-14 h-14 mx-auto rounded-[16px] overflow-hidden shadow-lg ring-1 ring-white/20">
+          <img src="/icons/icon.svg?v=20261206" alt="TABI 旅日" class="w-full h-full object-cover" />
         </div>
-        <div class="text-[10px] font-black tracking-widest uppercase text-[#edd6a3]">QUICK SETUP · 隨身旅遊手帖</div>
-        <h3 id="onboardTitle" class="text-lg font-black font-serif-editorial">把「旅拾手帖」加入主畫面並開啟通知</h3>
+        <div class="text-[10px] font-bold tracking-widest uppercase text-[#ebd09a]">QUICK SETUP · TABI 旅日</div>
+        <h3 id="onboardTitle" class="text-lg font-bold">把「TABI 旅日」加入主畫面並開啟通知</h3>
         <p id="onboardSubtitle" class="text-xs text-slate-300 leading-relaxed">
           像原生 App 一樣一鍵打開行程，每次 AI 解析出新景點或行程更新，手機第一時間推播通知您！
         </p>
@@ -1608,7 +1609,7 @@
           <div id="onboardIosSteps" class="space-y-1.5 text-[#4b3813] leading-relaxed font-medium">
             <div>1. 點擊 iPhone Safari 底部正中間的「<strong>分享 ⎋</strong>」按鈕</div>
             <div>2. 往下滑選擇「<strong>加入主畫面（Add to Home Screen）</strong>」→ 按「新增」</div>
-            <div>3. <strong>從桌面點開「旅拾手帖」圖示</strong>，就能享有全螢幕介面＋鎖屏推播！</div>
+            <div>3. <strong>從桌面點開「TABI 旅日」圖示</strong>，就能享有全螢幕介面＋鎖屏推播！</div>
           </div>
           <button id="btnOnboardNativeInstall" type="button" class="hidden w-full btn-indigo py-2.5 rounded-xl text-xs font-extrabold">
             📲 一鍵安裝到主畫面
@@ -2107,10 +2108,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261205m"></script>
-  <script src="/guide-data.js?v=20261205m"></script>
-  <script src="/travel-book.js?v=20261205m"></script>
-  <script src="/copilot.js?v=20261205m"></script>
-  <script src="/app.js?v=20261205m"></script>
+  <script src="/icons.js?v=20261206a"></script>
+  <script src="/guide-data.js?v=20261206a"></script>
+  <script src="/travel-book.js?v=20261206a"></script>
+  <script src="/copilot.js?v=20261206a"></script>
+  <script src="/app.js?v=20261206a"></script>
 </body>
 </html>

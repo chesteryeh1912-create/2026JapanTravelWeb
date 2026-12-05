@@ -29,7 +29,7 @@
 
   function getBookOptions() {
     return {
-      title: document.getElementById('bookTitleInput')?.value.trim() || '2026 冬日日本 · 12 日雪國旅拾手帖',
+      title: document.getElementById('bookTitleInput')?.value.trim() || 'TABI 旅日 · 2026 日本冬旅 12 日紀行',
       travelers: document.getElementById('bookTravelersInput')?.value.trim() || '旅伴同行',
       theme: document.getElementById('bookThemeSelect')?.value || 'indigo',
       includeVault: document.getElementById('optBookVault')?.checked !== false,
@@ -428,7 +428,7 @@
       <!-- COVER PAGE -->
       <section class="${coverClass} rounded-2xl p-6 sm:p-10 text-center space-y-5 relative overflow-hidden">
         <div class="text-xs font-black tracking-[0.28em] uppercase ${isDarkCover ? 'text-[#edd6a3]' : 'text-[#a87e34]'}">
-          REELSTRIP AI · WINTER JAPAN EDITION
+          TABI 旅日 · WINTER JAPAN EDITION
         </div>
         <h1 class="text-2xl sm:text-4xl font-black font-serif-editorial leading-tight">
           ${esc(opts.title)}
@@ -485,7 +485,7 @@
       ${backupHtml}
 
       <footer class="pt-4 border-t border-slate-200 text-center text-[11px] text-slate-400">
-        由 ReelsTrip AI（旅拾手帖）自動排版生成 · 匯出時間：${new Date().toLocaleString('zh-TW')}
+        由 TABI 旅日自動排版生成 · 匯出時間：${new Date().toLocaleString('zh-TW')}
       </footer>
     `;
   }

@@ -12,7 +12,7 @@
     items: [],
     days: [],
     tripMeta: {
-      title: '2026 冬日日本 · 12 日雪國旅拾手帖',
+      title: 'TABI 旅日 · 2026 日本冬旅 12 日紀行',
       subtitle: '東京 × 越後湯澤 × 札幌 × 函館 × 青森',
       travelers: '旅伴同行',
       currencyRate: 0.215,
@@ -1101,14 +1101,14 @@
 
     // Update mobile App Header title dynamically (concise so it NEVER truncates on small iPhones)
     const headerTitleMap = {
-      planner: '旅拾手帖',
+      planner: 'TABI 旅日',
       inbox: '靈感箱',
       guide: '行動導遊',
       book: '旅行書',
       instagram: 'IG 收件'
     };
     const mTitle = document.getElementById('mobileHeaderTitle');
-    if (mTitle) mTitle.textContent = window.innerWidth < 1024 ? (headerTitleMap[tabName] || '旅拾手帖') : '旅拾手帖';
+    if (mTitle) mTitle.textContent = window.innerWidth < 1024 ? (headerTitleMap[tabName] || 'TABI 旅日') : 'TABI 旅日';
 
     // Scroll internal mobile App viewport (or window on desktop) smoothly to top
     const mainScroll = document.getElementById('appMainScroll');
@@ -2333,7 +2333,7 @@
                   `
               }
               <div class="flex items-center justify-between text-[10.5px] text-slate-400">
-                <span>${escapeHtml(item.source || '旅拾手帖')}</span>
+                <span>${escapeHtml(item.source || 'TABI 旅日')}</span>
                 ${item.reelUrl ? `<a href="${escapeHtml(item.reelUrl)}" target="_blank" rel="noopener noreferrer" class="text-[#a87e34] font-bold hover:underline">原始 Reels ↗</a>` : ''}
               </div>
             </div>
@@ -2564,7 +2564,7 @@
     if (appState.chatHistory.length === 0) {
       msgEl.innerHTML = `
         <div class="chat-bubble-ai p-3.5 text-xs sm:text-sm leading-relaxed max-w-[92%] shadow-sm">
-          <div class="text-[10px] font-black text-[#a87e34] mb-1">🧭 ReelsTrip AI 隨身導遊</div>
+          <div class="text-[10px] font-black text-[#a87e34] mb-1">🧭 TABI 旅日 AI 隨身導遊</div>
           嗨！我已經讀完您的 12 天冬日日本行程了。點上方「<strong>⚡ 一鍵問導遊</strong>」立刻幫您健檢今天的路線、推薦在地晚餐、查大雪室內備案或怎麼搭車最順！
         </div>
       `;
@@ -3976,7 +3976,7 @@
       installCard?.classList.remove('hidden');
       iosSteps?.classList.remove('hidden');
       nativeInstallBtn?.classList.add('hidden');
-      pushDesc.textContent = '完成上方「加入主畫面」後，從桌面開啟「旅拾手帖」圖示，系統會立刻跳出按鈕讓您一鍵開啟通知！';
+      pushDesc.textContent = '完成上方「加入主畫面」後，從桌面開啟「TABI 旅日」圖示，系統會立刻跳出按鈕讓您一鍵開啟通知！';
       pushBtn.disabled = true;
       pushBtn.innerHTML = '<span>📱</span><span>加入主畫面並從桌面打開後即可開啟</span>';
     } else if (standalone) {
@@ -4095,7 +4095,7 @@
 
     if (Notification.permission === 'denied') {
       titleEl.textContent = '🔕 此裝置已封鎖通知權限';
-      descEl.textContent = '請至手機「設定 → 通知 → 旅拾手帖」或瀏覽器網址列鎖頭重新開啟通知權限。';
+      descEl.textContent = '請至手機「設定 → 通知 → TABI 旅日」或瀏覽器網址列鎖頭重新開啟通知權限。';
       toggleBtn.disabled = true;
       toggleBtn.innerHTML = '<span>🔕</span><span>通知權限已封鎖</span>';
       return;
@@ -5055,7 +5055,7 @@
       document.getElementById('itineraryUpdatePromptBar')?.classList.add('hidden');
       openAnnouncementSheet(
         '🗓️ 行程已更新，請查看最新安排！',
-        appState.pendingUpdateSummary || '管理者剛調整了行程時間與順序，打開旅拾手帖即可查看最新路線。',
+        appState.pendingUpdateSummary || '管理者剛調整了行程時間與順序，打開 TABI 旅日即可查看最新路線。',
         'info'
       );
     });
@@ -5064,7 +5064,7 @@
         const p = btn.dataset.annPreset;
         if (p === 'update') {
           document.getElementById('annTitleInput').value = '🗓️ 行程時間已更新！';
-          document.getElementById('annMessageInput').value = '管理者已更新最新每日行程與時間軸，請打開旅拾手帖確認喔！';
+          document.getElementById('annMessageInput').value = '管理者已更新最新每日行程與時間軸，請打開 TABI 旅日確認喔！';
           document.getElementById('annLevelSelect').value = 'info';
         } else if (p === 'meet') {
           document.getElementById('annTitleInput').value = '⏰ 集合時間提醒';
@@ -6248,7 +6248,7 @@
       const copyInviteBtn = e.target.closest('[data-copy-invite]');
       if (copyInviteBtn) {
         const uname = copyInviteBtn.dataset.copyInvite;
-        copyText(`❄️ 2026 冬日日本旅拾手帖\n網址：${window.location.origin}\n您的登入帳號：${uname}\n（請向管理者確認您的專屬密碼）`, '📋 已複製旅伴登入邀請資訊');
+        copyText(`❄️ TABI 旅日 · 2026 冬日日本專屬行程\n網址：${window.location.origin}\n您的登入帳號：${uname}\n（請向管理者確認您的專屬密碼）`, '📋 已複製旅伴登入邀請資訊');
         return;
       }
 
