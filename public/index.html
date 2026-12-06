@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="JP Travel" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="/manifest.json?v=20261206g" />
+  <link rel="manifest" href="/manifest.json?v=20261206h" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261206" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=20261206" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261206" />
@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261206g" />
+  <link rel="stylesheet" href="/styles.css?v=20261206h" />
 </head>
 <body class="lg:min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
@@ -308,7 +308,7 @@
           <div class="px-3.5 py-3 border-b border-white/10 flex items-center justify-between gap-2">
             <div id="headerUserBadge" class="flex items-center gap-2 text-xs font-extrabold text-[#f2da9f] min-w-0">
               <span id="headerUserRoleIcon" class="text-sm shrink-0">👑</span>
-              <span id="headerUserName" class="truncate">管理者</span>
+              <span id="headerUserName" class="break-words leading-snug">管理者</span>
             </div>
             <div id="syncIndicator" class="flex items-center gap-1.5 text-[10.5px] text-slate-300 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full shrink-0">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -392,11 +392,11 @@
 
       <!-- Proactive Smart Deduplication & Itinerary Optimizer Strip (Admin Only, Apple HIG Minimal Card) -->
       <div id="proactiveOptimizerBar" class="admin-only washi-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-        <div class="flex items-center gap-2.5 min-w-0 flex-1">
-          <span id="proactiveScorePill" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px] tabular-nums shrink-0">100 分</span>
-          <div class="min-w-0">
-            <div id="proactiveHeadline" class="font-bold text-[#1d1d1f] truncate">正在掃描 12 天行程動線與重複景點...</div>
-            <div id="proactiveSubline" class="text-[11px] text-[#6e6e73] truncate">自動偵測重複點位、折返繞路、冬日日落時段與空檔推薦</div>
+        <div class="flex items-start gap-2.5 min-w-0 flex-1 basis-[220px]">
+          <span id="proactiveScorePill" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px] tabular-nums shrink-0 mt-0.5">100 分</span>
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div id="proactiveHeadline" class="font-bold text-[#1d1d1f] leading-snug break-words">正在掃描 12 天行程動線與重複景點...</div>
+            <div id="proactiveSubline" class="text-[11px] text-[#6e6e73] leading-snug break-words">自動偵測重複點位、折返繞路、冬日日落時段與空檔推薦</div>
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -411,10 +411,10 @@
 
       <!-- Compact Live Clock & GPS Strip (Slim 1-line before trip; expands automatically during trip!) -->
       <div id="liveNowBanner" class="washi-card overflow-hidden border-[#c59b4e]/35">
-        <div class="bg-[#162238] text-white px-3.5 py-2 flex items-center justify-between gap-2">
+        <div class="bg-[#162238] text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="live-dot-pulse shrink-0"></span>
-            <span id="liveNowClockText" class="text-xs font-extrabold tracking-wide text-[#edd6a3] truncate">載入日本時間中...</span>
+            <span id="liveNowClockText" class="text-xs font-extrabold tracking-wide text-[#edd6a3] leading-snug break-words">載入日本時間中...</span>
             <span id="liveNowModeBadge" class="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-white/15 text-white font-bold shrink-0">JST</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -436,8 +436,8 @@
             <div class="flex items-center gap-2 min-w-0">
               <span id="gpsCompassArrow" class="compass-arrow w-7 h-7 rounded-full bg-sky-500/30 border border-sky-300/60 text-sm shrink-0">🧭</span>
               <div class="min-w-0">
-                <div id="gpsNearestTitle" class="font-extrabold text-sky-100 truncate">正在取得您的 GPS 座標...</div>
-                <div id="gpsNearestMeta" class="text-[11px] text-sky-200/85 truncate">請允許位置權限以顯示真實距離</div>
+                <div id="gpsNearestTitle" class="font-extrabold text-sky-100 leading-snug break-words">正在取得您的 GPS 座標...</div>
+                <div id="gpsNearestMeta" class="text-[11px] text-sky-200/85 leading-snug break-words">請允許位置權限以顯示真實距離</div>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -475,10 +475,10 @@
 
       <!-- Sticky Horizontal D1–D12 Day Selector -->
       <div class="washi-card p-3 sm:p-4 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-[10px] font-black tracking-[0.14em] uppercase text-[#986f27] bg-[#fbf4e4] border border-[#c59b4e]/35 px-2.5 py-0.5 rounded-full">12 DAYS</span>
-            <h2 class="text-sm sm:text-base font-black text-[#141c2b] tracking-tight truncate font-serif-editorial">冬日行程時間軸</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-black tracking-[0.14em] uppercase text-[#986f27] bg-[#fbf4e4] border border-[#c59b4e]/35 px-2.5 py-0.5 rounded-full shrink-0">12 DAYS</span>
+            <h2 class="text-sm sm:text-base font-black text-[#141c2b] tracking-tight font-serif-editorial">冬日行程時間軸</h2>
           </div>
 
           <!-- iOS-Style Segmented View Switcher -->
@@ -525,7 +525,7 @@
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span id="activeDayTag" class="px-2 py-0.5 rounded-md bg-[#c59b4e] text-[#121a2a] text-xs font-black">D1</span>
-                    <h3 id="activeDayTitle" class="text-base sm:text-lg font-extrabold text-white truncate">12.22 東京・大宮</h3>
+                    <h3 id="activeDayTitle" class="text-base sm:text-lg font-extrabold text-white leading-snug break-words">12.22 東京・大宮</h3>
                   </div>
                   <p id="activeDayMeta" class="text-[11.5px] text-slate-200/90 mt-1.5 leading-relaxed"></p>
                 </div>
@@ -1310,7 +1310,7 @@
       <div class="bg-[#162238] text-white px-5 py-4 flex items-center justify-between border-b border-[#c59b4e]/40">
         <div class="min-w-0">
           <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">ASSIGN TO DAY</div>
-          <h3 id="dayPickerTitle" class="text-base font-extrabold truncate mt-0.5">選擇要排入哪一天</h3>
+          <h3 id="dayPickerTitle" class="text-base font-extrabold leading-snug break-words mt-0.5">選擇要排入哪一天</h3>
         </div>
         <button id="btnCloseDayPicker" type="button" class="btn-close-circle" aria-label="關閉"><i data-icon="x" data-icon-class="w-4 h-4"></i></button>
       </div>
@@ -1686,7 +1686,7 @@
       <div class="indigo-hero text-white px-5 py-4 flex items-center justify-between gap-3 border-b border-white/10">
         <div class="min-w-0">
           <div class="text-[10px] tracking-[0.18em] uppercase text-[#ebd09a] font-bold">PROACTIVE ITINERARY OPTIMIZER</div>
-          <h3 class="text-base sm:text-lg font-bold mt-0.5 flex items-center gap-2">
+          <h3 class="text-base sm:text-lg font-bold mt-0.5 flex flex-wrap items-center gap-2">
             <span>智慧去重與主動行程優化</span>
             <span id="optimizerScoreBadge" class="px-2.5 py-0.5 rounded-full bg-white/15 text-[#ebd09a] text-xs font-bold tabular-nums">-- 分</span>
           </h3>
@@ -1713,8 +1713,8 @@
       </div>
 
       <!-- Undo Bar (Shown right after any dedup/optimization mutation) -->
-      <div id="optimizerUndoBar" class="hidden px-4 sm:px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-2 text-xs">
-        <span id="optimizerUndoText" class="font-bold text-emerald-900 truncate">已完成優化！</span>
+      <div id="optimizerUndoBar" class="hidden px-4 sm:px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="optimizerUndoText" class="font-bold text-emerald-900 leading-snug break-words">已完成優化！</span>
         <button id="btnOptimizerUndo" type="button" class="px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-bold hover:bg-emerald-100 shrink-0">↶ 復原變更</button>
       </div>
 
@@ -1786,7 +1786,7 @@
               <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm"><i data-icon="ticket-percent" data-icon-class="w-4 h-4"></i></div>
               <div class="min-w-0">
                 <div class="font-black text-[#141c2b] text-xs">2026 賣場折扣券</div>
-                <div class="text-[10px] text-rose-700 truncate">唐吉・Bic・藥妝・百貨</div>
+                <div class="text-[10px] text-rose-700 leading-snug">唐吉・Bic・藥妝・百貨</div>
               </div>
             </div>
             <i data-icon="chevron-right" data-icon-class="w-4 h-4 text-rose-500 shrink-0"></i>
@@ -1796,7 +1796,7 @@
               <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm"><i data-icon="external-link" data-icon-class="w-4 h-4"></i></div>
               <div class="min-w-0">
                 <div class="font-black text-[#141c2b] text-xs">Visit Japan Web</div>
-                <div class="text-[10px] text-emerald-700 truncate">入境／海關／免稅 QR</div>
+                <div class="text-[10px] text-emerald-700 leading-snug">入境／海關／免稅 QR</div>
               </div>
             </div>
             <i data-icon="chevron-right" data-icon-class="w-4 h-4 text-emerald-600 shrink-0"></i>
@@ -1807,7 +1807,7 @@
             <div class="w-9 h-9 rounded-xl bg-[#162238] text-[#f2d89c] flex items-center justify-center shrink-0 shadow-sm"><i data-icon="train" data-icon-class="w-4 h-4"></i></div>
             <div class="min-w-0">
               <div class="font-black text-[#141c2b] text-xs">站內查日本轉乘路線（免跳轉 Google Maps）</div>
-              <div class="text-[10.5px] text-indigo-700 truncate">輸入 A 點 → B 點，直接顯示地圖＋轉乘班次＋一鍵導入行程</div>
+              <div class="text-[10.5px] text-indigo-700 leading-snug">輸入 A 點 → B 點，直接顯示地圖＋轉乘班次＋一鍵導入行程</div>
             </div>
           </div>
           <i data-icon="chevron-right" data-icon-class="w-4 h-4 text-indigo-500 shrink-0"></i>
@@ -2029,7 +2029,7 @@
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span>AI EXECUTIVE ASSISTANT · 可直接執行行程調整</span>
           </div>
-          <h3 class="text-base font-extrabold mt-0.5 truncate">✨ 你的 AI 私人行程總管助理</h3>
+          <h3 class="text-base font-extrabold mt-0.5 leading-snug">✨ 你的 AI 私人行程總管助理</h3>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="btnClearAiAssistant" type="button" title="清除對話紀錄" class="btn-glass-dark w-8 h-8 rounded-full text-slate-200">
@@ -2080,7 +2080,7 @@
         <div class="min-w-0">
           <div class="text-[10px] tracking-widest uppercase text-[#edd6a3] font-bold">TRANSIT LEG EDITOR</div>
           <h3 class="text-base font-extrabold mt-0.5">編輯通勤方式與交通路線</h3>
-          <p id="transitEditLegTitle" class="text-[11px] text-slate-300 mt-0.5 truncate"></p>
+          <p id="transitEditLegTitle" class="text-[11px] text-slate-300 mt-0.5 leading-snug break-words"></p>
         </div>
         <button id="btnCloseTransitEdit" type="button" class="btn-close-circle" aria-label="關閉">
           <i data-icon="x" data-icon-class="w-4 h-4"></i>
@@ -2180,7 +2180,7 @@
         <span id="musicSpinIcon" class="w-7 h-7 rounded-full bg-[#c59b4e]/20 border border-[#c59b4e]/50 flex items-center justify-center text-sm shrink-0">🎵</span>
         <div class="min-w-0">
           <div class="text-[10px] tracking-widest text-[#edd6a3] uppercase font-bold">冬日旅拾音樂盒</div>
-          <div id="musicTrackTitle" class="text-xs font-bold text-white truncate">載入曲目中...</div>
+          <div id="musicTrackTitle" class="text-xs font-bold text-white leading-snug break-words">載入曲目中...</div>
         </div>
       </div>
       <button id="btnCloseMusicDrawer" type="button" class="btn-close-circle !w-7 !h-7" aria-label="關閉"><i data-icon="x" data-icon-class="w-3.5 h-3.5"></i></button>
@@ -2214,10 +2214,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261206g"></script>
-  <script src="/guide-data.js?v=20261206g"></script>
-  <script src="/travel-book.js?v=20261206g"></script>
-  <script src="/copilot.js?v=20261206g"></script>
-  <script src="/app.js?v=20261206g"></script>
+  <script src="/icons.js?v=20261206h"></script>
+  <script src="/guide-data.js?v=20261206h"></script>
+  <script src="/travel-book.js?v=20261206h"></script>
+  <script src="/copilot.js?v=20261206h"></script>
+  <script src="/app.js?v=20261206h"></script>
 </body>
 </html>

@@ -85,11 +85,11 @@
     const tocHtml = stats.dayPlans
       .map(
         ({ day, tl }) => `
-          <div class="flex items-center justify-between gap-2 py-1.5 border-b border-dashed border-slate-200 text-xs">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="px-1.5 py-0.5 rounded bg-[#162238] text-[#edd6a3] font-black text-[10px]">D${day.dayNum}</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-dashed border-slate-200 text-xs">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded bg-[#162238] text-[#edd6a3] font-black text-[10px] shrink-0">D${day.dayNum}</span>
               <span class="font-bold text-[#141c2b] shrink-0">${esc(day.shortDate)}</span>
-              <span class="font-semibold text-slate-700 truncate">${esc(day.subLabel)}</span>
+              <span class="font-semibold text-slate-700 leading-snug break-words">${esc(day.subLabel)}</span>
             </div>
             <div class="text-[11px] text-slate-500 shrink-0">
               ${day.spots.length > 0 ? `${day.spots.length} 站 · ${day.startTime}–${tl.finishLabel}` : '自由彈性日'}

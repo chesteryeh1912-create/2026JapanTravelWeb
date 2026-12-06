@@ -941,7 +941,7 @@
     appState.pendingUpdateSummary = summaryText || '行程安排已更新，請開啟查看最新時間軸！';
     const bar = document.getElementById('itineraryUpdatePromptBar');
     const txt = document.getElementById('itineraryUpdatePromptText');
-    if (txt) txt.textContent = `行程已更新（${appState.pendingUpdateSummary.slice(0, 26)}）！要推播通知旅伴嗎？`;
+    if (txt) txt.textContent = `行程已更新（${appState.pendingUpdateSummary}）！要推播通知旅伴嗎？`;
     bar?.classList.remove('hidden');
   }
 
@@ -1196,7 +1196,7 @@
         if (idx === 0) return; // First stop of a day has no incoming leg
         const prevTitle = d.spots[idx - 1]?.title || '';
         opts.push(
-          `<option value="${escapeHtml(s.id)}">D${d.dayNum} (${escapeHtml(d.shortDate)}) ${escapeHtml(prevTitle.slice(0, 10))} → ${escapeHtml(s.title.slice(0, 14))}</option>`
+          `<option value="${escapeHtml(s.id)}">D${d.dayNum} (${escapeHtml(d.shortDate)}) ${escapeHtml(prevTitle)} → ${escapeHtml(s.title)}</option>`
         );
       });
     });
@@ -1761,7 +1761,7 @@
             type="button"
             data-action="select-day"
             data-day-id="${escapeHtml(day.id)}"
-            class="day-pill ${isActive ? 'active' : ''} ${isToday && !isActive ? 'border-emerald-500 bg-emerald-50/40' : ''} px-2.5 sm:px-3 py-2 rounded-2xl text-left shrink-0 min-w-[84px] sm:min-w-[114px]"
+            class="day-pill ${isActive ? 'active' : ''} ${isToday && !isActive ? 'border-emerald-500 bg-emerald-50/40' : ''} px-3 py-2 rounded-2xl text-left shrink-0 min-w-[96px] sm:min-w-[118px]"
           >
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-xs font-black ${isActive ? 'text-[#edd6a3]' : 'text-[#a87e34]'}">D${day.dayNum}</span>
@@ -1771,7 +1771,7 @@
                   : `<span class="text-[10px] font-bold ${isActive ? 'text-slate-300' : 'text-slate-400'}">${escapeHtml(day.shortDate)}</span>`
               }
             </div>
-            <div class="text-xs font-extrabold mt-0.5 truncate">${escapeHtml(day.subLabel)}</div>
+            <div class="text-xs font-extrabold mt-0.5 whitespace-nowrap">${escapeHtml(day.subLabel)}</div>
             <div class="flex items-center justify-between mt-1 text-[10px] ${isActive ? 'text-slate-300' : 'text-slate-500'}">
               <span>${day.spots.length} 站</span>
               ${tl.isOvertime ? '<span class="text-red-400 font-black">⚠️ 超時</span>' : `<span class="font-mono">${day.spots.length > 0 ? tl.finishLabel : '自由'}</span>`}
@@ -1831,7 +1831,7 @@
                     <span class="text-[10px] font-bold text-slate-500">${escapeHtml(spot.bestTime)} · ${spot.duration}h</span>
                   </div>
                   <div class="text-xs sm:text-sm font-extrabold text-[#141c2b] mt-1 leading-snug">${escapeHtml(spot.title)}</div>
-                  <div class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${escapeHtml(spot.note)}</div>
+                  <div class="text-[11px] text-slate-600 mt-0.5 leading-relaxed break-words">${escapeHtml(spot.note)}</div>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
@@ -1976,7 +1976,7 @@
         ? `<div class="drag-hint-bar mb-1">
              <span class="inline-flex items-center gap-1.5 min-w-0">
                ${ico('grip', 'w-3.5 h-3.5 shrink-0')}
-               <span class="truncate">按住左側手把拖曳排序 · 點通勤膠囊可改交通方式與路線</span>
+               <span class="leading-snug">按住左側手把拖曳排序 · 點通勤膠囊可改交通方式與路線</span>
              </span>
              <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-[#c59b4e]/35 text-[#8a621c] font-black">可拖移</span>
            </div>`
@@ -2027,7 +2027,7 @@
                   }
                   ${
                     entry.transit.route
-                      ? `<span class="px-2 py-0.5 rounded-full bg-white/90 border border-slate-200 text-slate-700 font-semibold text-[10.5px] max-w-[220px] truncate" title="${escapeHtml(entry.transit.route)}">📍 ${escapeHtml(entry.transit.route)}</span>`
+                      ? `<span class="px-2.5 py-0.5 rounded-xl bg-white/90 border border-slate-200 text-slate-700 font-semibold text-[10.5px] leading-snug break-words" title="${escapeHtml(entry.transit.route)}">📍 ${escapeHtml(entry.transit.route)}</span>`
                       : ''
                   }
                   ${
@@ -2223,7 +2223,7 @@
                     <span class="w-5 h-5 rounded-full bg-[#162238] text-[#edd6a3] font-black text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
                     <button type="button" data-action="open-spot-detail" data-spot-id="${escapeHtml(e.spot.id)}" class="min-w-0 flex-1 text-left">
                       <div class="font-mono text-[10px] font-extrabold text-[#a87e34]">${e.startLabel}–${e.endLabel}</div>
-                      <div class="font-extrabold text-[#141c2b] truncate">${escapeHtml(e.spot.title)}</div>
+                      <div class="font-extrabold text-[#141c2b] leading-snug break-words">${escapeHtml(e.spot.title)}</div>
                     </button>
                     ${isAdmin() ? `<button type="button" data-action="open-day-picker" data-spot-id="${escapeHtml(e.spot.id)}" class="btn-chip btn-chip-outline !min-h-[26px] !px-2 !text-[10px]">${ico('calendar', 'w-3 h-3')}<span>換日</span></button>` : ''}
                   </div>
@@ -2823,10 +2823,10 @@
         return `
           <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#f7f6f1] border border-slate-200/70 text-xs">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded bg-[#162238] text-[#edd6a3] text-[10px] font-bold">${d ? `D${d.dayNum}` : '全趟'}</span>
-                <span class="px-1.5 py-0.5 rounded bg-white text-slate-600 text-[10px] font-bold border border-slate-200">${escapeHtml(r.category)}</span>
-                <span class="font-extrabold text-[#141c2b] truncate">${escapeHtml(r.title)}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-[#162238] text-[#edd6a3] text-[10px] font-bold shrink-0">${d ? `D${d.dayNum}` : '全趟'}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white text-slate-600 text-[10px] font-bold border border-slate-200 shrink-0">${escapeHtml(r.category)}</span>
+                <span class="font-extrabold text-[#141c2b] leading-snug break-words">${escapeHtml(r.title)}</span>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -3112,8 +3112,8 @@
           (p) => `
             <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white border border-amber-200">
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-extrabold text-[#141c2b] truncate">${escapeHtml(p.title)}</div>
-                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(p.reelUrl || p.errorMessage || '等待補跑解析')}</div>
+                <div class="text-xs font-extrabold text-[#141c2b] leading-snug break-words">${escapeHtml(p.title)}</div>
+                <div class="text-[11px] text-slate-500 leading-snug break-all">${escapeHtml(p.reelUrl || p.errorMessage || '等待補跑解析')}</div>
               </div>
               <button type="button" data-action="analyze-pending" data-spot-id="${escapeHtml(p.id)}" class="btn-gold px-3 py-1.5 rounded-xl text-xs">⚡ 立即解析</button>
             </div>
@@ -3190,7 +3190,7 @@
               <span class="text-xs font-black ${isHere ? 'text-[#edd6a3]' : 'text-[#a87e34]'}">D${d.dayNum} · ${escapeHtml(d.shortDate)}</span>
               ${isBest ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-[#c59b4e] text-[#121a2a] font-black">👑 首選</span>` : isSameCity ? `<span class="text-[9px] font-bold text-[#a87e34]">同城</span>` : ''}
             </div>
-            <div class="text-xs font-extrabold mt-0.5 truncate">${escapeHtml(d.subLabel)}</div>
+            <div class="text-xs font-extrabold mt-0.5 leading-snug break-words">${escapeHtml(d.subLabel)}</div>
             <div class="text-[10px] mt-1 ${isHere ? 'text-slate-300' : 'text-slate-500'}">${isHere ? '✓ 目前排在此日' : `已排 ${d.spots.length} 站`}</div>
           </button>
         `;
@@ -3879,7 +3879,7 @@
         ghost.style.width = `${Math.min(rect.width, window.innerWidth - 28)}px`;
         ghost.style.left = `${Math.max(14, rect.left)}px`;
         ghost.style.top = `${touch.clientY - 28}px`;
-        ghost.innerHTML = `<div class="flex items-center gap-2 text-xs font-black"><span class="text-[#a87e34]">${ico('grip', 'w-4 h-4')}</span><span class="truncate">${escapeHtml(spotObj?.title || '拖曳排序中')}</span></div>`;
+        ghost.innerHTML = `<div class="flex items-center gap-2 text-xs font-black"><span class="text-[#a87e34] shrink-0">${ico('grip', 'w-4 h-4')}</span><span class="leading-snug break-words">${escapeHtml(spotObj?.title || '拖曳排序中')}</span></div>`;
         document.body.appendChild(ghost);
 
         card.classList.add('dragging-item');
@@ -4314,7 +4314,7 @@
       pillsEl.innerHTML = playlist
         .map(
           (t, i) => `
-            <button type="button" data-track-idx="${i}" class="px-2 py-1 rounded-lg text-[10px] font-bold truncate max-w-[92px] ${
+            <button type="button" data-track-idx="${i}" class="px-2.5 py-1 rounded-lg text-[10px] font-bold leading-snug ${
               i === currentIndex ? 'bg-[#c59b4e] text-[#121a2a]' : 'bg-white/10 text-slate-300'
             }">${i + 1}. ${escapeHtml(t.title.split('·')[0].trim())}</button>
           `
@@ -5580,7 +5580,7 @@
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 ${thumbHtml}
                 <div class="min-w-0 flex-1">
-                  <div class="text-[11.5px] font-extrabold text-[#141c2b] truncate">${escapeHtml(f.name)}</div>
+                  <div class="text-[11.5px] font-extrabold text-[#141c2b] leading-snug break-all">${escapeHtml(f.name)}</div>
                   <div class="flex items-center gap-1.5 mt-0.5">
                     <span class="text-[10px] text-slate-400 font-mono">${formatBytesShort(f.size)}</span>
                     ${statusPill}
@@ -6968,17 +6968,17 @@
                 <button type="button" data-dedup-group="${escapeHtml(g.groupId)}" class="btn-indigo px-3 py-1 rounded-xl text-[11px]">合併去重此組</button>
               </div>
               <div class="space-y-1 text-[11.5px]">
-                <div class="flex items-center gap-1.5 text-emerald-800 font-bold">
+                <div class="flex flex-wrap items-center gap-1.5 text-emerald-800 font-bold">
                   <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-[10px] shrink-0">保留</span>
-                  <span class="truncate">${escapeHtml(g.keep.title)}</span>
+                  <span class="leading-snug break-words">${escapeHtml(g.keep.title)}</span>
                   <span class="text-[10.5px] text-slate-500 shrink-0">（${escapeHtml(g.keep.where)}）</span>
                 </div>
                 ${g.remove
                   .map(
                     (rem) => `
-                  <div class="flex items-center gap-1.5 text-rose-700">
+                  <div class="flex flex-wrap items-center gap-1.5 text-rose-700">
                     <span class="px-1.5 py-0.5 rounded bg-rose-100 text-[10px] font-bold shrink-0">合併移除</span>
-                    <span class="line-through truncate">${escapeHtml(rem.title)}</span>
+                    <span class="line-through leading-snug break-words">${escapeHtml(rem.title)}</span>
                     <span class="text-[10.5px] text-slate-500 shrink-0">（${escapeHtml(rem.where)}）</span>
                   </div>
                 `
