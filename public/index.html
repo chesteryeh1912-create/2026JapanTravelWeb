@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="JP Travel" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="/manifest.json?v=20261206i" />
+  <link rel="manifest" href="/manifest.json?v=20261206j" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261206" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=20261206" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261206" />
@@ -20,17 +20,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet" />
 
   <!-- Precompiled Minified Tailwind CSS (Zero Runtime CDN Overhead) -->
-  <link rel="stylesheet" href="/tailwind.min.css?v=20261206i" />
+  <link rel="stylesheet" href="/tailwind.min.css?v=20261206j" />
 
   <!-- Leaflet Map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261206i" />
+  <link rel="stylesheet" href="/styles.css?v=20261206j" />
 </head>
 <body class="lg:min-h-screen flex flex-col">
-  <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
-  <div id="japanIntroSplash" class="japan-intro-splash" role="dialog" aria-label="Travel Japan 開場動畫">
+  <!-- ==================== CINEMATIC OPENING SPLASH: MONOLINE AIRPLANE TAKEOFF → JAPAN WINTER GRAND LOOP ==================== -->
+  <div id="japanIntroSplash" class="japan-intro-splash" role="dialog" aria-label="JP Travel 日本航線起飛開場動畫">
     <div class="intro-starfield" aria-hidden="true">
       <span class="intro-star" style="top:12%;left:18%;animation-delay:0.2s"></span>
       <span class="intro-star" style="top:20%;left:78%;animation-delay:0.7s"></span>
@@ -54,48 +54,36 @@
     </button>
 
     <div class="intro-stage">
-      <!-- Radiant Illumination Aura (Ignites in Phase 3) -->
-      <div class="intro-tower-aura" aria-hidden="true"></div>
+      <!-- Radiant Warm Aura (Blooms softly when arriving back in Tokyo) -->
+      <div id="introTokyoAura" class="intro-tokyo-aura" aria-hidden="true"></div>
 
-      <svg class="intro-svg" viewBox="0 0 420 470" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <svg class="intro-svg" viewBox="0 0 420 450" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
           <linearGradient id="introGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#f7e6bd"/>
-            <stop offset="50%" stop-color="#e5bc6a"/>
-            <stop offset="100%" stop-color="#fff0cc"/>
+            <stop offset="0%" stop-color="#fff5dc"/>
+            <stop offset="50%" stop-color="#f2da9f"/>
+            <stop offset="100%" stop-color="#d8a855"/>
           </linearGradient>
-          <linearGradient id="towerRedWhite" x1="0%" y1="100%" x2="0%" y2="0%">
-            <stop offset="0%" stop-color="#f05336"/>
-            <stop offset="22%" stop-color="#f46b45"/>
-            <stop offset="30%" stop-color="#fff4e0"/>
-            <stop offset="44%" stop-color="#f25738"/>
-            <stop offset="56%" stop-color="#fff5e4"/>
-            <stop offset="72%" stop-color="#f05336"/>
-            <stop offset="84%" stop-color="#ffebd2"/>
-            <stop offset="100%" stop-color="#ff6b42"/>
+          <linearGradient id="introTrailGrad" x1="15%" y1="90%" x2="85%" y2="10%">
+            <stop offset="0%" stop-color="#f7e6bd" stop-opacity="0.55"/>
+            <stop offset="48%" stop-color="#f2da9f" stop-opacity="0.95"/>
+            <stop offset="82%" stop-color="#ffba6b" stop-opacity="0.98"/>
+            <stop offset="100%" stop-color="#ff6b42" stop-opacity="1"/>
           </linearGradient>
-          <linearGradient id="towerWarmLight" x1="0%" y1="100%" x2="0%" y2="0%">
-            <stop offset="0%" stop-color="#ff9d42" stop-opacity="0.72"/>
-            <stop offset="45%" stop-color="#ffd07b" stop-opacity="0.45"/>
-            <stop offset="85%" stop-color="#fff4d6" stop-opacity="0.22"/>
+          <linearGradient id="runwayLineGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f2da9f" stop-opacity="0"/>
+            <stop offset="45%" stop-color="#f2da9f" stop-opacity="0.85"/>
             <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
           </linearGradient>
-          <linearGradient id="horizonLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#cca256" stop-opacity="0"/>
-            <stop offset="25%" stop-color="#f0d79f" stop-opacity="0.65"/>
-            <stop offset="50%" stop-color="#fff2cf" stop-opacity="0.95"/>
-            <stop offset="75%" stop-color="#f0d79f" stop-opacity="0.65"/>
-            <stop offset="100%" stop-color="#cca256" stop-opacity="0"/>
-          </linearGradient>
           <filter id="introGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="3.5" result="blur"/>
+            <feGaussianBlur stdDeviation="3.2" result="blur"/>
             <feMerge>
               <feMergeNode in="blur"/>
               <feMergeNode in="SourceGraphic"/>
             </feMerge>
           </filter>
-          <filter id="towerLitGlow" x="-40%" y="-25%" width="180%" height="150%">
-            <feGaussianBlur stdDeviation="6" result="blur"/>
+          <filter id="introBeaconGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" result="blur"/>
             <feMerge>
               <feMergeNode in="blur"/>
               <feMergeNode in="SourceGraphic"/>
@@ -103,73 +91,119 @@
           </filter>
         </defs>
 
-        <!-- PHASE 1: "Travel Japan" Monoline Kinetic Typography & Bouncing Energy Wave -->
-        <g class="intro-word-group">
-          <text x="210" y="256" text-anchor="middle" class="intro-word-stroke">Travel Japan</text>
-          <text x="210" y="256" text-anchor="middle" class="intro-word-fill">Travel Japan</text>
-          <!-- Flowing signature baseline that bounces & launches into the Tower -->
-          <path class="intro-wave-line" d="M 68 286 C 122 266, 158 302, 210 282 C 262 262, 298 298, 352 280" stroke="url(#introGoldGrad)" stroke-width="2.2" stroke-linecap="round" filter="url(#introGlow)"/>
-          <path class="intro-spark-thread" d="M 210 284 L 210 38" stroke="url(#introGoldGrad)" stroke-width="2" stroke-linecap="round" filter="url(#introGlow)"/>
+        <!-- Minimal Architectural Japan Archipelago Contour (Hokkaido + Northern/Central Honshu) -->
+        <g class="intro-japan-map">
+          <!-- Hokkaido Minimal Contour -->
+          <path d="M 222 104 Q 244 52 276 42 Q 320 40 356 64 Q 368 88 344 126 Q 324 156 298 164 Q 262 158 242 138 Q 220 124 222 104 Z" stroke="rgba(242, 218, 159, 0.14)" stroke-width="1.15" fill="rgba(255, 255, 255, 0.025)"/>
+          <!-- Honshu Minimal Contour (Aomori down through Yuzawa, Karuizawa & Tokyo Bay) -->
+          <path d="M 272 184 Q 306 178 326 204 Q 340 246 324 294 Q 306 346 266 378 Q 222 396 168 388 Q 112 378 82 346 Q 108 312 138 274 Q 166 232 212 204 Q 246 188 272 184 Z" stroke="rgba(242, 218, 159, 0.14)" stroke-width="1.15" fill="rgba(255, 255, 255, 0.022)"/>
+          <!-- Subtle Latitude/Longitude Aviation Grid Lines -->
+          <path d="M 38 118 Q 210 104 382 118 M 34 242 Q 210 228 386 242 M 38 358 Q 210 346 382 358" stroke="rgba(242, 218, 159, 0.055)" stroke-width="0.9" stroke-dasharray="3 6"/>
         </g>
 
-        <!-- PHASE 2 & 3: TOKYO TOWER ARCHITECTURAL LINE DRAWING + ILLUMINATION -->
-        <g class="intro-tower-group">
-          <!-- Warm Floodlight Illumination Cones (Phase 3) -->
-          <g class="intro-light-beams">
-            <polygon points="132,398 184,230 236,230 288,398" fill="url(#towerWarmLight)"/>
-            <polygon points="188,218 202,128 218,128 232,218" fill="url(#towerWarmLight)"/>
-            <polygon points="203,120 208,42 212,42 217,120" fill="url(#towerWarmLight)"/>
-          </g>
+        <!-- Takeoff Runway Guide Line -->
+        <line id="introRunwayLine" class="intro-runway-line" x1="44" y1="416" x2="108" y2="362" stroke="url(#runwayLineGrad)" stroke-width="1.6" stroke-linecap="round"/>
 
-          <!-- Horizon Ground Line -->
-          <line class="tower-horizon" x1="56" y1="398" x2="364" y2="398" stroke="url(#horizonLineGrad)" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Flight Route Faint Dashed Preview & Live Glowing Contrail Path -->
+        <path
+          id="introRouteGuide"
+          class="intro-route-guide"
+          d="M 72 392 C 96 372, 114 346, 132 324 C 148 304, 152 276, 166 244 C 192 184, 212 96, 262 72 C 298 54, 330 102, 322 146 C 318 174, 316 198, 306 224 C 292 264, 274 316, 242 356"
+          stroke="rgba(242, 218, 159, 0.2)"
+          stroke-width="1.2"
+          stroke-dasharray="4 6"
+          stroke-linecap="round"
+        />
+        <path
+          id="introFlightRoutePath"
+          class="intro-route-trail"
+          d="M 72 392 C 96 372, 114 346, 132 324 C 148 304, 152 276, 166 244 C 192 184, 212 96, 262 72 C 298 54, 330 102, 322 146 C 318 174, 316 198, 306 224 C 292 264, 274 316, 242 356"
+          stroke="url(#introTrailGrad)"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          filter="url(#introGlow)"
+        />
 
-          <!-- Primary Structural Outer Silhouette & Spire (Draws upward with spring pop) -->
-          <path class="tower-line tower-outline-l" d="M 120 398 Q 166 320 183 230 L 196 132 L 205 74 L 210 30" stroke="url(#towerRedWhite)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path class="tower-line tower-outline-r" d="M 300 398 Q 254 320 237 230 L 224 132 L 215 74 L 210 30" stroke="url(#towerRedWhite)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- 6 Destination City Waypoints (Light up in exact sync as the plane flies past!) -->
+        <!-- 1. 輕井澤 -->
+        <g id="introStop-karuizawa" class="intro-stop" data-x="132" data-y="324">
+          <circle class="intro-stop-ring" cx="132" cy="324" r="12" stroke="#f2da9f" stroke-width="1.2"/>
+          <circle class="intro-stop-dot" cx="132" cy="324" r="3.6" fill="#fff5dc" stroke="#e5bc6a" stroke-width="1.2"/>
+          <text class="intro-stop-zh" x="116" y="322" text-anchor="end">輕井澤</text>
+          <text class="intro-stop-en" x="116" y="335" text-anchor="end">KARUIZAWA</text>
+        </g>
 
-          <!-- Inner Sweeping Legs & Iconic Grand Base Arch -->
-          <path class="tower-line tower-arch" d="M 156 398 Q 210 330 264 398" stroke="url(#towerRedWhite)" stroke-width="2.2" stroke-linecap="round"/>
-          <path class="tower-line tower-inner-legs" d="M 150 398 Q 182 325 196 230 M 270 398 Q 238 325 224 230" stroke="url(#towerRedWhite)" stroke-width="1.45" stroke-linecap="round" opacity="0.88"/>
+        <!-- 2. 越後湯澤 -->
+        <g id="introStop-yuzawa" class="intro-stop" data-x="166" data-y="244">
+          <circle class="intro-stop-ring" cx="166" cy="244" r="12" stroke="#f2da9f" stroke-width="1.2"/>
+          <circle class="intro-stop-dot" cx="166" cy="244" r="3.6" fill="#fff5dc" stroke="#e5bc6a" stroke-width="1.2"/>
+          <text class="intro-stop-zh" x="150" y="242" text-anchor="end">越後湯澤</text>
+          <text class="intro-stop-en" x="150" y="255" text-anchor="end">YUZAWA</text>
+        </g>
 
-          <!-- Precision Cross-Bracing Steel Lattice (X-Truss) -->
-          <path class="tower-line tower-truss" d="M 145 362 L 275 362 M 162 322 L 258 322 M 174 282 L 246 282 M 162 322 L 246 282 M 258 322 L 174 282 M 174 282 L 236 236 M 246 282 L 184 236 M 188 214 L 228 176 M 232 214 L 192 176 M 192 176 L 224 138 M 228 176 L 196 138 M 199 124 L 218 92 M 221 124 L 202 92" stroke="url(#towerRedWhite)" stroke-width="1.25" stroke-linecap="round" opacity="0.86"/>
+        <!-- 3. 札幌 -->
+        <g id="introStop-sapporo" class="intro-stop" data-x="262" data-y="72">
+          <circle class="intro-stop-ring" cx="262" cy="72" r="14" stroke="#f2da9f" stroke-width="1.3"/>
+          <circle class="intro-stop-dot" cx="262" cy="72" r="4.2" fill="#ffffff" stroke="#f2da9f" stroke-width="1.4"/>
+          <text class="intro-stop-zh" x="262" y="44" text-anchor="middle">札幌</text>
+          <text class="intro-stop-en" x="262" y="56" text-anchor="middle">SAPPORO</text>
+        </g>
 
-          <!-- Main Deck (150m) & Top Deck (250m) Architectural Platforms -->
-          <rect class="tower-deck-frame" x="171" y="218" width="78" height="18" rx="3" stroke="#ffecd2" stroke-width="2" fill="rgba(16, 26, 48, 0.85)"/>
-          <line class="tower-deck-frame" x1="166" y1="224" x2="254" y2="224" stroke="#f46b45" stroke-width="1.8" stroke-linecap="round"/>
-          <rect class="tower-deck-frame" x="190" y="124" width="40" height="12" rx="2.5" stroke="#ffecd2" stroke-width="1.8" fill="rgba(16, 26, 48, 0.85)"/>
+        <!-- 4. 函館 -->
+        <g id="introStop-hakodate" class="intro-stop" data-x="322" data-y="146">
+          <circle class="intro-stop-ring" cx="322" cy="146" r="12" stroke="#f2da9f" stroke-width="1.2"/>
+          <circle class="intro-stop-dot" cx="322" cy="146" r="3.6" fill="#fff5dc" stroke="#e5bc6a" stroke-width="1.2"/>
+          <text class="intro-stop-zh" x="338" y="144" text-anchor="start">函館</text>
+          <text class="intro-stop-en" x="338" y="157" text-anchor="start">HAKODATE</text>
+        </g>
 
-          <!-- Antenna Mast Tip & Crossbars -->
-          <line class="tower-line tower-spire" x1="210" y1="74" x2="210" y2="26" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/>
-          <line class="tower-line tower-spire" x1="203" y1="54" x2="217" y2="54" stroke="#ff9d5c" stroke-width="1.4" stroke-linecap="round"/>
+        <!-- 5. 青森 -->
+        <g id="introStop-aomori" class="intro-stop" data-x="306" data-y="224">
+          <circle class="intro-stop-ring" cx="306" cy="224" r="12" stroke="#f2da9f" stroke-width="1.2"/>
+          <circle class="intro-stop-dot" cx="306" cy="224" r="3.6" fill="#fff5dc" stroke="#e5bc6a" stroke-width="1.2"/>
+          <text class="intro-stop-zh" x="322" y="222" text-anchor="start">青森</text>
+          <text class="intro-stop-en" x="322" y="235" text-anchor="start">AOMORI</text>
+        </g>
 
-          <!-- PHASE 3 ILLUMINATION LIGHTS (Deck Windows, Diamond Facets, Spire Beacon Star) -->
-          <g class="intro-lights-on" filter="url(#towerLitGlow)">
-            <!-- Glowing Main Deck Windows -->
-            <rect x="176" y="227" width="68" height="5" rx="2" fill="#ffe49e"/>
-            <!-- Glowing Top Deck Windows -->
-            <rect x="194" y="128" width="32" height="4" rx="1.5" fill="#ffe8ad"/>
-            <!-- Landmark Light Jewels along the Tower -->
-            <circle cx="210" cy="340" r="3" fill="#ffd480"/>
-            <circle cx="192" cy="302" r="2.2" fill="#ffbe66"/>
-            <circle cx="228" cy="302" r="2.2" fill="#ffbe66"/>
-            <circle cx="198" cy="260" r="2.2" fill="#ffd98c"/>
-            <circle cx="222" cy="260" r="2.2" fill="#ffd98c"/>
-            <circle cx="210" cy="176" r="2.6" fill="#ffe5a3"/>
-            <circle cx="210" cy="96" r="2.2" fill="#fff0c2"/>
-            <!-- Iconic Spire Beacon 4-Point Star & Pulse Ring -->
-            <circle class="spire-halo" cx="210" cy="26" r="14" stroke="#ffe5a3" stroke-width="1.2" fill="none"/>
-            <path class="spire-star" d="M 210 10 L 213 23 L 226 26 L 213 29 L 210 42 L 207 29 L 194 26 L 207 23 Z" fill="#fff7df"/>
-          </g>
+        <!-- 6. 東京 (Grand Finale Arrival Starlight Beacon) -->
+        <g id="introStop-tokyo" class="intro-stop intro-stop-final" data-x="242" data-y="356">
+          <circle class="intro-stop-ring" cx="242" cy="356" r="18" stroke="#ff9d5c" stroke-width="1.4"/>
+          <circle class="intro-stop-dot" cx="242" cy="356" r="4.8" fill="#fff5dc" stroke="#ff6b42" stroke-width="1.6"/>
+          <path class="tokyo-beacon-star" d="M 242 342 L 244.4 353.6 L 256 356 L 244.4 358.4 L 242 370 L 239.6 358.4 L 228 356 L 239.6 353.6 Z" fill="#fff7df" filter="url(#introBeaconGlow)"/>
+          <text class="intro-stop-zh intro-stop-zh-final" x="260" y="356" text-anchor="start">東京</text>
+          <text class="intro-stop-en" x="260" y="370" text-anchor="start">TOKYO · HOME</text>
+        </g>
+
+        <!-- Monoline Line-Drawn Airplane (Draws itself in Phase 1, then lifts off & flies the route!) -->
+        <g id="introPlaneGroup" class="intro-plane-group" transform="translate(72, 392) rotate(-40)" filter="url(#introGlow)">
+          <!-- Continuous Architectural Monoline Jet Outline (Nose right +X) -->
+          <path
+            class="plane-stroke plane-body"
+            d="M 19 0 C 16 -2.4, 9 -2.8, 3.5 -2.6 L -5 -16.5 L -8.8 -16.5 L -3.4 -2.5 L -12.5 -2 L -16.5 -7.2 L -19 -7.2 L -16.2 0 L -19 7.2 L -16.5 7.2 L -12.5 2 L -3.4 2.5 L -8.8 16.5 L -5 16.5 L 3.5 2.6 C 9 2.8, 16 2.4, 19 0 Z"
+            stroke="url(#introGoldGrad)"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="rgba(11, 22, 42, 0.72)"
+          />
+          <!-- Inner Fuselage Center Spine & Cockpit Glint -->
+          <path
+            class="plane-stroke plane-detail"
+            d="M 14.5 0 L -12 0 M 10.5 -1.1 C 12.2 -0.6, 12.2 0.6, 10.5 1.1"
+            stroke="#fff7e2"
+            stroke-width="1.15"
+            stroke-linecap="round"
+          />
+          <!-- Subtle Tail Afterglow Spark -->
+          <circle class="plane-tail-spark" cx="-16.5" cy="0" r="2.2" fill="#ffe49e"/>
         </g>
       </svg>
 
-      <!-- Editorial Brand Reveal Caption (Fades in as Tokyo Tower Illuminates) -->
+      <!-- Editorial Brand Reveal Caption & Live Flight Leg Readout -->
       <div class="intro-caption">
-        <div class="intro-caption-kicker">TRAVEL JAPAN · TOKYO TOWER ILLUMINATION</div>
+        <div id="introLiveLegStatus" class="intro-caption-kicker">BOARDING · 航線起飛準備</div>
         <div class="intro-caption-title font-serif-editorial">JP Travel</div>
-        <div class="intro-caption-route">TOKYO · YUZAWA · SAPPORO · HAKODATE · AOMORI &nbsp;|&nbsp; 2026.12.22 – 2027.01.02</div>
+        <div class="intro-caption-route">輕井澤 · 越後湯澤 · 札幌 · 函館 · 青森 · 東京</div>
       </div>
 
       <!-- Subtle Autoplay-Unlock Pill (Shown only if iOS/Browser blocks cold-start audio) -->
@@ -239,7 +273,7 @@
         <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 text-center leading-relaxed space-y-2">
           <div>管理者登入可完整編輯行程與管理旅伴帳號；<br/>旅伴登入後可查看專屬資訊、即時導航與下載離線旅行書（不可更動行程）。</div>
           <button id="btnReplayIntroAuth" type="button" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#a87e34] hover:text-[#162238] transition">
-            <span>🗼 重播 Travel Japan 東京鐵塔序幕</span>
+            <i data-icon="plane" data-icon-class="w-3.5 h-3.5"></i><span>重播 JP Travel 日本航線起飛序幕</span>
           </button>
         </div>
       </form>
@@ -351,8 +385,8 @@
               <span id="boardingChimeLabel">登機廣播音效：開</span>
             </button>
             <button id="btnReplayIntro" type="button" class="header-menu-item" role="menuitem">
-              <i data-icon="sparkles" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
-              <span>重播東京鐵塔點燈序幕</span>
+              <i data-icon="plane" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>重播日本航線起飛序幕</span>
             </button>
           </div>
 
@@ -1252,7 +1286,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span class="hidden sm:inline tracking-wider">TOKYO · YUZAWA · SAPPORO · HAKODATE · AOMORI</span>
-        <button id="btnReplayIntroFooter" type="button" class="text-[#a87e34] hover:text-[#162238] font-bold transition">🗼 重播東京鐵塔序幕</button>
+        <button id="btnReplayIntroFooter" type="button" class="inline-flex items-center gap-1 text-[#a87e34] hover:text-[#162238] font-bold transition"><i data-icon="plane" data-icon-class="w-3.5 h-3.5"></i><span>重播日本航線起飛序幕</span></button>
       </div>
     </footer>
   </main>
@@ -2215,10 +2249,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261206i"></script>
-  <script src="/guide-data.js?v=20261206i"></script>
-  <script src="/travel-book.js?v=20261206i"></script>
-  <script src="/copilot.js?v=20261206i"></script>
-  <script src="/app.js?v=20261206i"></script>
+  <script src="/icons.js?v=20261206j"></script>
+  <script src="/guide-data.js?v=20261206j"></script>
+  <script src="/travel-book.js?v=20261206j"></script>
+  <script src="/copilot.js?v=20261206j"></script>
+  <script src="/app.js?v=20261206j"></script>
 </body>
 </html>

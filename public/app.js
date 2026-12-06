@@ -6786,14 +6786,11 @@
         clearPendingChimeUnlock();
         return;
       }
-      // If user tapped the splash sound pill (or anywhere on splash except Skip), extend splash slightly so full chime rings out
+      // If user tapped the splash sound pill (or anywhere on splash except Skip), ensure at least 2.15s remains without cutting flight short
       const splashEl = document.getElementById('japanIntroSplash');
       const tappedSkip = Boolean(e.target && e.target.closest && e.target.closest('#btnSkipIntro'));
       if (splashEl && !splashEl.classList.contains('intro-hidden') && !tappedSkip) {
-        clearTimeout(introExitTimer);
-        introExitTimer = setTimeout(() => {
-          dismissJapanIntroSplash();
-        }, 2150);
+        ensureIntroStaysAtLeast(2150);
       }
       playAirportBoardingChime({ force: false, armUnlockIfBlocked: false });
     };
@@ -6855,14 +6852,72 @@
   }
 
   // =========================================================================
-  // Cinematic Opening Splash: "Travel Japan" Line Bounce → Tokyo Tower Illumination
+  // Cinematic Opening Splash: Monoline Airplane Draw → Takeoff → 6-City Japan Loop → Tokyo Finale
   // =========================================================================
   let introExitTimer = null;
+  let introExitAt = 0;
   let introHideTimer = null;
+  let introFlightRaf = null;
+
+  function scheduleIntroExit(delayMs) {
+    clearTimeout(introExitTimer);
+    introExitAt = Date.now() + delayMs;
+    introExitTimer = setTimeout(() => {
+      dismissJapanIntroSplash();
+    }, delayMs);
+  }
+
+  function ensureIntroStaysAtLeast(minRemainMs) {
+    const remaining = introExitAt - Date.now();
+    if (remaining < minRemainMs) {
+      scheduleIntroExit(minRemainMs);
+    }
+  }
+
+  const INTRO_FLIGHT_STOPS = [
+    { id: 'introStop-karuizawa', label: '01 · 輕井澤 KARUIZAWA', x: 132, y: 324 },
+    { id: 'introStop-yuzawa', label: '02 · 越後湯澤 YUZAWA', x: 166, y: 244 },
+    { id: 'introStop-sapporo', label: '03 · 札幌 SAPPORO', x: 262, y: 72 },
+    { id: 'introStop-hakodate', label: '04 · 函館 HAKODATE', x: 322, y: 146 },
+    { id: 'introStop-aomori', label: '05 · 青森 AOMORI', x: 306, y: 224 },
+    { id: 'introStop-tokyo', label: '06 · 東京 TOKYO · ARRIVED', x: 242, y: 356, isFinal: true }
+  ];
+
+  function stopIntroFlightRaf() {
+    if (introFlightRaf) {
+      cancelAnimationFrame(introFlightRaf);
+      introFlightRaf = null;
+    }
+  }
+
+  function computeStopDistancesAlongPath(pathEl, totalLen) {
+    const samples = 180;
+    const pts = [];
+    for (let i = 0; i <= samples; i++) {
+      const l = (totalLen * i) / samples;
+      const p = pathEl.getPointAtLength(l);
+      pts.push({ l, x: p.x, y: p.y });
+    }
+    return INTRO_FLIGHT_STOPS.map((stop) => {
+      let bestL = totalLen;
+      let bestDistSq = Infinity;
+      for (const p of pts) {
+        const dx = p.x - stop.x;
+        const dy = p.y - stop.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestDistSq) {
+          bestDistSq = d2;
+          bestL = p.l;
+        }
+      }
+      return { ...stop, triggerLen: Math.max(0, bestL - 6) };
+    });
+  }
 
   function dismissJapanIntroSplash() {
     const splash = document.getElementById('japanIntroSplash');
     if (!splash || splash.classList.contains('intro-hidden')) return;
+    stopIntroFlightRaf();
     clearTimeout(introExitTimer);
     clearTimeout(introHideTimer);
     splash.classList.add('intro-exiting');
@@ -6875,8 +6930,22 @@
   function playJapanIntroSplash({ isReplay = false } = {}) {
     const splash = document.getElementById('japanIntroSplash');
     if (!splash) return;
+    stopIntroFlightRaf();
     clearTimeout(introExitTimer);
     clearTimeout(introHideTimer);
+
+    const routePath = document.getElementById('introFlightRoutePath');
+    const planeGroup = document.getElementById('introPlaneGroup');
+    const statusEl = document.getElementById('introLiveLegStatus');
+    const tokyoAura = document.getElementById('introTokyoAura');
+
+    // Reset all city waypoints & aura cleanly before playing
+    INTRO_FLIGHT_STOPS.forEach((s) => {
+      document.getElementById(s.id)?.classList.remove('is-lit');
+    });
+    tokyoAura?.classList.remove('is-lit');
+    if (statusEl) statusEl.textContent = 'BOARDING · 繪製班機準備起飛';
+
     splash.classList.remove('intro-hidden', 'intro-exiting', 'is-playing');
     void splash.offsetWidth;
     splash.classList.add('is-playing');
@@ -6885,10 +6954,102 @@
     playAirportBoardingChime({ force: false, armUnlockIfBlocked: !isReplay });
 
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const totalMs = reducedMotion ? 1300 : 3500;
-    introExitTimer = setTimeout(() => {
-      dismissJapanIntroSplash();
-    }, totalMs);
+    if (reducedMotion || !routePath || !planeGroup) {
+      if (routePath) {
+        const len = routePath.getTotalLength();
+        routePath.style.strokeDasharray = `${len}`;
+        routePath.style.strokeDashoffset = '0';
+        const endPt = routePath.getPointAtLength(len);
+        const prevPt = routePath.getPointAtLength(Math.max(0, len - 3));
+        const endAngle = (Math.atan2(endPt.y - prevPt.y, endPt.x - prevPt.x) * 180) / Math.PI;
+        planeGroup.setAttribute('transform', `translate(${endPt.x.toFixed(1)}, ${endPt.y.toFixed(1)}) rotate(${endAngle.toFixed(1)}) scale(0.95)`);
+      }
+      INTRO_FLIGHT_STOPS.forEach((s) => document.getElementById(s.id)?.classList.add('is-lit'));
+      tokyoAura?.classList.add('is-lit');
+      if (statusEl) statusEl.textContent = '06 · 東京 TOKYO · ARRIVED';
+      scheduleIntroExit(1450);
+      return;
+    }
+
+    const totalLen = routePath.getTotalLength();
+    routePath.style.strokeDasharray = `${totalLen}`;
+    routePath.style.strokeDashoffset = `${totalLen}`;
+
+    // Position airplane at runway takeoff start while monoline draws it (Phase 1: 0–860ms)
+    const startPt = routePath.getPointAtLength(0);
+    const startNext = routePath.getPointAtLength(4);
+    const startAngle = (Math.atan2(startNext.y - startPt.y, startNext.x - startPt.x) * 180) / Math.PI;
+    planeGroup.setAttribute('transform', `translate(${startPt.x.toFixed(1)}, ${startPt.y.toFixed(1)}) rotate(${startAngle.toFixed(1)}) scale(1)`);
+
+    const stopTargets = computeStopDistancesAlongPath(routePath, totalLen);
+    const litSet = new Set();
+
+    const DRAW_DELAY_MS = 860;    // Phase 1: Monoline airplane stroke draws on runway
+    const FLIGHT_DUR_MS = 3050;   // Phase 2: Takeoff & cruise Karuizawa → Yuzawa → Sapporo → Hakodate → Aomori → Tokyo
+    const HOLD_FINALE_MS = 920;   // Phase 3: Tokyo beacon bloom before smooth entry
+    const startTime = performance.now();
+
+    // C1-smooth blended takeoff roll → high-altitude cruise → soft Tokyo touchdown
+    const easeFlight = (t) => {
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      const quad = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      return 0.62 * quad + 0.38 * t;
+    };
+
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      if (elapsed < DRAW_DELAY_MS) {
+        introFlightRaf = requestAnimationFrame(tick);
+        return;
+      }
+
+      const rawT = Math.min(1, (elapsed - DRAW_DELAY_MS) / FLIGHT_DUR_MS);
+      if (rawT > 0 && rawT < 0.06 && statusEl && litSet.size === 0) {
+        statusEl.textContent = 'TAKEOFF · 起飛前往北國';
+      }
+
+      const eased = easeFlight(rawT);
+      const curLen = totalLen * eased;
+
+      // Sync glowing golden flight trail directly behind plane
+      routePath.style.strokeDashoffset = `${Math.max(0, totalLen - curLen).toFixed(1)}`;
+
+      // Sync plane coordinates + tangent heading + gentle altitude scale
+      const pt = routePath.getPointAtLength(curLen);
+      const lookLen = Math.min(totalLen, curLen + 2.5);
+      const backLen = Math.max(0, curLen - 2.5);
+      const pA = routePath.getPointAtLength(backLen);
+      const pB = routePath.getPointAtLength(lookLen);
+      const deg = (Math.atan2(pB.y - pA.y, pB.x - pA.x) * 180) / Math.PI;
+      const altitudeScale = 0.96 + Math.sin(rawT * Math.PI) * 0.18;
+
+      planeGroup.setAttribute(
+        'transform',
+        `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${altitudeScale.toFixed(3)})`
+      );
+
+      // Light up each city waypoint the exact millisecond the airplane flies past it
+      for (const stop of stopTargets) {
+        if (!litSet.has(stop.id) && (curLen >= stop.triggerLen || rawT >= 0.995)) {
+          litSet.add(stop.id);
+          document.getElementById(stop.id)?.classList.add('is-lit');
+          if (statusEl) statusEl.textContent = stop.label;
+          if (stop.isFinal) {
+            tokyoAura?.classList.add('is-lit');
+          }
+        }
+      }
+
+      if (rawT < 1) {
+        introFlightRaf = requestAnimationFrame(tick);
+      } else {
+        introFlightRaf = null;
+      }
+    };
+
+    introFlightRaf = requestAnimationFrame(tick);
+    scheduleIntroExit(DRAW_DELAY_MS + FLIGHT_DUR_MS + HOLD_FINALE_MS);
   }
 
   function initHeaderMoreMenuAndIosSafeTop() {
@@ -7364,11 +7525,7 @@
       e.stopPropagation();
       clearPendingChimeUnlock();
       playAirportBoardingChime({ force: true, armUnlockIfBlocked: false });
-      // Give the user enough time to hear the full 3-tone boarding chime before splash fades
-      clearTimeout(introExitTimer);
-      introExitTimer = setTimeout(() => {
-        dismissJapanIntroSplash();
-      }, 2150);
+      ensureIntroStaysAtLeast(2150);
     });
     document.getElementById('btnToggleBoardingChime')?.addEventListener('click', () => {
       const nextEnabled = !isBoardingChimeEnabled();
