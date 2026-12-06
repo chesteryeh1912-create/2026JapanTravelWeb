@@ -130,7 +130,7 @@
 
     const roleIcon = document.getElementById('headerUserRoleIcon');
     const userName = document.getElementById('headerUserName');
-    if (roleIcon) roleIcon.textContent = admin ? '👑' : '🧳';
+    if (roleIcon) roleIcon.innerHTML = admin ? ico('crown', 'w-3.5 h-3.5') : ico('luggage', 'w-3.5 h-3.5');
     if (userName) userName.textContent = user?.displayName || user?.username || (admin ? '管理者' : '旅行者');
 
     renderTravelerProfileCard();
@@ -214,15 +214,60 @@
   }
 
   const TRANSIT_MODE_META = {
-    same_venue: { icon: '🏢', name: '同場館／航廈內', pillClass: 'bg-teal-50 text-teal-800 border-teal-200', gmapMode: 'walking' },
-    walk: { icon: '🚶', name: '步行', pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200', gmapMode: 'walking' },
-    subway: { icon: '🚇', name: '地鐵／電車', pillClass: 'bg-sky-50 text-sky-900 border-sky-200', gmapMode: 'transit' },
-    shinkansen: { icon: '🚄', name: 'JR／新幹線', pillClass: 'bg-indigo-50 text-indigo-900 border-indigo-200', gmapMode: 'transit' },
-    taxi: { icon: '🚕', name: '計程車／包車', pillClass: 'bg-amber-50 text-amber-900 border-amber-200', gmapMode: 'driving' },
-    bus: { icon: '🚌', name: '巴士／接駁車', pillClass: 'bg-orange-50 text-orange-900 border-orange-200', gmapMode: 'transit' },
-    flight: { icon: '✈️', name: '國內線飛機', pillClass: 'bg-purple-50 text-purple-900 border-purple-200', gmapMode: 'transit' },
-    none: { icon: '✨', name: '無需通勤', pillClass: 'bg-slate-100 text-slate-600 border-slate-200', gmapMode: 'walking' }
+    same_venue: { icon: 'building', name: '同場館／航廈內', pillClass: 'bg-teal-50 text-teal-800 border-teal-200', gmapMode: 'walking' },
+    walk: { icon: 'footprints', name: '步行', pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200', gmapMode: 'walking' },
+    subway: { icon: 'train', name: '地鐵／電車', pillClass: 'bg-sky-50 text-sky-900 border-sky-200', gmapMode: 'transit' },
+    shinkansen: { icon: 'route', name: 'JR／新幹線', pillClass: 'bg-indigo-50 text-indigo-900 border-indigo-200', gmapMode: 'transit' },
+    taxi: { icon: 'car', name: '計程車／包車', pillClass: 'bg-amber-50 text-amber-900 border-amber-200', gmapMode: 'driving' },
+    bus: { icon: 'bus', name: '巴士／接駁車', pillClass: 'bg-orange-50 text-orange-900 border-orange-200', gmapMode: 'transit' },
+    flight: { icon: 'plane', name: '國內線飛機', pillClass: 'bg-purple-50 text-purple-900 border-purple-200', gmapMode: 'transit' },
+    none: { icon: 'sparkles', name: '無需通勤', pillClass: 'bg-slate-100 text-slate-600 border-slate-200', gmapMode: 'walking' }
   };
+
+  function renderTransitIcon(iconKey, cls = 'w-3 h-3') {
+    const known = ['building', 'footprints', 'train', 'route', 'car', 'bus', 'plane', 'sparkles'];
+    return ico(known.includes(iconKey) ? iconKey : 'train', cls);
+  }
+
+  // =========================================================================
+  // Silky View Transitions API + Apple Spring Sheet Dismiss Engine
+  // =========================================================================
+  function runSmoothTransition(updateDom, { vtType = 'fade' } = {}) {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof document.startViewTransition !== 'function') {
+      updateDom();
+      return;
+    }
+    try {
+      document.documentElement.dataset.vt = vtType;
+      const vt = document.startViewTransition(() => {
+        updateDom();
+      });
+      vt.finished.finally(() => {
+        if (document.documentElement.dataset.vt === vtType) {
+          delete document.documentElement.dataset.vt;
+        }
+      });
+    } catch {
+      delete document.documentElement.dataset.vt;
+      updateDom();
+    }
+  }
+
+  function closeSheetSmooth(sheetOrId) {
+    const el = typeof sheetOrId === 'string' ? document.getElementById(sheetOrId) : sheetOrId;
+    if (!el || el.classList.contains('hidden') || el.classList.contains('sheet-closing')) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.add('sheet-closing');
+    setTimeout(() => {
+      el.classList.add('hidden');
+      el.classList.remove('sheet-closing');
+    }, 210);
+  }
 
   function detectSharedHubVenue(a, b) {
     const tA = `${a?.title || ''} ${a?.area || ''} ${a?.address || ''} ${a?.note || ''}`;
@@ -1083,32 +1128,49 @@
     if (!isAdmin() && (tabName === 'inbox' || tabName === 'instagram')) {
       tabName = 'planner';
     }
+    const prevTab = appState.ui.activeTab;
     appState.ui.activeTab = tabName;
-    ['planner', 'inbox', 'guide', 'book', 'instagram'].forEach((name) => {
-      const el = document.getElementById(`tab-${name}`);
-      if (!el) return;
-      el.classList.toggle('hidden', name !== tabName);
-      if (name === tabName) {
-        el.classList.remove('tab-animate-in');
-        void el.offsetWidth;
-        el.classList.add('tab-animate-in');
-      }
-    });
-    window.TravelCopilot?.haptic(8);
-    document.querySelectorAll('[data-tab]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
-    });
+    const applyTabDom = () => {
+      ['planner', 'inbox', 'guide', 'book', 'instagram'].forEach((name) => {
+        const el = document.getElementById(`tab-${name}`);
+        if (!el) return;
+        el.classList.toggle('hidden', name !== tabName);
+        if (name === tabName && typeof document.startViewTransition !== 'function') {
+          el.classList.remove('tab-animate-in');
+          void el.offsetWidth;
+          el.classList.add('tab-animate-in');
+        }
+      });
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
 
-    // Update mobile App Header title dynamically (concise so it NEVER truncates on small iPhones)
-    const headerTitleMap = {
-      planner: 'JP Travel',
-      inbox: '靈感箱',
-      guide: '行動導遊',
-      book: '旅行書',
-      instagram: 'IG 收件'
+      // Update mobile App Header title dynamically (concise so it NEVER truncates on small iPhones)
+      const headerTitleMap = {
+        planner: 'JP Travel',
+        inbox: '靈感箱',
+        guide: '行動導遊',
+        book: '旅行書',
+        instagram: 'IG 收件'
+      };
+      const mTitle = document.getElementById('mobileHeaderTitle');
+      if (mTitle) mTitle.textContent = window.innerWidth < 1024 ? (headerTitleMap[tabName] || 'JP Travel') : 'JP Travel';
+
+      if (tabName === 'planner') {
+        applyPlannerModeUI();
+      } else if (tabName === 'book') {
+        window.TravelBook?.renderPreview(appState, computeDayTimeline);
+      } else if (tabName === 'guide') {
+        renderGuideAll();
+      }
     };
-    const mTitle = document.getElementById('mobileHeaderTitle');
-    if (mTitle) mTitle.textContent = window.innerWidth < 1024 ? (headerTitleMap[tabName] || 'JP Travel') : 'JP Travel';
+
+    window.TravelCopilot?.haptic(8);
+    if (prevTab && prevTab !== tabName) {
+      runSmoothTransition(applyTabDom, { vtType: 'tab' });
+    } else {
+      applyTabDom();
+    }
 
     // Scroll internal mobile App viewport (or window on desktop) smoothly to top
     const mainScroll = document.getElementById('appMainScroll');
@@ -1116,14 +1178,6 @@
       mainScroll.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    if (tabName === 'planner') {
-      applyPlannerModeUI();
-    } else if (tabName === 'book') {
-      window.TravelBook?.renderPreview(appState, computeDayTimeline);
-    } else if (tabName === 'guide') {
-      renderGuideAll();
     }
   }
 
@@ -1167,23 +1221,31 @@
   }
 
   function switchGuidePanel(panelName) {
+    const prevPanel = appState.ui.guidePanel;
     appState.ui.guidePanel = panelName;
-    ['ai', 'transit', 'vision', 'weather', 'money', 'phrases', 'deals', 'vault', 'passport', 'survival'].forEach((name) => {
-      const el = document.getElementById(`guide-panel-${name}`);
-      if (!el) return;
-      el.classList.toggle('hidden', name !== panelName);
-      if (name === panelName) {
-        el.classList.remove('tab-animate-in');
-        void el.offsetWidth;
-        el.classList.add('tab-animate-in');
-      }
-    });
-    document.querySelectorAll('[data-guide-panel]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.guidePanel === panelName);
-    });
-    if (panelName === 'passport') window.TravelCopilot?.renderStampPassport();
-    if (panelName === 'deals') renderDealsPanel();
-    if (panelName === 'transit') populateTransitApplySpotSelect();
+    const applyPanelDom = () => {
+      ['ai', 'transit', 'vision', 'weather', 'money', 'phrases', 'deals', 'vault', 'passport', 'survival'].forEach((name) => {
+        const el = document.getElementById(`guide-panel-${name}`);
+        if (!el) return;
+        el.classList.toggle('hidden', name !== panelName);
+        if (name === panelName && typeof document.startViewTransition !== 'function') {
+          el.classList.remove('tab-animate-in');
+          void el.offsetWidth;
+          el.classList.add('tab-animate-in');
+        }
+      });
+      document.querySelectorAll('[data-guide-panel]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.guidePanel === panelName);
+      });
+      if (panelName === 'passport') window.TravelCopilot?.renderStampPassport();
+      if (panelName === 'deals') renderDealsPanel();
+      if (panelName === 'transit') populateTransitApplySpotSelect();
+    };
+    if (prevPanel && prevPanel !== panelName) {
+      runSmoothTransition(applyPanelDom, { vtType: 'guide' });
+    } else {
+      applyPanelDom();
+    }
   }
 
   function populateTransitApplySpotSelect() {
@@ -1741,10 +1803,37 @@
 
   function getCategoryEmoji(cat, spot = null) {
     if (spot && (['hotel', 'flight', 'train', 'luggage'].includes(spot.bookingType) || /^[🏨✈️🚄🧳]/.test(spot.title || ''))) {
-      return '🎫';
+      return ico('ticket', 'w-3 h-3');
     }
-    const map = { '必訪景點': '⛩️', '美食咖啡': '🍽️', '購物逛街': '🛍️', '夜景體驗': '🌃' };
-    return map[cat] || '📍';
+    const map = {
+      '必訪景點': ico('torii', 'w-3 h-3'),
+      '美食咖啡': ico('utensils', 'w-3 h-3'),
+      '購物逛街': ico('shopping-bag', 'w-3 h-3'),
+      '夜景體驗': ico('moon-stars', 'w-3 h-3')
+    };
+    return map[cat] || ico('map-pin', 'w-3 h-3');
+  }
+
+  function renderCityHeroArtwork(city = '') {
+    const el = document.getElementById('activeDayCityArt');
+    if (!el) return;
+    const c = String(city || '');
+    if (c.includes('湯澤') || c.includes('越後')) {
+      // Minimal Japanese Snow Peaks & Powder Crystal Lines
+      el.innerHTML = `<svg viewBox="0 0 260 150" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 140 L76 46 L124 106 L168 32 L248 140"/><path d="M56 76 L76 86 L96 74"/><path d="M148 64 L168 74 L188 62"/><circle cx="212" cy="34" r="14" stroke-dasharray="3 4"/><path d="M36 30v12M30 36h12"/></svg>`;
+    } else if (c.includes('札幌')) {
+      // Minimal Sapporo TV Tower & Winter Horizon
+      el.innerHTML = `<svg viewBox="0 0 260 150" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M170 16v18M156 54h28M150 62h40M158 54l12-20 12 20M152 62l-24 78M188 62l24 78M140 100h60M132 124h76"/><circle cx="170" cy="46" r="5"/><path d="M22 140h226"/></svg>`;
+    } else if (c.includes('函館')) {
+      // Minimal Mt. Hakodate Bay Arc & Starlight Night View
+      el.innerHTML = `<svg viewBox="0 0 260 150" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 132 C64 114, 96 66, 146 66 C188 66, 212 108, 250 126"/><path d="M26 142 Q130 108 236 142"/><circle cx="192" cy="32" r="10"/><circle cx="72" cy="38" r="1.5" fill="currentColor"/><circle cx="114" cy="24" r="1.5" fill="currentColor"/><circle cx="144" cy="42" r="1.5" fill="currentColor"/></svg>`;
+    } else if (c.includes('青森')) {
+      // Minimal Aomori Bay Bridge & Sea Horizon
+      el.innerHTML = `<svg viewBox="0 0 260 150" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 118h228"/><path d="M96 118 L116 32 L136 118"/><path d="M116 32 L46 118 M116 32 L72 118 M116 32 L162 118 M116 32 L192 118"/><path d="M28 136 Q84 128 140 136 T244 136"/></svg>`;
+    } else {
+      // Minimal Tokyo Tower Architectural Silhouette
+      el.innerHTML = `<svg viewBox="0 0 260 150" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M174 12v22M164 62h20M154 90h40M174 34 L164 62 L154 90 L132 140M174 34 L184 62 L194 90 L216 140M152 140 Q174 112 196 140"/><path d="M20 140h228"/></svg>`;
+    }
   }
 
   function renderDaySelectorStrip() {
@@ -1774,7 +1863,7 @@
             <div class="text-xs font-extrabold mt-0.5 whitespace-nowrap">${escapeHtml(day.subLabel)}</div>
             <div class="flex items-center justify-between mt-1 text-[10px] ${isActive ? 'text-slate-300' : 'text-slate-500'}">
               <span>${day.spots.length} 站</span>
-              ${tl.isOvertime ? '<span class="text-red-400 font-black">⚠️ 超時</span>' : `<span class="font-mono">${day.spots.length > 0 ? tl.finishLabel : '自由'}</span>`}
+              ${tl.isOvertime ? `<span class="text-rose-400 font-bold inline-flex items-center gap-0.5">${ico('alert-triangle', 'w-2.5 h-2.5')}<span>超時</span></span>` : `<span class="font-mono">${day.spots.length > 0 ? tl.finishLabel : '自由'}</span>`}
             </div>
           </button>
         `;
@@ -1856,13 +1945,13 @@
     if (!pill || !day) return;
     const profile = window.GUIDE_DATA?.cityProfiles?.[day.city] || { sunset: '16:30', winterTemp: '0–8°C' };
     const live = appState.weatherCities.find((c) => c.city === day.city);
-    const tempLine =
+    const tempText =
       live && live.live && Number.isFinite(Number(live.currentTemp))
-        ? `${live.icon} ${Math.round(live.currentTemp)}°C · ${live.condition}`
-        : `${profile.emoji || '❄️'} ${profile.winterTemp}`;
+        ? `${Math.round(live.currentTemp)}°C · ${live.condition}`
+        : `${profile.winterTemp}`;
     pill.innerHTML = `
-      <div class="text-xs font-extrabold text-[#edd6a3]">${escapeHtml(tempLine)}</div>
-      <div class="text-[10px] text-slate-300 mt-0.5">🌇 冬日日落 ${escapeHtml(profile.sunset)}</div>
+      <div class="text-xs font-bold text-[#f2da9f] inline-flex items-center justify-end gap-1">${ico('cloud-snow', 'w-3.5 h-3.5 shrink-0')}<span>${escapeHtml(tempText)}</span></div>
+      <div class="text-[10px] text-slate-300 mt-0.5 inline-flex items-center justify-end gap-1">${ico('sunset', 'w-3 h-3 shrink-0')}<span>冬日日落 ${escapeHtml(profile.sunset)}</span></div>
     `;
   }
 
@@ -1900,9 +1989,10 @@
     }
     bar.classList.remove('hidden');
     bar.innerHTML = `
-      <div class="min-w-0 flex-1">
-        <span class="text-[#edd6a3] font-black">🏨 今晚住宿：</span>
-        <span class="font-bold text-white">${escapeHtml(h.name)}</span>
+      <div class="min-w-0 flex-1 leading-snug">
+        <span class="text-[#f2da9f] font-bold inline-flex items-center gap-1 align-middle">${ico('hotel', 'w-3.5 h-3.5 shrink-0')}<span>今晚住宿</span></span>
+        <span class="mx-1 text-white/30">·</span>
+        <span class="font-semibold text-white">${escapeHtml(h.name)}</span>
         ${h.roomType ? `<span class="text-slate-300"> · ${escapeHtml(h.roomType)}</span>` : ''}
         ${h.bookingRef ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-mono text-[10px]">#${escapeHtml(h.bookingRef)}</span>` : ''}
       </div>
@@ -1923,6 +2013,7 @@
     document.getElementById('activeDayTag').textContent = `D${day.dayNum}`;
     document.getElementById('activeDayTitle').textContent = `${day.shortDate} ${day.subLabel}`;
     document.getElementById('activeDayMeta').textContent = getDayContextualTip(day);
+    renderCityHeroArtwork(day.city);
     renderActiveDayWeatherPill(day);
     renderActiveDayHotelBar(day);
     window.TravelCopilot?.applyAmbientSkyTheme(getEffectiveJapanNow(), day);
@@ -1933,13 +2024,13 @@
     document.getElementById('dayScheduleSummary').textContent =
       day.spots.length > 0
         ? `${day.spots.length} 站 · 至 ${tl.finishLabel} · ${tl.totalKm.toFixed(1)}km${dayCost > 0 ? ` · ${formatYen(dayCost)}` : ''}`
-        : '尚無排程 · 點「＋ 挑景點排入」開始';
+        : '尚無排程 · 點「挑景點排入」開始';
 
     const warnBanner = document.getElementById('overtimeWarningBanner');
     if (tl.isOvertime) {
       warnBanner.classList.remove('hidden');
       document.getElementById('overtimeWarningText').textContent =
-        `本日預估至 ${tl.finishLabel}，超過上限 ${day.endTime} 共 ${tl.overtimeMinutes} 分鐘。建議點「🔄 順路重排」或調整停留時長。`;
+        `本日預估至 ${tl.finishLabel}，超過上限 ${day.endTime} 共 ${tl.overtimeMinutes} 分鐘。建議點「順路重排」或調整停留時長。`;
     } else {
       warnBanner.classList.add('hidden');
     }
@@ -1947,11 +2038,11 @@
     const dropzone = document.getElementById('dayTimelineDropzone');
     if (tl.entries.length === 0) {
       dropzone.innerHTML = `
-        <div class="py-12 px-5 rounded-2xl border-2 border-dashed border-slate-200 bg-[#f9f8f4] text-center space-y-3">
-          <div class="text-4xl">🗓️</div>
-          <div class="text-sm font-extrabold text-[#141c2b]">Day ${day.dayNum}（${escapeHtml(day.subLabel)}）還空空的</div>
-          <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
-            點上方「<strong>＋ 挑景點排入</strong>」一鍵加入已收集的景點，或點「<strong>📌 穿插時段</strong>」安排訂位與新幹線！
+        <div class="py-12 px-5 rounded-2xl border border-dashed border-slate-200 bg-[#f9f9fb] text-center space-y-3">
+          <div class="w-11 h-11 mx-auto rounded-2xl bg-[#0b162a]/[0.06] text-[#0b162a] flex items-center justify-center">${ico('calendar-days', 'w-5 h-5')}</div>
+          <div class="text-sm font-bold text-[#1d1d1f]">Day ${day.dayNum}（${escapeHtml(day.subLabel)}）尚未安排站點</div>
+          <p class="text-xs text-[#6e6e73] max-w-xs mx-auto leading-relaxed">
+            點上方「<strong>挑景點排入</strong>」加入已收集的景點，或點「<strong>穿插時段</strong>」安排訂位與新幹線。
           </p>
         </div>
       `;
@@ -1961,26 +2052,22 @@
     const liveMoment = analyzeLiveTripMoment();
     const isViewingToday = liveMoment.todayDay && liveMoment.todayDay.id === day.id;
     const categoryLegendHtml = `
-      <div class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 text-[10px] font-extrabold text-slate-500">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200"><span class="w-2 h-2 rounded-full bg-sky-600"></span>景點</span>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200"><span class="w-2 h-2 rounded-full bg-orange-500"></span>美食餐廳</span>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200"><span class="w-2 h-2 rounded-full bg-rose-600"></span>購物</span>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-50 text-violet-800 border border-violet-200"><span class="w-2 h-2 rounded-full bg-violet-700"></span>夜景</span>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200"><span class="w-2 h-2 rounded-full bg-teal-600"></span>預訂／交通</span>
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 border-b border-black/[0.05] text-[10.5px] font-medium text-[#6e6e73]">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>景點</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>美食</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>購物</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span>夜景</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>預訂／交通</span>
         </div>
+        ${
+          isAdmin() && tl.entries.length > 0
+            ? `<span class="inline-flex items-center gap-1 text-[10px] text-[#86868b]">${ico('grip', 'w-3 h-3 shrink-0')}<span>長按左側手把拖曳排序 · 點通勤膠囊改路線</span></span>`
+            : ''
+        }
       </div>
     `;
-    const dragHintHtml =
-      isAdmin() && tl.entries.length > 0
-        ? `<div class="drag-hint-bar mb-1">
-             <span class="inline-flex items-center gap-1.5 min-w-0">
-               ${ico('grip', 'w-3.5 h-3.5 shrink-0')}
-               <span class="leading-snug">按住左側手把拖曳排序 · 點通勤膠囊可改交通方式與路線</span>
-             </span>
-             <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-[#c59b4e]/35 text-[#8a621c] font-black">可拖移</span>
-           </div>`
-        : '';
+    const dragHintHtml = '';
 
     dropzone.innerHTML =
       categoryLegendHtml +
@@ -2017,22 +2104,23 @@
                            data-day-id="${escapeHtml(day.id)}"
                            data-spot-id="${escapeHtml(s.id)}"
                            title="點擊編輯交通方式、通勤分鐘數與路線備註"
-                           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold border transition hover:brightness-95 active:scale-95 ${entry.transit.pillClass || 'bg-slate-100 text-slate-700 border-slate-200'}"
+                           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold border transition hover:brightness-95 active:scale-95 ${entry.transit.pillClass || 'bg-slate-100 text-slate-700 border-slate-200'}"
                          >
-                           <span>${entry.transit.icon || '🚃'} ${escapeHtml(entry.transit.label)}</span>
-                           ${entry.transit.isCustom ? '<span class="text-[9px] px-1 rounded bg-white/70 font-black">自訂</span>' : ''}
-                           <span class="opacity-65">${ico('edit', 'w-3 h-3')}</span>
+                           ${renderTransitIcon(entry.transit.icon, 'w-3 h-3 shrink-0')}
+                           <span>${escapeHtml(entry.transit.label)}</span>
+                           ${entry.transit.isCustom ? '<span class="text-[9px] px-1 rounded bg-white/70 font-bold">自訂</span>' : ''}
+                           <span class="opacity-60">${ico('edit', 'w-3 h-3')}</span>
                          </button>`
-                      : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold border ${entry.transit.pillClass || 'bg-slate-100 text-slate-700 border-slate-200'}">${entry.transit.icon || '🚃'} ${escapeHtml(entry.transit.label)}</span>`
+                      : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold border ${entry.transit.pillClass || 'bg-slate-100 text-slate-700 border-slate-200'}">${renderTransitIcon(entry.transit.icon, 'w-3 h-3 shrink-0')}<span>${escapeHtml(entry.transit.label)}</span></span>`
                   }
                   ${
                     entry.transit.route
-                      ? `<span class="px-2.5 py-0.5 rounded-xl bg-white/90 border border-slate-200 text-slate-700 font-semibold text-[10.5px] leading-snug break-words" title="${escapeHtml(entry.transit.route)}">📍 ${escapeHtml(entry.transit.route)}</span>`
+                      ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-white/95 border border-slate-200 text-slate-700 font-medium text-[10.5px] leading-snug break-words" title="${escapeHtml(entry.transit.route)}">${ico('map-pin', 'w-3 h-3 text-[#a1762c] shrink-0')}<span>${escapeHtml(entry.transit.route)}</span></span>`
                       : ''
                   }
                   ${
                     entry.gapMinutes >= 15
-                      ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">☕ 空檔 ${entry.gapMinutes} 分</span>`
+                      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">${ico('coffee', 'w-3 h-3 shrink-0')}<span>空檔 ${entry.gapMinutes} 分</span></span>`
                       : ''
                   }
                 </div>
@@ -2137,10 +2225,10 @@
                     <span class="px-2 py-0.5 rounded-lg bg-[#162238] text-[#edd6a3] text-xs font-black font-mono">
                       ${entry.startLabel}–${entry.endLabel}
                     </span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(s.category, s)}">${getCategoryEmoji(s.category, s)} ${escapeHtml(s.category || '景點')}</span>
-                    ${liveDist ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${liveDist.isClose ? 'bg-emerald-100 text-emerald-800 animate-pulse' : 'bg-sky-100 text-sky-800'}">📡 ${escapeHtml(liveDist.shortText)}</span>` : ''}
-                    ${isLocked ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#fbf4e4] text-[#a87e34] font-extrabold">📌 鎖定</span>` : ''}
-                    ${Number(s.estimatedCostJpy) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-extrabold">${formatYen(s.estimatedCostJpy)}</span>` : ''}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${getCategoryBadgeStyle(s.category, s)}">${getCategoryEmoji(s.category, s)}<span>${escapeHtml(s.category || '景點')}</span></span>
+                    ${liveDist ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${liveDist.isClose ? 'bg-emerald-100 text-emerald-800 animate-pulse' : 'bg-sky-100 text-sky-800'}">${ico('radar', 'w-3 h-3')}<span>${escapeHtml(liveDist.shortText)}</span></span>` : ''}
+                    ${isLocked ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#faf5e8] text-[#8c631c] font-bold inline-flex items-center gap-0.5">${ico('pin', 'w-2.5 h-2.5')}<span>鎖定</span></span>` : ''}
+                    ${Number(s.estimatedCostJpy) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">${formatYen(s.estimatedCostJpy)}</span>` : ''}
                     ${s.bookingRef ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">#${escapeHtml(s.bookingRef)}</span>` : ''}
                   </div>
 
@@ -2161,18 +2249,18 @@
                   </h4>
                 </button>
 
-                <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">🚇 ${escapeHtml(s.transitTip || s.address || '')}</p>
+                <p class="text-xs text-[#6e6e73] mt-1 leading-relaxed flex items-start gap-1.5">${ico('train', 'w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5')}<span>${escapeHtml(s.transitTip || s.address || '')}</span></p>
                 ${
                   s.tips && s.tips[0]
-                    ? `<div class="text-[11.5px] text-[#75541a] bg-[#fbf4e4]/80 rounded-xl px-2.5 py-1.5 mt-1.5 font-medium leading-relaxed">✦ ${escapeHtml(s.tips[0])}</div>`
+                    ? `<div class="text-[11.5px] text-[#75541a] bg-[#faf5e8]/90 rounded-xl px-2.5 py-1.5 mt-1.5 font-medium leading-relaxed flex items-start gap-1.5">${ico('sparkles', 'w-3.5 h-3.5 text-[#b58937] shrink-0 mt-0.5')}<span>${escapeHtml(s.tips[0])}</span></div>`
                     : ''
                 }
                 ${
                   s.trivia
-                    ? `<div class="text-[11px] text-indigo-900 bg-indigo-50/75 border border-indigo-200/70 rounded-xl px-2.5 py-1.5 mt-1.5 leading-relaxed"><strong class="text-indigo-700">💡 冷知識：</strong>${escapeHtml(s.trivia)}</div>`
+                    ? `<div class="text-[11px] text-indigo-950 bg-indigo-50/70 border border-indigo-200/60 rounded-xl px-2.5 py-1.5 mt-1.5 leading-relaxed flex items-start gap-1.5">${ico('lightbulb', 'w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5')}<span><strong class="text-indigo-700 font-semibold">冷知識 · </strong>${escapeHtml(s.trivia)}</span></div>`
                     : ''
                 }
-                ${s.userMemo ? `<div class="text-[11px] text-slate-700 bg-slate-100 rounded-lg px-2.5 py-1 mt-1.5">📝 ${escapeHtml(s.userMemo)}</div>` : ''}
+                ${s.userMemo ? `<div class="text-[11px] text-slate-700 bg-slate-100/90 rounded-lg px-2.5 py-1 mt-1.5 flex items-start gap-1.5">${ico('sticky-note', 'w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5')}<span>${escapeHtml(s.userMemo)}</span></div>` : ''}
                 ${conflictHtml}
 
                 <!-- Unified Tactile Action Strip -->
@@ -2299,7 +2387,7 @@
                         ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">✓ 已排入 D${scheduledDay.dayNum}</span>`
                         : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#fbf4e4] text-[#946c22]">★ 想去靈感</span>`
                   }
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(item.category, item)}">${getCategoryEmoji(item.category, item)} ${escapeHtml(item.category)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${getCategoryBadgeStyle(item.category, item)}">${getCategoryEmoji(item.category, item)}<span>${escapeHtml(item.category)}</span></span>
                   <span class="text-[10px] font-bold text-slate-500">${escapeHtml(item.bestTime)} · ${item.duration}h</span>
                 </div>
                 <button type="button" data-action="delete-spot" data-spot-id="${escapeHtml(item.id)}" title="刪除此靈感卡" class="w-7 h-7 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition">${ico('trash', 'w-3.5 h-3.5')}</button>
@@ -4989,10 +5077,7 @@
     document.getElementById('btnOpenAiAssistant')?.addEventListener('click', openAiAssistantSheet);
     document.getElementById('btnOpenAiAssistantFromGuide')?.addEventListener('click', openAiAssistantSheet);
     document.getElementById('btnCloseAiAssistant')?.addEventListener('click', () => {
-      document.getElementById('aiAssistantSheet')?.classList.add('hidden');
-    });
-    document.getElementById('aiAssistantSheet')?.addEventListener('click', (e) => {
-      if (e.target.id === 'aiAssistantSheet') document.getElementById('aiAssistantSheet')?.classList.add('hidden');
+      closeSheetSmooth('aiAssistantSheet');
     });
     document.getElementById('btnClearAiAssistant')?.addEventListener('click', () => {
       appState.assistantHistory = [];
@@ -5332,18 +5417,27 @@
       showToast('⏱️ 已恢復真實日本時間（JST）');
     });
 
-    // Planner View Modes
+    // Planner View Modes (with Silky View Transition)
     document.getElementById('btnModeTimeline')?.addEventListener('click', () => {
-      appState.ui.plannerMode = 'timeline';
-      applyPlannerModeUI();
+      if (appState.ui.plannerMode === 'timeline') return;
+      runSmoothTransition(() => {
+        appState.ui.plannerMode = 'timeline';
+        applyPlannerModeUI();
+      }, { vtType: 'mode' });
     });
     document.getElementById('btnModeMap')?.addEventListener('click', () => {
-      appState.ui.plannerMode = 'map';
-      applyPlannerModeUI();
+      if (appState.ui.plannerMode === 'map') return;
+      runSmoothTransition(() => {
+        appState.ui.plannerMode = 'map';
+        applyPlannerModeUI();
+      }, { vtType: 'mode' });
     });
     document.getElementById('btnModeOverview')?.addEventListener('click', () => {
-      appState.ui.plannerMode = 'overview';
-      applyPlannerModeUI();
+      if (appState.ui.plannerMode === 'overview') return;
+      runSmoothTransition(() => {
+        appState.ui.plannerMode = 'overview';
+        applyPlannerModeUI();
+      }, { vtType: 'mode' });
     });
 
     window.addEventListener('resize', () => {
@@ -6005,11 +6099,11 @@
       ['btnCancelInterleave', 'interleaveModal']
     ];
     sheetCloseMap.forEach(([btnId, sheetId]) => {
-      document.getElementById(btnId)?.addEventListener('click', () => document.getElementById(sheetId)?.classList.add('hidden'));
+      document.getElementById(btnId)?.addEventListener('click', () => closeSheetSmooth(sheetId));
     });
-    ['quickAddSheet', 'dayPickerSheet', 'spotDetailSheet', 'taxiCardModal', 'guideModal', 'interleaveModal', 'vaultModal'].forEach((id) => {
+    ['quickAddSheet', 'dayPickerSheet', 'spotDetailSheet', 'taxiCardModal', 'guideModal', 'interleaveModal', 'vaultModal', 'tripOptimizerSheet', 'aiAssistantSheet', 'spotlightSheet', 'accountsSheet', 'announcementSheet', 'pushSheet'].forEach((id) => {
       document.getElementById(id)?.addEventListener('click', (e) => {
-        if (e.target.id === id) document.getElementById(id).classList.add('hidden');
+        if (e.target.id === id) closeSheetSmooth(id);
       });
     });
 
@@ -6358,16 +6452,24 @@
         appState.ui.activeDayId = dayId;
         document.getElementById('guideModal').classList.add('hidden');
       } else if (action === 'select-day') {
-        appState.ui.activeDayId = dayId;
-        renderDaySelectorStrip();
-        renderUnscheduledSidebar();
-        renderActiveDayTimeline();
-        renderDayMap();
+        const prevIdx = appState.days.findIndex((d) => d.id === appState.ui.activeDayId);
+        const nextIdx = appState.days.findIndex((d) => d.id === dayId);
+        const dirType = nextIdx >= prevIdx ? 'day-next' : 'day-prev';
+        runSmoothTransition(() => {
+          appState.ui.activeDayId = dayId;
+          renderDaySelectorStrip();
+          renderUnscheduledSidebar();
+          renderActiveDayTimeline();
+          renderDayMap();
+        }, { vtType: dirType });
+        document.querySelector(`#daySelectorStrip [data-day-id="${dayId}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       } else if (action === 'open-single-day') {
-        appState.ui.activeDayId = dayId;
-        appState.ui.plannerMode = 'timeline';
-        applyPlannerModeUI();
-        renderAll();
+        runSmoothTransition(() => {
+          appState.ui.activeDayId = dayId;
+          appState.ui.plannerMode = 'timeline';
+          applyPlannerModeUI();
+          renderAll();
+        }, { vtType: 'mode' });
       } else if (action === 'focus-map-spot') {
         if (window.innerWidth < 1024) {
           appState.ui.plannerMode = 'map';
@@ -7206,12 +7308,7 @@
     document.getElementById('btnDedupInbox')?.addEventListener('click', () => openTripOptimizerSheet({ autoRunAi: false }));
     document.getElementById('btnQuickDedupInline')?.addEventListener('click', () => runDeduplicationAction(null));
     document.getElementById('btnCloseTripOptimizer')?.addEventListener('click', () => {
-      document.getElementById('tripOptimizerSheet')?.classList.add('hidden');
-    });
-    document.getElementById('tripOptimizerSheet')?.addEventListener('click', (e) => {
-      if (e.target.id === 'tripOptimizerSheet') {
-        e.currentTarget.classList.add('hidden');
-      }
+      closeSheetSmooth('tripOptimizerSheet');
     });
     document.getElementById('btnRunDedupAll')?.addEventListener('click', () => runDeduplicationAction(null));
     document.getElementById('btnRunAiProactiveRecommend')?.addEventListener('click', () => runAiProactiveRecommend());

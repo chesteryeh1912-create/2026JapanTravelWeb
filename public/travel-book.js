@@ -225,8 +225,11 @@
             : tl.entries
                 .map((entry, idx) => {
                   const s = entry.spot;
+                  const transitIconHtml = window.uiIcon
+                    ? window.uiIcon(entry.transit?.icon || (entry.transit?.mode === 'walk' ? 'footprints' : 'train'), 'w-3 h-3 text-[#a1762c] shrink-0')
+                    : '';
                   const transitBadge = entry.transit
-                    ? `<div class="pl-5 py-1 text-[11px] text-slate-600 font-semibold">${esc(entry.transit.icon || (entry.transit.mode === 'walk' ? '🚶' : '🚃'))} ${esc(entry.transit.label)}${entry.transit.route ? ` · <strong>${esc(entry.transit.route)}</strong>` : ''}${entry.gapMinutes >= 15 ? ` · ☕ 彈性空檔 ${entry.gapMinutes} 分鐘` : ''}</div>`
+                    ? `<div class="pl-5 py-1 text-[11px] text-slate-600 font-semibold flex flex-wrap items-center gap-1.5">${transitIconHtml}<span>${esc(entry.transit.label)}</span>${entry.transit.route ? `<span>· <strong>${esc(entry.transit.route)}</strong></span>` : ''}${entry.gapMinutes >= 15 ? `<span>· 彈性空檔 ${entry.gapMinutes} 分鐘</span>` : ''}</div>`
                     : '';
                   return `
                     ${transitBadge}

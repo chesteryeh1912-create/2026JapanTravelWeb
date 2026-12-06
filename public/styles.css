@@ -1367,14 +1367,101 @@ textarea:focus-visible {
   color: #cbd5e1;
 }
 
-/* Silky 60fps Tab, Day & Card Cascade Transitions */
+/* Silky 60fps View Transitions API + Editorial Micro-Interactions */
+#appHeader {
+  view-transition-name: app-header;
+}
+
+.mobile-bottom-nav {
+  view-transition-name: mobile-bottom-nav;
+}
+
+::view-transition-old(app-header),
+::view-transition-new(app-header),
+::view-transition-old(mobile-bottom-nav),
+::view-transition-new(mobile-bottom-nav) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  animation: vtFadeOut 0.22s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: vtFadeIn 0.28s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-vt="day-next"]::view-transition-old(root) {
+  animation: vtSlideOutLeft 0.22s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-vt="day-next"]::view-transition-new(root) {
+  animation: vtSlideInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-vt="day-prev"]::view-transition-old(root) {
+  animation: vtSlideOutRight 0.22s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-vt="day-prev"]::view-transition-new(root) {
+  animation: vtSlideInLeft 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes vtFadeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.992); }
+}
+
+@keyframes vtFadeIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes vtSlideOutLeft {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-18px); }
+}
+
+@keyframes vtSlideInRight {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes vtSlideOutRight {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(18px); }
+}
+
+@keyframes vtSlideInLeft {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Editorial City Architectural Watermark inside Active Day Hero Card */
+.city-hero-art {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  width: 230px;
+  height: 132px;
+  color: rgba(242, 218, 159, 0.14);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.city-hero-art svg {
+  width: 100%;
+  height: 100%;
+}
+
 @keyframes tabReveal {
-  from { opacity: 0; transform: translateY(14px) scale(0.988); }
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .tab-animate-in {
-  animation: tabReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabReveal 0.3s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 @keyframes daySlideNext {
@@ -1835,17 +1922,22 @@ body.is-dragging-spot #dragActiveBanner:not(.hidden) {
   border-color: #ffffff;
 }
 
-/* Bottom Sheet / Responsive Modal */
+/* Bottom Sheet / Responsive Modal (Apple iOS Spring Physics Open & Smooth Exit) */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(7, 12, 24, 0.68);
+  background: rgba(7, 12, 24, 0.66);
   z-index: 75;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding: calc(16px + var(--safe-top)) 0 0 0;
-  animation: fadeInBackdrop 0.2s ease;
+  animation: fadeInBackdrop 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.sheet-backdrop.sheet-closing {
+  pointer-events: none;
+  animation: fadeOutBackdrop 0.2s cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
 .sheet-panel {
@@ -1858,8 +1950,12 @@ body.is-dragging-spot #dragActiveBanner:not(.hidden) {
   display: flex;
   flex-direction: column;
   box-shadow: 0 -14px 48px rgba(7, 12, 24, 0.35);
-  animation: slideUpSheet 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: slideUpSheet 0.36s cubic-bezier(0.32, 0.72, 0, 1) both;
   padding-bottom: var(--safe-bottom);
+}
+
+.sheet-backdrop.sheet-closing .sheet-panel {
+  animation: slideDownSheet 0.2s cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
 .sheet-panel::before {
@@ -1906,9 +2002,26 @@ body.is-dragging-spot #dragActiveBanner:not(.hidden) {
   to { opacity: 1; }
 }
 
+@keyframes fadeOutBackdrop {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @keyframes slideUpSheet {
-  from { transform: translateY(48px) scale(0.98); opacity: 0.5; }
+  from { transform: translateY(36px) scale(0.985); opacity: 0.4; }
   to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes slideDownSheet {
+  from { transform: translateY(0) scale(1); opacity: 1; }
+  to { transform: translateY(28px) scale(0.985); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 /* Music Box Floating Panel */
