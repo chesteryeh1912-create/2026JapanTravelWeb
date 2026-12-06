@@ -252,6 +252,7 @@
         }
         if (!gpsState.celebratedSpotIds.has(bestSpot.id)) {
           gpsState.celebratedSpotIds.add(bestSpot.id);
+          window.playJpTravelNotifyChime?.('announcement');
           bridge.showToast(`🎯 已抵達「${bestSpot.title}」附近！可查看攻略或打卡`);
         }
       } else {

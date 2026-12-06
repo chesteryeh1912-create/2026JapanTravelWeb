@@ -501,6 +501,7 @@
   function showToast(message, isError = false, action = null) {
     const container = document.getElementById('toastContainer');
     if (!container) return;
+    playNotificationChime(isError ? 'alert' : 'default');
     const el = document.createElement('div');
     el.className = 'toast-item flex items-center justify-between gap-3';
     if (isError) el.style.borderLeftColor = '#ef4444';
@@ -873,6 +874,7 @@
     }
 
     const prevItemIds = new Set(appState.items.map((i) => i.id));
+    const prevAnnIds = new Set((appState.announcements || []).map((a) => a.id));
 
     appState.version = data.version || appState.version;
     appState.updatedAt = data.updatedAt || new Date().toISOString();
@@ -893,10 +895,19 @@
     syncBookInputsFromState();
     renderAll();
 
+    if (prevAnnIds.size > 0 && Array.isArray(appState.announcements)) {
+      const newAnns = appState.announcements.filter((a) => !prevAnnIds.has(a.id));
+      if (newAnns.length > 0) {
+        playNotificationChime('announcement');
+        showToast(`新行程公告：${newAnns[0].title || newAnns[0].message}`);
+      }
+    }
+
     if (!silent && prevItemIds.size > 0) {
       const newlyArrived = appState.items.filter((i) => !prevItemIds.has(i.id));
       if (newlyArrived.length > 0) {
-        showToast(`✈️ 同步收到 ${newlyArrived.length} 張新小卡：${newlyArrived[0].title}`);
+        playNotificationChime('announcement');
+        showToast(`同步收到 ${newlyArrived.length} 張新小卡：${newlyArrived[0].title}`);
       }
     }
   }
@@ -4142,6 +4153,13 @@
           if (event.data?.type === 'OPEN_TAB' && event.data.tab) {
             switchTab(event.data.tab);
             fetchState({ silent: false });
+          } else if (event.data?.type === 'PUSH_RECEIVED') {
+            playNotificationChime('announcement');
+            const p = event.data.payload || {};
+            if (p.title) {
+              showToast(`${p.title}${p.body ? ` · ${p.body}` : ''}`);
+            }
+            fetchState({ silent: true });
           }
         });
       }
@@ -6621,12 +6639,14 @@
   }
 
   // =========================================================================
-  // Japanese International Airport 3-Tone Boarding Chime (Web Audio API)
-  // Warm ceremonial F5 → A5 → C6 terminal bell chime with subtle hall echo
+  // Proactive Audio Engine: Airport 3-Tone Boarding Chime + Crisp Notification Chime
+  // Dual-engine (Web Audio API + In-Memory PCM WAV fallback) for instant autoplay without any button!
   // =========================================================================
   const BOARDING_CHIME_KEY = 'jptravel_boarding_chime';
   let boardingAudioCtx = null;
+  let boardingWavUrl = null;
   let lastChimePlayedAt = 0;
+  let lastNotifySoundAt = 0;
   let pendingChimeUnlockCleanup = null;
 
   function isBoardingChimeEnabled() {
@@ -6636,7 +6656,7 @@
   function updateBoardingChimeMenuUI() {
     const label = document.getElementById('boardingChimeLabel');
     if (label) {
-      label.textContent = isBoardingChimeEnabled() ? '登機廣播音效：開' : '登機廣播音效：關';
+      label.textContent = isBoardingChimeEnabled() ? '登機與通知音效：開' : '登機與通知音效：關';
     }
   }
 
@@ -6645,8 +6665,6 @@
       pendingChimeUnlockCleanup();
       pendingChimeUnlockCleanup = null;
     }
-    const btn = document.getElementById('btnIntroEnableSound');
-    if (btn) btn.classList.add('hidden');
   }
 
   function getOrCreateBoardingAudioCtx() {
@@ -6658,12 +6676,70 @@
     return boardingAudioCtx;
   }
 
-  function synthesizeThreeToneAirportChime(ctx) {
-    const now = ctx.currentTime + 0.03;
+  // Build an in-memory 16-bit PCM WAV Blob URL of the exact F5 → A5 → C6 airport boarding chime
+  // Used as HTML5 <audio> autoplay fallback whenever browser suspends Web Audio API on cold entry
+  function getBoardingChimeWavUrl() {
+    if (boardingWavUrl) return boardingWavUrl;
+    try {
+      const sampleRate = 22050;
+      const durationSec = 2.65;
+      const totalSamples = Math.floor(sampleRate * durationSec);
+      const buffer = new ArrayBuffer(44 + totalSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + totalSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, totalSamples * 2, true);
 
-    // Master bus: warm airport terminal PA ceiling speaker shaping
+      const notes = [
+        { freq: 698.46, start: 0.02, decay: 1.35, gain: 0.34 },
+        { freq: 880.00, start: 0.36, decay: 1.40, gain: 0.36 },
+        { freq: 1046.50, start: 0.70, decay: 1.90, gain: 0.42 }
+      ];
+      const echoLag = Math.floor(sampleRate * 0.165);
+      const raw = new Float32Array(totalSamples);
+      for (let i = 0; i < totalSamples; i++) {
+        const t = i / sampleRate;
+        let sample = 0;
+        for (const n of notes) {
+          const dt = t - n.start;
+          if (dt < 0) continue;
+          const attack = Math.min(1, dt / 0.008);
+          const env = Math.exp(-dt * (3.6 / n.decay));
+          const env2 = Math.exp(-dt * (7.2 / n.decay));
+          const fundamental = Math.sin(2 * Math.PI * n.freq * dt) * 0.74 + Math.sin(2 * Math.PI * (n.freq + 0.65) * dt) * 0.18;
+          const harmonic2 = Math.sin(2 * Math.PI * n.freq * 2 * dt) * 0.18 * env2;
+          sample += (fundamental * env + harmonic2) * attack * n.gain;
+        }
+        raw[i] = sample;
+      }
+      for (let i = 0; i < totalSamples; i++) {
+        const wet = i >= echoLag ? raw[i - echoLag] * 0.24 : 0;
+        const clamped = Math.max(-0.95, Math.min(0.95, raw[i] + wet));
+        view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+      }
+      boardingWavUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      return boardingWavUrl;
+    } catch {
+      return null;
+    }
+  }
+
+  function synthesizeThreeToneAirportChime(ctx) {
+    const now = ctx.currentTime + 0.02;
+
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.32, now);
+    masterGain.gain.setValueAtTime(0.34, now);
 
     const hpFilter = ctx.createBiquadFilter();
     hpFilter.type = 'highpass';
@@ -6674,7 +6750,6 @@
     lpFilter.frequency.setValueAtTime(4300, now);
     lpFilter.Q.setValueAtTime(0.7, now);
 
-    // Subtle dual-tap international departure lounge reverb/echo
     const delay1 = ctx.createDelay(1.0);
     delay1.delayTime.setValueAtTime(0.165, now);
     const delay1Gain = ctx.createGain();
@@ -6693,7 +6768,6 @@
     hpFilter.connect(lpFilter);
     lpFilter.connect(ctx.destination);
 
-    // Wet PA hall tail
     lpFilter.connect(delay1);
     delay1.connect(echoTone);
     echoTone.connect(delay1Gain);
@@ -6703,18 +6777,16 @@
     delay2.connect(delay2Gain);
     delay2Gain.connect(ctx.destination);
 
-    // Classic ceremonial ascending 3-note airport chime: F5 → A5 → C6
     const notes = [
-      { freq: 698.46, offset: 0.00, decay: 1.50, peak: 0.78 }, // F5
-      { freq: 880.00, offset: 0.34, decay: 1.55, peak: 0.84 }, // A5
-      { freq: 1046.50, offset: 0.68, decay: 2.35, peak: 0.94 } // C6 (blooms & lingers)
+      { freq: 698.46, offset: 0.00, decay: 1.50, peak: 0.78 },
+      { freq: 880.00, offset: 0.34, decay: 1.55, peak: 0.84 },
+      { freq: 1046.50, offset: 0.68, decay: 2.35, peak: 0.94 }
     ];
 
     notes.forEach(({ freq, offset, decay, peak }) => {
       const start = now + offset;
       const stopAt = start + decay + 0.12;
 
-      // 1. Warm Fundamental Bell Tone (Sine)
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'sine';
@@ -6727,7 +6799,6 @@
       osc1.start(start);
       osc1.stop(stopAt);
 
-      // 2. Micro-detuned Shimmer Partial (gives lush acoustic vibraphone warmth)
       const oscShimmer = ctx.createOscillator();
       const gainShimmer = ctx.createGain();
       oscShimmer.type = 'sine';
@@ -6740,7 +6811,6 @@
       oscShimmer.start(start);
       oscShimmer.stop(stopAt);
 
-      // 3. Soft 2nd Harmonic (Octave clarity)
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
@@ -6753,7 +6823,6 @@
       osc2.start(start);
       osc2.stop(start + Math.min(decay * 0.55, 1.05));
 
-      // 4. Crisp Chime Mallet Strike Transient (3rd harmonic shimmer)
       const osc3 = ctx.createOscillator();
       const gain3 = ctx.createGain();
       osc3.type = 'triangle';
@@ -6768,38 +6837,119 @@
     });
   }
 
-  function armOneShotBoardingChimeUnlock() {
-    if (pendingChimeUnlockCleanup || !isBoardingChimeEnabled()) return;
+  // Crisp, refined notification sound for in-app Toast, new announcements, GPS arrival & foreground Web Push
+  function playNotificationChime(variant = 'default') {
+    if (!isBoardingChimeEnabled()) return;
+    const nowMs = Date.now();
+    // Never overlap notification beep on top of an active 3-tone airport boarding chime
+    if (nowMs - lastChimePlayedAt < 2200) return;
+    if (nowMs - lastNotifySoundAt < 650) return;
 
-    const btn = document.getElementById('btnIntroEnableSound');
-    const splash = document.getElementById('japanIntroSplash');
-    if (btn && splash && !splash.classList.contains('intro-hidden')) {
-      btn.classList.remove('hidden');
-    }
+    try {
+      const ctx = getOrCreateBoardingAudioCtx();
+      if (!ctx) return;
+      const fire = () => {
+        if (ctx.state !== 'running') return;
+        lastNotifySoundAt = Date.now();
+        const t0 = ctx.currentTime + 0.01;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(variant === 'announcement' ? 0.26 : 0.18, t0);
+        master.connect(ctx.destination);
 
-    const onFirstGesture = (e) => {
-      // Do not chime if user is specifically tapping the mute toggle
-      if (e.target && e.target.closest && e.target.closest('#btnToggleBoardingChime')) {
-        return;
+        const seq =
+          variant === 'alert'
+            ? [
+                { f: 523.25, o: 0.00, d: 0.26 },
+                { f: 392.00, o: 0.11, d: 0.38 }
+              ]
+            : variant === 'announcement'
+              ? [
+                  { f: 783.99, o: 0.00, d: 0.34 },
+                  { f: 987.77, o: 0.11, d: 0.36 },
+                  { f: 1174.66, o: 0.22, d: 0.62 }
+                ]
+              : [
+                  { f: 880.00, o: 0.00, d: 0.24 },
+                  { f: 1318.51, o: 0.09, d: 0.42 }
+                ];
+
+        seq.forEach(({ f, o, d }) => {
+          const st = t0 + o;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, st);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(0.68, st + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0008, st + d);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(st);
+          osc.stop(st + d + 0.04);
+
+          const ov = ctx.createOscillator();
+          const og = ctx.createGain();
+          ov.type = 'sine';
+          ov.frequency.setValueAtTime(f * 2, st);
+          og.gain.setValueAtTime(0.0001, st);
+          og.gain.linearRampToValueAtTime(0.14, st + 0.005);
+          og.gain.exponentialRampToValueAtTime(0.0005, st + d * 0.55);
+          ov.connect(og);
+          og.connect(master);
+          ov.start(st);
+          ov.stop(st + d * 0.6);
+        });
+      };
+
+      if (ctx.state === 'running') {
+        fire();
+      } else {
+        ctx.resume().then(fire).catch(() => {});
       }
+    } catch {}
+  }
+  window.playJpTravelNotifyChime = playNotificationChime;
+
+  function armSilentAudioUnlockFallback() {
+    if (pendingChimeUnlockCleanup || !isBoardingChimeEnabled()) return;
+    const onFirstGesture = (e) => {
+      if (e.target && e.target.closest && e.target.closest('#btnToggleBoardingChime')) return;
       if (!isBoardingChimeEnabled()) {
         clearPendingChimeUnlock();
         return;
       }
-      // If user tapped the splash sound pill (or anywhere on splash except Skip), ensure at least 2.15s remains without cutting flight short
-      const splashEl = document.getElementById('japanIntroSplash');
-      const tappedSkip = Boolean(e.target && e.target.closest && e.target.closest('#btnSkipIntro'));
-      if (splashEl && !splashEl.classList.contains('intro-hidden') && !tappedSkip) {
-        ensureIntroStaysAtLeast(2150);
-      }
       playAirportBoardingChime({ force: false, armUnlockIfBlocked: false });
     };
-
     const events = ['pointerdown', 'touchend', 'click', 'keydown'];
     events.forEach((evt) => window.addEventListener(evt, onFirstGesture, { capture: true }));
     pendingChimeUnlockCleanup = () => {
       events.forEach((evt) => window.removeEventListener(evt, onFirstGesture, { capture: true }));
     };
+  }
+
+  function tryPlayWavAutoplayFallback(armUnlockIfBlocked) {
+    const wavUrl = getBoardingChimeWavUrl();
+    if (!wavUrl) {
+      if (armUnlockIfBlocked) armSilentAudioUnlockFallback();
+      return;
+    }
+    try {
+      const audioEl = new Audio(wavUrl);
+      audioEl.volume = 0.72;
+      const playPromise = audioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            clearPendingChimeUnlock();
+            lastChimePlayedAt = Date.now();
+          })
+          .catch(() => {
+            if (armUnlockIfBlocked) armSilentAudioUnlockFallback();
+          });
+      }
+    } catch {
+      if (armUnlockIfBlocked) armSilentAudioUnlockFallback();
+    }
   }
 
   function playAirportBoardingChime({ force = false, armUnlockIfBlocked = true } = {}) {
@@ -6809,11 +6959,14 @@
 
     try {
       const ctx = getOrCreateBoardingAudioCtx();
-      if (!ctx) return;
+      if (!ctx) {
+        tryPlayWavAutoplayFallback(armUnlockIfBlocked);
+        return;
+      }
 
       const triggerSynth = () => {
         if (ctx.state !== 'running') {
-          if (armUnlockIfBlocked) armOneShotBoardingChimeUnlock();
+          tryPlayWavAutoplayFallback(armUnlockIfBlocked);
           return;
         }
         clearPendingChimeUnlock();
@@ -6834,30 +6987,38 @@
             })
             .catch(() => {
               settled = true;
-              if (armUnlockIfBlocked) armOneShotBoardingChimeUnlock();
+              tryPlayWavAutoplayFallback(armUnlockIfBlocked);
             });
-          // On iOS Safari/PWA, ctx.resume() outside a user gesture often stays pending silently
           setTimeout(() => {
-            if (!settled && ctx.state !== 'running' && armUnlockIfBlocked) {
-              armOneShotBoardingChimeUnlock();
+            if (!settled && ctx.state !== 'running') {
+              tryPlayWavAutoplayFallback(armUnlockIfBlocked);
             }
-          }, 180);
-        } else if (armUnlockIfBlocked) {
-          armOneShotBoardingChimeUnlock();
+          }, 120);
+        } else {
+          tryPlayWavAutoplayFallback(armUnlockIfBlocked);
         }
       }
     } catch {
-      // Never block splash or UI if Web Audio is unavailable
+      tryPlayWavAutoplayFallback(armUnlockIfBlocked);
     }
   }
 
   // =========================================================================
-  // Cinematic Opening Splash: Monoline Airplane Draw → Takeoff → 6-City Japan Loop → Tokyo Finale
+  // Cinematic Opening Splash: Monoline Airplane Takeoff → 6 Live-Drawn Local Japanese Landmarks
   // =========================================================================
   let introExitTimer = null;
   let introExitAt = 0;
   let introHideTimer = null;
   let introFlightRaf = null;
+
+  const INTRO_PANORAMA_SCENES = [
+    { id: 'introScene-karuizawa', label: '01 · 輕井澤 KARUIZAWA', triggerCamX: 160 },
+    { id: 'introScene-yuzawa', label: '02 · 越後湯澤 YUZAWA', triggerCamX: 540 },
+    { id: 'introScene-sapporo', label: '03 · 札幌 SAPPORO', triggerCamX: 920 },
+    { id: 'introScene-hakodate', label: '04 · 函館 HAKODATE', triggerCamX: 1300 },
+    { id: 'introScene-aomori', label: '05 · 青森 AOMORI', triggerCamX: 1680 },
+    { id: 'introScene-tokyo', label: '06 · 東京 TOKYO · ARRIVED', triggerCamX: 2050, isFinal: true }
+  ];
 
   function scheduleIntroExit(delayMs) {
     clearTimeout(introExitTimer);
@@ -6867,22 +7028,6 @@
     }, delayMs);
   }
 
-  function ensureIntroStaysAtLeast(minRemainMs) {
-    const remaining = introExitAt - Date.now();
-    if (remaining < minRemainMs) {
-      scheduleIntroExit(minRemainMs);
-    }
-  }
-
-  const INTRO_FLIGHT_STOPS = [
-    { id: 'introStop-karuizawa', label: '01 · 輕井澤 KARUIZAWA', x: 132, y: 324 },
-    { id: 'introStop-yuzawa', label: '02 · 越後湯澤 YUZAWA', x: 166, y: 244 },
-    { id: 'introStop-sapporo', label: '03 · 札幌 SAPPORO', x: 262, y: 72 },
-    { id: 'introStop-hakodate', label: '04 · 函館 HAKODATE', x: 322, y: 146 },
-    { id: 'introStop-aomori', label: '05 · 青森 AOMORI', x: 306, y: 224 },
-    { id: 'introStop-tokyo', label: '06 · 東京 TOKYO · ARRIVED', x: 242, y: 356, isFinal: true }
-  ];
-
   function stopIntroFlightRaf() {
     if (introFlightRaf) {
       cancelAnimationFrame(introFlightRaf);
@@ -6890,28 +7035,34 @@
     }
   }
 
-  function computeStopDistancesAlongPath(pathEl, totalLen) {
-    const samples = 180;
-    const pts = [];
-    for (let i = 0; i <= samples; i++) {
-      const l = (totalLen * i) / samples;
-      const p = pathEl.getPointAtLength(l);
-      pts.push({ l, x: p.x, y: p.y });
-    }
-    return INTRO_FLIGHT_STOPS.map((stop) => {
-      let bestL = totalLen;
-      let bestDistSq = Infinity;
-      for (const p of pts) {
-        const dx = p.x - stop.x;
-        const dy = p.y - stop.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < bestDistSq) {
-          bestDistSq = d2;
-          bestL = p.l;
-        }
-      }
-      return { ...stop, triggerLen: Math.max(0, bestL - 6) };
+  function prepareIntroSceneStrokes(resetHidden = true) {
+    INTRO_PANORAMA_SCENES.forEach((sc) => {
+      const group = document.getElementById(sc.id);
+      if (!group) return;
+      group.classList.remove('is-active');
+      group.querySelectorAll('.scene-line').forEach((el) => {
+        let len = 360;
+        try {
+          if (typeof el.getTotalLength === 'function') {
+            len = Math.ceil(el.getTotalLength()) + 4;
+          }
+        } catch {}
+        el.style.transition = 'none';
+        el.style.strokeDasharray = `${len}`;
+        el.style.strokeDashoffset = resetHidden ? `${len}` : '0';
+      });
     });
+  }
+
+  function activateIntroScene(sceneId) {
+    const group = document.getElementById(sceneId);
+    if (!group || group.classList.contains('is-active')) return;
+    group.querySelectorAll('.scene-line').forEach((el, idx) => {
+      const delay = Math.min(idx * 45, 220);
+      el.style.transition = `stroke-dashoffset 0.86s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 0.42s ease ${delay}ms`;
+      el.style.strokeDashoffset = '0';
+    });
+    group.classList.add('is-active');
   }
 
   function dismissJapanIntroSplash() {
@@ -6934,114 +7085,145 @@
     clearTimeout(introExitTimer);
     clearTimeout(introHideTimer);
 
-    const routePath = document.getElementById('introFlightRoutePath');
+    const panoTrack = document.getElementById('introPanoramaTrack');
     const planeGroup = document.getElementById('introPlaneGroup');
+    const contrailPath = document.getElementById('introContrailPath');
     const statusEl = document.getElementById('introLiveLegStatus');
     const tokyoAura = document.getElementById('introTokyoAura');
 
-    // Reset all city waypoints & aura cleanly before playing
-    INTRO_FLIGHT_STOPS.forEach((s) => {
-      document.getElementById(s.id)?.classList.remove('is-lit');
-    });
     tokyoAura?.classList.remove('is-lit');
-    if (statusEl) statusEl.textContent = 'BOARDING · 繪製班機準備起飛';
+    contrailPath?.classList.remove('is-visible');
+    if (statusEl) statusEl.textContent = 'BOARDING · 班機起飛準備';
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    prepareIntroSceneStrokes(!reducedMotion);
 
     splash.classList.remove('intro-hidden', 'intro-exiting', 'is-playing');
     void splash.offsetWidth;
     splash.classList.add('is-playing');
 
-    // Ring the ceremonial 3-tone airport boarding chime on site entry & replay
+    // Proactively ring the ceremonial 3-tone airport boarding chime immediately on entry
     playAirportBoardingChime({ force: false, armUnlockIfBlocked: !isReplay });
 
-    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion || !routePath || !planeGroup) {
-      if (routePath) {
-        const len = routePath.getTotalLength();
-        routePath.style.strokeDasharray = `${len}`;
-        routePath.style.strokeDashoffset = '0';
-        const endPt = routePath.getPointAtLength(len);
-        const prevPt = routePath.getPointAtLength(Math.max(0, len - 3));
-        const endAngle = (Math.atan2(endPt.y - prevPt.y, endPt.x - prevPt.x) * 180) / Math.PI;
-        planeGroup.setAttribute('transform', `translate(${endPt.x.toFixed(1)}, ${endPt.y.toFixed(1)}) rotate(${endAngle.toFixed(1)}) scale(0.95)`);
-      }
-      INTRO_FLIGHT_STOPS.forEach((s) => document.getElementById(s.id)?.classList.add('is-lit'));
+    if (reducedMotion || !panoTrack || !planeGroup) {
+      if (panoTrack) panoTrack.setAttribute('transform', 'translate(-2270, 0)');
+      INTRO_PANORAMA_SCENES.forEach((sc) => activateIntroScene(sc.id));
+      planeGroup?.setAttribute('transform', 'translate(290, 62) rotate(-12) scale(0.95)');
       tokyoAura?.classList.add('is-lit');
       if (statusEl) statusEl.textContent = '06 · 東京 TOKYO · ARRIVED';
-      scheduleIntroExit(1450);
+      scheduleIntroExit(1500);
       return;
     }
 
-    const totalLen = routePath.getTotalLength();
-    routePath.style.strokeDasharray = `${totalLen}`;
-    routePath.style.strokeDashoffset = `${totalLen}`;
+    panoTrack.setAttribute('transform', 'translate(0, 0)');
+    planeGroup.setAttribute('transform', 'translate(115, 248) rotate(0) scale(1)');
 
-    // Position airplane at runway takeoff start while monoline draws it (Phase 1: 0–860ms)
-    const startPt = routePath.getPointAtLength(0);
-    const startNext = routePath.getPointAtLength(4);
-    const startAngle = (Math.atan2(startNext.y - startPt.y, startNext.x - startPt.x) * 180) / Math.PI;
-    planeGroup.setAttribute('transform', `translate(${startPt.x.toFixed(1)}, ${startPt.y.toFixed(1)}) rotate(${startAngle.toFixed(1)}) scale(1)`);
+    const DRAW_MS = 780;     // Phase 1: Monoline airplane draws on runway
+    const TAKEOFF_MS = 620;  // Phase 2: Acceleration, nose-up lift off runway into sky
+    const CRUISE_MS = 3550;  // Phase 3: Scenic panoramic flyover across all 6 live-drawn Japanese landmarks
+    const FINALE_MS = 820;   // Phase 4: Tokyo Tower illumination glow & gentle flyby exit
+    const MAX_CAM_X = 2270;  // Centers Tokyo Tower (x=2480) directly at viewport midpoint (x=210)
 
-    const stopTargets = computeStopDistancesAlongPath(routePath, totalLen);
-    const litSet = new Set();
-
-    const DRAW_DELAY_MS = 860;    // Phase 1: Monoline airplane stroke draws on runway
-    const FLIGHT_DUR_MS = 3050;   // Phase 2: Takeoff & cruise Karuizawa → Yuzawa → Sapporo → Hakodate → Aomori → Tokyo
-    const HOLD_FINALE_MS = 920;   // Phase 3: Tokyo beacon bloom before smooth entry
+    const activatedScenes = new Set();
     const startTime = performance.now();
 
-    // C1-smooth blended takeoff roll → high-altitude cruise → soft Tokyo touchdown
-    const easeFlight = (t) => {
-      if (t <= 0) return 0;
-      if (t >= 1) return 1;
-      const quad = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      return 0.62 * quad + 0.38 * t;
-    };
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 
     const tick = (now) => {
       const elapsed = now - startTime;
-      if (elapsed < DRAW_DELAY_MS) {
+
+      // Phase 1: Airplane draws itself cleanly on tarmac
+      if (elapsed < DRAW_MS) {
         introFlightRaf = requestAnimationFrame(tick);
         return;
       }
 
-      const rawT = Math.min(1, (elapsed - DRAW_DELAY_MS) / FLIGHT_DUR_MS);
-      if (rawT > 0 && rawT < 0.06 && statusEl && litSet.size === 0) {
-        statusEl.textContent = 'TAKEOFF · 起飛前往北國';
-      }
+      // Phase 2: Runway acceleration & graceful climb into sky
+      if (elapsed < DRAW_MS + TAKEOFF_MS) {
+        const t = Math.min(1, (elapsed - DRAW_MS) / TAKEOFF_MS);
+        const climb = easeInOutSine(t);
+        const px = 115 + climb * 95;
+        const py = 248 - Math.pow(t, 1.55) * 176;
+        const pitch = -Math.sin(t * Math.PI) * 24 - (1 - t) * 2;
+        const camX = easeOutCubic(t) * 210;
 
-      const eased = easeFlight(rawT);
-      const curLen = totalLen * eased;
+        panoTrack.setAttribute('transform', `translate(${(-camX).toFixed(1)}, 0)`);
+        planeGroup.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${pitch.toFixed(1)}) scale(${(1 + t * 0.06).toFixed(3)})`);
 
-      // Sync glowing golden flight trail directly behind plane
-      routePath.style.strokeDashoffset = `${Math.max(0, totalLen - curLen).toFixed(1)}`;
+        if (contrailPath) {
+          contrailPath.classList.add('is-visible');
+          const cStartX = Math.max(8, 115 - camX * 0.7);
+          const ctrlX = (cStartX + px) * 0.56;
+          contrailPath.setAttribute('d', `M ${cStartX.toFixed(1)} 248 Q ${ctrlX.toFixed(1)} 246 ${(px - 18).toFixed(1)} ${(py + 3).toFixed(1)}`);
+        }
+        if (statusEl && t > 0.1) statusEl.textContent = 'TAKEOFF · 起飛前往輕井澤';
 
-      // Sync plane coordinates + tangent heading + gentle altitude scale
-      const pt = routePath.getPointAtLength(curLen);
-      const lookLen = Math.min(totalLen, curLen + 2.5);
-      const backLen = Math.max(0, curLen - 2.5);
-      const pA = routePath.getPointAtLength(backLen);
-      const pB = routePath.getPointAtLength(lookLen);
-      const deg = (Math.atan2(pB.y - pA.y, pB.x - pA.x) * 180) / Math.PI;
-      const altitudeScale = 0.96 + Math.sin(rawT * Math.PI) * 0.18;
-
-      planeGroup.setAttribute(
-        'transform',
-        `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${altitudeScale.toFixed(3)})`
-      );
-
-      // Light up each city waypoint the exact millisecond the airplane flies past it
-      for (const stop of stopTargets) {
-        if (!litSet.has(stop.id) && (curLen >= stop.triggerLen || rawT >= 0.995)) {
-          litSet.add(stop.id);
-          document.getElementById(stop.id)?.classList.add('is-lit');
-          if (statusEl) statusEl.textContent = stop.label;
-          if (stop.isFinal) {
-            tokyoAura?.classList.add('is-lit');
+        for (const sc of INTRO_PANORAMA_SCENES) {
+          if (!activatedScenes.has(sc.id) && camX >= sc.triggerCamX) {
+            activatedScenes.add(sc.id);
+            activateIntroScene(sc.id);
+            if (statusEl) statusEl.textContent = sc.label;
           }
         }
+
+        introFlightRaf = requestAnimationFrame(tick);
+        return;
       }
 
-      if (rawT < 1) {
+      // Phase 3: Panoramic 6-landmark flyover (輕井澤 → 越後湯澤 → 札幌 → 函館 → 青森 → 東京)
+      const cruiseElapsed = elapsed - DRAW_MS - TAKEOFF_MS;
+      if (cruiseElapsed <= CRUISE_MS) {
+        const t = Math.min(1, cruiseElapsed / CRUISE_MS);
+        // Smooth velocity curve: brisk continuous glide with silky deceleration as Tokyo enters center frame
+        const camCurve = 0.55 * easeInOutSine(t) + 0.45 * t;
+        const camX = 210 + camCurve * (MAX_CAM_X - 210);
+
+        const bob = Math.sin(t * Math.PI * 5) * 6.5;
+        const px = 210 + Math.sin(t * Math.PI * 2) * 8;
+        const py = 72 + bob;
+        const pitch = Math.cos(t * Math.PI * 5) * 4.5;
+
+        panoTrack.setAttribute('transform', `translate(${(-camX).toFixed(1)}, 0)`);
+        planeGroup.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${pitch.toFixed(1)}) scale(1.06)`);
+
+        if (contrailPath) {
+          const tailX = px - 19;
+          const tailY = py;
+          const midY = 72 + Math.sin((t - 0.08) * Math.PI * 5) * 6.5;
+          contrailPath.setAttribute('d', `M 20 ${(74 - bob * 0.4).toFixed(1)} Q ${(tailX * 0.55).toFixed(1)} ${midY.toFixed(1)} ${tailX.toFixed(1)} ${tailY.toFixed(1)}`);
+        }
+
+        for (const sc of INTRO_PANORAMA_SCENES) {
+          if (!activatedScenes.has(sc.id) && (camX >= sc.triggerCamX || t >= 0.96)) {
+            activatedScenes.add(sc.id);
+            activateIntroScene(sc.id);
+            if (statusEl) statusEl.textContent = sc.label;
+            if (sc.isFinal) {
+              tokyoAura?.classList.add('is-lit');
+            }
+          }
+        }
+
+        introFlightRaf = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Phase 4: Triumphant Tokyo Tower Flyby & Illumination Finale
+      const finElapsed = cruiseElapsed - CRUISE_MS;
+      const ft = Math.min(1, finElapsed / FINALE_MS);
+      const fe = easeOutCubic(ft);
+      const px = 210 + fe * 175;
+      const py = 72 - fe * 34;
+      const pitch = -fe * 16;
+
+      panoTrack.setAttribute('transform', `translate(${-MAX_CAM_X}, 0)`);
+      planeGroup.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${pitch.toFixed(1)}) scale(${(1.06 - fe * 0.16).toFixed(3)})`);
+      if (contrailPath) {
+        contrailPath.setAttribute('d', `M ${(60 + fe * 140).toFixed(1)} 74 Q ${(px * 0.65).toFixed(1)} ${(72 - fe * 10).toFixed(1)} ${(px - 18).toFixed(1)} ${(py + 2).toFixed(1)}`);
+      }
+
+      if (ft < 1) {
         introFlightRaf = requestAnimationFrame(tick);
       } else {
         introFlightRaf = null;
@@ -7049,7 +7231,7 @@
     };
 
     introFlightRaf = requestAnimationFrame(tick);
-    scheduleIntroExit(DRAW_DELAY_MS + FLIGHT_DUR_MS + HOLD_FINALE_MS);
+    scheduleIntroExit(DRAW_MS + TAKEOFF_MS + CRUISE_MS + FINALE_MS + 180);
   }
 
   function initHeaderMoreMenuAndIosSafeTop() {
@@ -7521,22 +7703,16 @@
     updateBoardingChimeMenuUI();
     playJapanIntroSplash({ isReplay: false });
     document.getElementById('btnSkipIntro')?.addEventListener('click', dismissJapanIntroSplash);
-    document.getElementById('btnIntroEnableSound')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      clearPendingChimeUnlock();
-      playAirportBoardingChime({ force: true, armUnlockIfBlocked: false });
-      ensureIntroStaysAtLeast(2150);
-    });
     document.getElementById('btnToggleBoardingChime')?.addEventListener('click', () => {
       const nextEnabled = !isBoardingChimeEnabled();
       localStorage.setItem(BOARDING_CHIME_KEY, nextEnabled ? 'on' : 'off');
       updateBoardingChimeMenuUI();
       if (nextEnabled) {
         playAirportBoardingChime({ force: true, armUnlockIfBlocked: false });
-        showToast('✈️ 已開啟機場登機廣播三音階音效');
+        showToast('已開啟機場登機三音階與通知提示音效');
       } else {
         clearPendingChimeUnlock();
-        showToast('🔇 已關閉開場登機廣播音效');
+        showToast('已關閉登機與通知音效');
       }
     });
     document.getElementById('btnReplayIntro')?.addEventListener('click', () => playJapanIntroSplash({ isReplay: true }));

@@ -26,16 +26,25 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      tag: payload.tag || 'reelstrip-update',
-      renotify: true,
-      data: {
-        url: payload.url || '/?tab=inbox'
-      }
-    })
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: payload.tag || 'reelstrip-update',
+        renotify: true,
+        silent: false,
+        vibrate: [120, 60, 120],
+        data: {
+          url: payload.url || '/?tab=inbox'
+        }
+      }),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        for (const client of clientList) {
+          client.postMessage({ type: 'PUSH_RECEIVED', payload });
+        }
+      })
+    ])
   );
 });
 
