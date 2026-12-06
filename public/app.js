@@ -6519,6 +6519,240 @@
   }
 
   // =========================================================================
+  // Japanese International Airport 3-Tone Boarding Chime (Web Audio API)
+  // Warm ceremonial F5 → A5 → C6 terminal bell chime with subtle hall echo
+  // =========================================================================
+  const BOARDING_CHIME_KEY = 'jptravel_boarding_chime';
+  let boardingAudioCtx = null;
+  let lastChimePlayedAt = 0;
+  let pendingChimeUnlockCleanup = null;
+
+  function isBoardingChimeEnabled() {
+    return localStorage.getItem(BOARDING_CHIME_KEY) !== 'off';
+  }
+
+  function updateBoardingChimeMenuUI() {
+    const label = document.getElementById('boardingChimeLabel');
+    if (label) {
+      label.textContent = isBoardingChimeEnabled() ? '登機廣播音效：開' : '登機廣播音效：關';
+    }
+  }
+
+  function clearPendingChimeUnlock() {
+    if (typeof pendingChimeUnlockCleanup === 'function') {
+      pendingChimeUnlockCleanup();
+      pendingChimeUnlockCleanup = null;
+    }
+    const btn = document.getElementById('btnIntroEnableSound');
+    if (btn) btn.classList.add('hidden');
+  }
+
+  function getOrCreateBoardingAudioCtx() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!boardingAudioCtx || boardingAudioCtx.state === 'closed') {
+      boardingAudioCtx = new AudioCtx();
+    }
+    return boardingAudioCtx;
+  }
+
+  function synthesizeThreeToneAirportChime(ctx) {
+    const now = ctx.currentTime + 0.03;
+
+    // Master bus: warm airport terminal PA ceiling speaker shaping
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.32, now);
+
+    const hpFilter = ctx.createBiquadFilter();
+    hpFilter.type = 'highpass';
+    hpFilter.frequency.setValueAtTime(190, now);
+
+    const lpFilter = ctx.createBiquadFilter();
+    lpFilter.type = 'lowpass';
+    lpFilter.frequency.setValueAtTime(4300, now);
+    lpFilter.Q.setValueAtTime(0.7, now);
+
+    // Subtle dual-tap international departure lounge reverb/echo
+    const delay1 = ctx.createDelay(1.0);
+    delay1.delayTime.setValueAtTime(0.165, now);
+    const delay1Gain = ctx.createGain();
+    delay1Gain.gain.setValueAtTime(0.22, now);
+
+    const delay2 = ctx.createDelay(1.0);
+    delay2.delayTime.setValueAtTime(0.34, now);
+    const delay2Gain = ctx.createGain();
+    delay2Gain.gain.setValueAtTime(0.11, now);
+
+    const echoTone = ctx.createBiquadFilter();
+    echoTone.type = 'lowpass';
+    echoTone.frequency.setValueAtTime(2200, now);
+
+    masterGain.connect(hpFilter);
+    hpFilter.connect(lpFilter);
+    lpFilter.connect(ctx.destination);
+
+    // Wet PA hall tail
+    lpFilter.connect(delay1);
+    delay1.connect(echoTone);
+    echoTone.connect(delay1Gain);
+    delay1Gain.connect(ctx.destination);
+
+    delay1.connect(delay2);
+    delay2.connect(delay2Gain);
+    delay2Gain.connect(ctx.destination);
+
+    // Classic ceremonial ascending 3-note airport chime: F5 → A5 → C6
+    const notes = [
+      { freq: 698.46, offset: 0.00, decay: 1.50, peak: 0.78 }, // F5
+      { freq: 880.00, offset: 0.34, decay: 1.55, peak: 0.84 }, // A5
+      { freq: 1046.50, offset: 0.68, decay: 2.35, peak: 0.94 } // C6 (blooms & lingers)
+    ];
+
+    notes.forEach(({ freq, offset, decay, peak }) => {
+      const start = now + offset;
+      const stopAt = start + decay + 0.12;
+
+      // 1. Warm Fundamental Bell Tone (Sine)
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, start);
+      gain1.gain.setValueAtTime(0.0001, start);
+      gain1.gain.linearRampToValueAtTime(peak * 0.72, start + 0.008);
+      gain1.gain.exponentialRampToValueAtTime(0.0008, start + decay);
+      osc1.connect(gain1);
+      gain1.connect(masterGain);
+      osc1.start(start);
+      osc1.stop(stopAt);
+
+      // 2. Micro-detuned Shimmer Partial (gives lush acoustic vibraphone warmth)
+      const oscShimmer = ctx.createOscillator();
+      const gainShimmer = ctx.createGain();
+      oscShimmer.type = 'sine';
+      oscShimmer.frequency.setValueAtTime(freq + 0.65, start);
+      gainShimmer.gain.setValueAtTime(0.0001, start);
+      gainShimmer.gain.linearRampToValueAtTime(peak * 0.18, start + 0.015);
+      gainShimmer.gain.exponentialRampToValueAtTime(0.0006, start + decay * 0.9);
+      oscShimmer.connect(gainShimmer);
+      gainShimmer.connect(masterGain);
+      oscShimmer.start(start);
+      oscShimmer.stop(stopAt);
+
+      // 3. Soft 2nd Harmonic (Octave clarity)
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, start);
+      gain2.gain.setValueAtTime(0.0001, start);
+      gain2.gain.linearRampToValueAtTime(peak * 0.2, start + 0.006);
+      gain2.gain.exponentialRampToValueAtTime(0.0005, start + Math.min(decay * 0.48, 0.95));
+      osc2.connect(gain2);
+      gain2.connect(masterGain);
+      osc2.start(start);
+      osc2.stop(start + Math.min(decay * 0.55, 1.05));
+
+      // 4. Crisp Chime Mallet Strike Transient (3rd harmonic shimmer)
+      const osc3 = ctx.createOscillator();
+      const gain3 = ctx.createGain();
+      osc3.type = 'triangle';
+      osc3.frequency.setValueAtTime(freq * 3, start);
+      gain3.gain.setValueAtTime(0.0001, start);
+      gain3.gain.linearRampToValueAtTime(peak * 0.055, start + 0.003);
+      gain3.gain.exponentialRampToValueAtTime(0.0004, start + 0.22);
+      osc3.connect(gain3);
+      gain3.connect(masterGain);
+      osc3.start(start);
+      osc3.stop(start + 0.26);
+    });
+  }
+
+  function armOneShotBoardingChimeUnlock() {
+    if (pendingChimeUnlockCleanup || !isBoardingChimeEnabled()) return;
+
+    const btn = document.getElementById('btnIntroEnableSound');
+    const splash = document.getElementById('japanIntroSplash');
+    if (btn && splash && !splash.classList.contains('intro-hidden')) {
+      btn.classList.remove('hidden');
+    }
+
+    const onFirstGesture = (e) => {
+      // Do not chime if user is specifically tapping the mute toggle
+      if (e.target && e.target.closest && e.target.closest('#btnToggleBoardingChime')) {
+        return;
+      }
+      if (!isBoardingChimeEnabled()) {
+        clearPendingChimeUnlock();
+        return;
+      }
+      // If user tapped the splash sound pill (or anywhere on splash except Skip), extend splash slightly so full chime rings out
+      const splashEl = document.getElementById('japanIntroSplash');
+      const tappedSkip = Boolean(e.target && e.target.closest && e.target.closest('#btnSkipIntro'));
+      if (splashEl && !splashEl.classList.contains('intro-hidden') && !tappedSkip) {
+        clearTimeout(introExitTimer);
+        introExitTimer = setTimeout(() => {
+          dismissJapanIntroSplash();
+        }, 2150);
+      }
+      playAirportBoardingChime({ force: false, armUnlockIfBlocked: false });
+    };
+
+    const events = ['pointerdown', 'touchend', 'click', 'keydown'];
+    events.forEach((evt) => window.addEventListener(evt, onFirstGesture, { capture: true }));
+    pendingChimeUnlockCleanup = () => {
+      events.forEach((evt) => window.removeEventListener(evt, onFirstGesture, { capture: true }));
+    };
+  }
+
+  function playAirportBoardingChime({ force = false, armUnlockIfBlocked = true } = {}) {
+    if (!force && !isBoardingChimeEnabled()) return;
+    const nowMs = Date.now();
+    if (!force && nowMs - lastChimePlayedAt < 900) return;
+
+    try {
+      const ctx = getOrCreateBoardingAudioCtx();
+      if (!ctx) return;
+
+      const triggerSynth = () => {
+        if (ctx.state !== 'running') {
+          if (armUnlockIfBlocked) armOneShotBoardingChimeUnlock();
+          return;
+        }
+        clearPendingChimeUnlock();
+        lastChimePlayedAt = Date.now();
+        synthesizeThreeToneAirportChime(ctx);
+      };
+
+      if (ctx.state === 'running') {
+        triggerSynth();
+      } else {
+        const resumePromise = ctx.resume();
+        if (resumePromise && typeof resumePromise.then === 'function') {
+          let settled = false;
+          resumePromise
+            .then(() => {
+              settled = true;
+              triggerSynth();
+            })
+            .catch(() => {
+              settled = true;
+              if (armUnlockIfBlocked) armOneShotBoardingChimeUnlock();
+            });
+          // On iOS Safari/PWA, ctx.resume() outside a user gesture often stays pending silently
+          setTimeout(() => {
+            if (!settled && ctx.state !== 'running' && armUnlockIfBlocked) {
+              armOneShotBoardingChimeUnlock();
+            }
+          }, 180);
+        } else if (armUnlockIfBlocked) {
+          armOneShotBoardingChimeUnlock();
+        }
+      }
+    } catch {
+      // Never block splash or UI if Web Audio is unavailable
+    }
+  }
+
+  // =========================================================================
   // Cinematic Opening Splash: "Travel Japan" Line Bounce → Tokyo Tower Illumination
   // =========================================================================
   let introExitTimer = null;
@@ -6536,7 +6770,7 @@
     }, 660);
   }
 
-  function playJapanIntroSplash() {
+  function playJapanIntroSplash({ isReplay = false } = {}) {
     const splash = document.getElementById('japanIntroSplash');
     if (!splash) return;
     clearTimeout(introExitTimer);
@@ -6545,8 +6779,11 @@
     void splash.offsetWidth;
     splash.classList.add('is-playing');
 
+    // Ring the ceremonial 3-tone airport boarding chime on site entry & replay
+    playAirportBoardingChime({ force: false, armUnlockIfBlocked: !isReplay });
+
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const totalMs = reducedMotion ? 1100 : 3500;
+    const totalMs = reducedMotion ? 1300 : 3500;
     introExitTimer = setTimeout(() => {
       dismissJapanIntroSplash();
     }, totalMs);
@@ -7023,11 +7260,34 @@
   async function init() {
     initHeaderMoreMenuAndIosSafeTop();
     initTripOptimizerEvents();
-    playJapanIntroSplash();
+    updateBoardingChimeMenuUI();
+    playJapanIntroSplash({ isReplay: false });
     document.getElementById('btnSkipIntro')?.addEventListener('click', dismissJapanIntroSplash);
-    document.getElementById('btnReplayIntro')?.addEventListener('click', playJapanIntroSplash);
-    document.getElementById('btnReplayIntroAuth')?.addEventListener('click', playJapanIntroSplash);
-    document.getElementById('btnReplayIntroFooter')?.addEventListener('click', playJapanIntroSplash);
+    document.getElementById('btnIntroEnableSound')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearPendingChimeUnlock();
+      playAirportBoardingChime({ force: true, armUnlockIfBlocked: false });
+      // Give the user enough time to hear the full 3-tone boarding chime before splash fades
+      clearTimeout(introExitTimer);
+      introExitTimer = setTimeout(() => {
+        dismissJapanIntroSplash();
+      }, 2150);
+    });
+    document.getElementById('btnToggleBoardingChime')?.addEventListener('click', () => {
+      const nextEnabled = !isBoardingChimeEnabled();
+      localStorage.setItem(BOARDING_CHIME_KEY, nextEnabled ? 'on' : 'off');
+      updateBoardingChimeMenuUI();
+      if (nextEnabled) {
+        playAirportBoardingChime({ force: true, armUnlockIfBlocked: false });
+        showToast('✈️ 已開啟機場登機廣播三音階音效');
+      } else {
+        clearPendingChimeUnlock();
+        showToast('🔇 已關閉開場登機廣播音效');
+      }
+    });
+    document.getElementById('btnReplayIntro')?.addEventListener('click', () => playJapanIntroSplash({ isReplay: true }));
+    document.getElementById('btnReplayIntroAuth')?.addEventListener('click', () => playJapanIntroSplash({ isReplay: true }));
+    document.getElementById('btnReplayIntroFooter')?.addEventListener('click', () => playJapanIntroSplash({ isReplay: true }));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') dismissJapanIntroSplash();
     });

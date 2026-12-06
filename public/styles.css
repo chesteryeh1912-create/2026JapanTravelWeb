@@ -216,6 +216,43 @@ h1, h2, h3, h4 {
   transform: translateY(-1px);
 }
 
+.intro-sound-btn {
+  margin-top: 16px;
+  position: relative;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #f7e6bd;
+  background: rgba(14, 23, 42, 0.9);
+  border: 1px solid rgba(245, 226, 178, 0.42);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.16s ease, opacity 0.25s ease;
+  animation: introSoundPulse 2.2s ease-in-out infinite;
+}
+
+.intro-sound-btn:hover {
+  background: rgba(245, 226, 178, 0.16);
+  border-color: rgba(245, 226, 178, 0.72);
+  color: #ffffff;
+}
+
+.intro-sound-btn:active {
+  transform: scale(0.95);
+}
+
+@keyframes introSoundPulse {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 0 0 rgba(245, 226, 178, 0.24); }
+  50% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 0 7px rgba(245, 226, 178, 0); }
+}
+
 .intro-stage {
   position: relative;
   width: min(390px, 90vw);
