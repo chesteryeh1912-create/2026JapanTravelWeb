@@ -280,24 +280,15 @@ h1, h2, h3, h4 {
 }
 
 .japan-intro-splash.is-playing .plane-body {
-  animation: introStrokeDraw 0.78s cubic-bezier(0.32, 0.72, 0, 1) 0.05s forwards;
+  animation: introStrokeDraw 0.56s cubic-bezier(0.32, 0.72, 0, 1) 0.04s forwards;
 }
 
 .japan-intro-splash.is-playing .plane-detail {
-  animation: introStrokeDraw 0.38s ease-out 0.52s forwards;
+  animation: introStrokeDraw 0.28s ease-out 0.36s forwards;
 }
 
 .japan-intro-splash.is-playing .plane-tail-spark {
-  animation: introTailIgnite 0.34s ease-out 0.72s forwards;
-}
-
-.intro-contrail-path {
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
-
-.intro-contrail-path.is-visible {
-  opacity: 1;
+  animation: introTailIgnite 0.26s ease-out 0.52s forwards;
 }
 
 @keyframes introStrokeDraw {
@@ -309,10 +300,10 @@ h1, h2, h3, h4 {
   100% { opacity: 0.95; transform: scale(1); }
 }
 
-/* 6 Local Japanese Landmark Scenes: Live Monoline Stroke Draw on Flyover */
+/* 6 Local Japanese Landmark Scenes: Fast Crisp Monoline Draw Right As Each Enters View */
 .intro-scene .scene-line {
-  opacity: 0.14;
-  transition: stroke-dashoffset 0.88s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  opacity: 0.22;
+  transition: stroke-dashoffset 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
 }
 
 .intro-scene.is-active .scene-line {
@@ -321,7 +312,7 @@ h1, h2, h3, h4 {
 
 .intro-scene .scene-light {
   opacity: 0;
-  transition: opacity 0.55s ease 0.38s;
+  transition: opacity 0.38s ease 0.18s;
 }
 
 .intro-scene.is-active .scene-light {
@@ -330,27 +321,27 @@ h1, h2, h3, h4 {
 
 .intro-scene .scene-label-zh {
   font-family: 'Noto Sans TC', -apple-system, sans-serif;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 800;
   letter-spacing: 0.14em;
   fill: #fff7e2;
   opacity: 0;
-  transition: opacity 0.48s ease 0.16s;
+  transition: opacity 0.32s ease 0.08s;
 }
 
 .intro-scene .scene-label-zh-final {
-  font-size: 16px;
+  font-size: 16.5px;
   fill: #ffcf87;
 }
 
 .intro-scene .scene-label-en {
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans TC', sans-serif;
-  font-size: 8.8px;
+  font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  fill: rgba(242, 218, 159, 0.78);
+  letter-spacing: 0.12em;
+  fill: rgba(242, 218, 159, 0.85);
   opacity: 0;
-  transition: opacity 0.52s ease 0.24s;
+  transition: opacity 0.36s ease 0.12s;
 }
 
 .intro-scene.is-active .scene-label-zh {

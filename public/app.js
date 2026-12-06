@@ -7004,7 +7004,8 @@
   }
 
   // =========================================================================
-  // Cinematic Opening Splash: Monoline Airplane Takeoff → 6 Live-Drawn Local Japanese Landmarks
+  // Cinematic Opening Splash: Seamless Single-World Monoline Airplane Takeoff → 6 Local Japanese Landmarks
+  // Uses Beat-Cadence Camera Easing: brisk between cities, gentle scenic pause over each landmark (~5.1s total)
   // =========================================================================
   let introExitTimer = null;
   let introExitAt = 0;
@@ -7012,12 +7013,12 @@
   let introFlightRaf = null;
 
   const INTRO_PANORAMA_SCENES = [
-    { id: 'introScene-karuizawa', label: '01 · 輕井澤 KARUIZAWA', triggerCamX: 160 },
-    { id: 'introScene-yuzawa', label: '02 · 越後湯澤 YUZAWA', triggerCamX: 540 },
-    { id: 'introScene-sapporo', label: '03 · 札幌 SAPPORO', triggerCamX: 920 },
-    { id: 'introScene-hakodate', label: '04 · 函館 HAKODATE', triggerCamX: 1300 },
-    { id: 'introScene-aomori', label: '05 · 青森 AOMORI', triggerCamX: 1680 },
-    { id: 'introScene-tokyo', label: '06 · 東京 TOKYO · ARRIVED', triggerCamX: 2050, isFinal: true }
+    { id: 'introScene-karuizawa', label: '01 · 輕井澤 KARUIZAWA', centerX: 400, drawAtPlaneX: 215, statusAtPlaneX: 310 },
+    { id: 'introScene-yuzawa', label: '02 · 越後湯澤 YUZAWA', centerX: 700, drawAtPlaneX: 505, statusAtPlaneX: 600 },
+    { id: 'introScene-sapporo', label: '03 · 札幌 SAPPORO', centerX: 1000, drawAtPlaneX: 805, statusAtPlaneX: 900 },
+    { id: 'introScene-hakodate', label: '04 · 函館 HAKODATE', centerX: 1300, drawAtPlaneX: 1105, statusAtPlaneX: 1200 },
+    { id: 'introScene-aomori', label: '05 · 青森 AOMORI', centerX: 1600, drawAtPlaneX: 1405, statusAtPlaneX: 1500 },
+    { id: 'introScene-tokyo', label: '06 · 東京 TOKYO · ARRIVED', centerX: 1900, drawAtPlaneX: 1690, statusAtPlaneX: 1800, isFinal: true }
   ];
 
   function scheduleIntroExit(delayMs) {
@@ -7058,8 +7059,8 @@
     const group = document.getElementById(sceneId);
     if (!group || group.classList.contains('is-active')) return;
     group.querySelectorAll('.scene-line').forEach((el, idx) => {
-      const delay = Math.min(idx * 45, 220);
-      el.style.transition = `stroke-dashoffset 0.86s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 0.42s ease ${delay}ms`;
+      const delay = Math.min(idx * 28, 120);
+      el.style.transition = `stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 0.28s ease ${delay}ms`;
       el.style.strokeDashoffset = '0';
     });
     group.classList.add('is-active');
@@ -7075,7 +7076,7 @@
     introHideTimer = setTimeout(() => {
       splash.classList.add('intro-hidden');
       splash.classList.remove('is-playing', 'intro-exiting');
-    }, 660);
+    }, 640);
   }
 
   function playJapanIntroSplash({ isReplay = false } = {}) {
@@ -7086,13 +7087,12 @@
     clearTimeout(introHideTimer);
 
     const panoTrack = document.getElementById('introPanoramaTrack');
+    const flightPath = document.getElementById('introWorldFlightPath');
     const planeGroup = document.getElementById('introPlaneGroup');
-    const contrailPath = document.getElementById('introContrailPath');
     const statusEl = document.getElementById('introLiveLegStatus');
     const tokyoAura = document.getElementById('introTokyoAura');
 
     tokyoAura?.classList.remove('is-lit');
-    contrailPath?.classList.remove('is-visible');
     if (statusEl) statusEl.textContent = 'BOARDING · 班機起飛準備';
 
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7105,125 +7105,99 @@
     // Proactively ring the ceremonial 3-tone airport boarding chime immediately on entry
     playAirportBoardingChime({ force: false, armUnlockIfBlocked: !isReplay });
 
-    if (reducedMotion || !panoTrack || !planeGroup) {
-      if (panoTrack) panoTrack.setAttribute('transform', 'translate(-2270, 0)');
+    const MAX_CAM_X = 1690; // Centers Tokyo Tower (x=1900) cleanly at viewport midpoint (x=210)
+
+    if (reducedMotion || !panoTrack || !flightPath || !planeGroup) {
+      if (panoTrack) panoTrack.setAttribute('transform', `translate(${-MAX_CAM_X}, 0)`);
+      if (flightPath) {
+        const len = flightPath.getTotalLength();
+        flightPath.style.strokeDasharray = `${len}`;
+        flightPath.style.strokeDashoffset = '0';
+      }
       INTRO_PANORAMA_SCENES.forEach((sc) => activateIntroScene(sc.id));
-      planeGroup?.setAttribute('transform', 'translate(290, 62) rotate(-12) scale(0.95)');
+      planeGroup?.setAttribute('transform', 'translate(1980, 40) rotate(-10) scale(0.95)');
       tokyoAura?.classList.add('is-lit');
       if (statusEl) statusEl.textContent = '06 · 東京 TOKYO · ARRIVED';
-      scheduleIntroExit(1500);
+      scheduleIntroExit(1450);
       return;
     }
 
+    const totalLen = flightPath.getTotalLength();
+    flightPath.style.strokeDasharray = `${totalLen}`;
+    flightPath.style.strokeDashoffset = `${totalLen}`;
+
     panoTrack.setAttribute('transform', 'translate(0, 0)');
-    planeGroup.setAttribute('transform', 'translate(115, 248) rotate(0) scale(1)');
+    planeGroup.setAttribute('transform', 'translate(88, 248) rotate(0) scale(1)');
 
-    const DRAW_MS = 780;     // Phase 1: Monoline airplane draws on runway
-    const TAKEOFF_MS = 620;  // Phase 2: Acceleration, nose-up lift off runway into sky
-    const CRUISE_MS = 3550;  // Phase 3: Scenic panoramic flyover across all 6 live-drawn Japanese landmarks
-    const FINALE_MS = 820;   // Phase 4: Tokyo Tower illumination glow & gentle flyby exit
-    const MAX_CAM_X = 2270;  // Centers Tokyo Tower (x=2480) directly at viewport midpoint (x=210)
+    const DRAW_MS = 600;     // Phase 1: Monoline airplane draws briskly on tarmac
+    const FLIGHT_MS = 3850;  // Phase 2: Seamless takeoff + beat-cadence flyover across all 6 local landmarks
+    const HOLD_END_MS = 780; // Phase 3: Tokyo Tower illuminated finale before smooth entry
 
-    const activatedScenes = new Set();
+    // Beat-Cadence Progress Curve:
+    // Strictly monotonic (never reverses!), gently slows right over each of the 6 landmarks so every building
+    // is crystal clear to admire, while briskly gliding across the space between cities (~5.2s total!)
+    const scenicCadence = (t) => {
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      const base = 0.25 * (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2) + 0.75 * t;
+      // 6 gentle visual breathing beats synced with the 6 landmarks (derivative stays strictly > 0.35!)
+      const beatWave = Math.sin(base * Math.PI * 12) * 0.011;
+      return Math.max(0, Math.min(1, base - beatWave));
+    };
+
+    const drawnScenes = new Set();
+    const announcedScenes = new Set();
     const startTime = performance.now();
-
-    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
-    const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 
     const tick = (now) => {
       const elapsed = now - startTime;
-
-      // Phase 1: Airplane draws itself cleanly on tarmac
       if (elapsed < DRAW_MS) {
         introFlightRaf = requestAnimationFrame(tick);
         return;
       }
 
-      // Phase 2: Runway acceleration & graceful climb into sky
-      if (elapsed < DRAW_MS + TAKEOFF_MS) {
-        const t = Math.min(1, (elapsed - DRAW_MS) / TAKEOFF_MS);
-        const climb = easeInOutSine(t);
-        const px = 115 + climb * 95;
-        const py = 248 - Math.pow(t, 1.55) * 176;
-        const pitch = -Math.sin(t * Math.PI) * 24 - (1 - t) * 2;
-        const camX = easeOutCubic(t) * 210;
+      const rawT = Math.min(1, (elapsed - DRAW_MS) / FLIGHT_MS);
+      const progress = scenicCadence(rawT);
+      const curLen = totalLen * progress;
 
-        panoTrack.setAttribute('transform', `translate(${(-camX).toFixed(1)}, 0)`);
-        planeGroup.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${pitch.toFixed(1)}) scale(${(1 + t * 0.06).toFixed(3)})`);
+      // 1. Draw the single uninterrupted golden flight ribbon directly behind the airplane
+      flightPath.style.strokeDashoffset = `${Math.max(0, totalLen - curLen).toFixed(1)}`;
 
-        if (contrailPath) {
-          contrailPath.classList.add('is-visible');
-          const cStartX = Math.max(8, 115 - camX * 0.7);
-          const ctrlX = (cStartX + px) * 0.56;
-          contrailPath.setAttribute('d', `M ${cStartX.toFixed(1)} 248 Q ${ctrlX.toFixed(1)} 246 ${(px - 18).toFixed(1)} ${(py + 3).toFixed(1)}`);
+      // 2. Position & rotate the airplane directly on the continuous world-space flight path (ZERO seam!)
+      const pt = flightPath.getPointAtLength(curLen);
+      const pBack = flightPath.getPointAtLength(Math.max(0, curLen - 3));
+      const pAhead = flightPath.getPointAtLength(Math.min(totalLen, curLen + 3));
+      const deg = (Math.atan2(pAhead.y - pBack.y, pAhead.x - pBack.x) * 180) / Math.PI;
+      const scale = 1 + Math.sin(Math.min(1, rawT * 1.15) * Math.PI) * 0.08;
+      planeGroup.setAttribute(
+        'transform',
+        `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${scale.toFixed(3)})`
+      );
+
+      // 3. Camera smoothly locks onto the airplane's world X — glides continuously from Runway to Tokyo Tower!
+      const camX = Math.max(0, Math.min(MAX_CAM_X, pt.x - 210));
+      panoTrack.setAttribute('transform', `translate(${(-camX).toFixed(1)}, 0)`);
+
+      if (rawT > 0.02 && statusEl && announcedScenes.size === 0) {
+        statusEl.textContent = 'TAKEOFF · 起飛前往輕井澤';
+      }
+
+      // 4. Pre-draw each landmark slightly BEFORE it reaches center so its lines finish right as it frames center stage!
+      for (const sc of INTRO_PANORAMA_SCENES) {
+        if (!drawnScenes.has(sc.id) && (pt.x >= sc.drawAtPlaneX || rawT >= 0.9)) {
+          drawnScenes.add(sc.id);
+          activateIntroScene(sc.id);
         }
-        if (statusEl && t > 0.1) statusEl.textContent = 'TAKEOFF · 起飛前往輕井澤';
-
-        for (const sc of INTRO_PANORAMA_SCENES) {
-          if (!activatedScenes.has(sc.id) && camX >= sc.triggerCamX) {
-            activatedScenes.add(sc.id);
-            activateIntroScene(sc.id);
-            if (statusEl) statusEl.textContent = sc.label;
+        if (!announcedScenes.has(sc.id) && (pt.x >= sc.statusAtPlaneX || rawT >= 0.94)) {
+          announcedScenes.add(sc.id);
+          if (statusEl) statusEl.textContent = sc.label;
+          if (sc.isFinal) {
+            tokyoAura?.classList.add('is-lit');
           }
         }
-
-        introFlightRaf = requestAnimationFrame(tick);
-        return;
       }
 
-      // Phase 3: Panoramic 6-landmark flyover (輕井澤 → 越後湯澤 → 札幌 → 函館 → 青森 → 東京)
-      const cruiseElapsed = elapsed - DRAW_MS - TAKEOFF_MS;
-      if (cruiseElapsed <= CRUISE_MS) {
-        const t = Math.min(1, cruiseElapsed / CRUISE_MS);
-        // Smooth velocity curve: brisk continuous glide with silky deceleration as Tokyo enters center frame
-        const camCurve = 0.55 * easeInOutSine(t) + 0.45 * t;
-        const camX = 210 + camCurve * (MAX_CAM_X - 210);
-
-        const bob = Math.sin(t * Math.PI * 5) * 6.5;
-        const px = 210 + Math.sin(t * Math.PI * 2) * 8;
-        const py = 72 + bob;
-        const pitch = Math.cos(t * Math.PI * 5) * 4.5;
-
-        panoTrack.setAttribute('transform', `translate(${(-camX).toFixed(1)}, 0)`);
-        planeGroup.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${pitch.toFixed(1)}) scale(1.06)`);
-
-        if (contrailPath) {
-          const tailX = px - 19;
-          const tailY = py;
-          const midY = 72 + Math.sin((t - 0.08) * Math.PI * 5) * 6.5;
-          contrailPath.setAttribute('d', `M 20 ${(74 - bob * 0.4).toFixed(1)} Q ${(tailX * 0.55).toFixed(1)} ${midY.toFixed(1)} ${tailX.toFixed(1)} ${tailY.toFixed(1)}`);
-        }
-
-        for (const sc of INTRO_PANORAMA_SCENES) {
-          if (!activatedScenes.has(sc.id) && (camX >= sc.triggerCamX || t >= 0.96)) {
-            activatedScenes.add(sc.id);
-            activateIntroScene(sc.id);
-            if (statusEl) statusEl.textContent = sc.label;
-            if (sc.isFinal) {
-              tokyoAura?.classList.add('is-lit');
-            }
-          }
-        }
-
-        introFlightRaf = requestAnimationFrame(tick);
-        return;
-      }
-
-      // Phase 4: Triumphant Tokyo Tower Flyby & Illumination Finale
-      const finElapsed = cruiseElapsed - CRUISE_MS;
-      const ft = Math.min(1, finElapsed / FINALE_MS);
-      const fe = easeOutCubic(ft);
-      const px = 210 + fe * 175;
-      const py = 72 - fe * 34;
-      const pitch = -fe * 16;
-
-      panoTrack.setAttribute('transform', `translate(${-MAX_CAM_X}, 0)`);
-      planeGroup.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${pitch.toFixed(1)}) scale(${(1.06 - fe * 0.16).toFixed(3)})`);
-      if (contrailPath) {
-        contrailPath.setAttribute('d', `M ${(60 + fe * 140).toFixed(1)} 74 Q ${(px * 0.65).toFixed(1)} ${(72 - fe * 10).toFixed(1)} ${(px - 18).toFixed(1)} ${(py + 2).toFixed(1)}`);
-      }
-
-      if (ft < 1) {
+      if (rawT < 1) {
         introFlightRaf = requestAnimationFrame(tick);
       } else {
         introFlightRaf = null;
@@ -7231,7 +7205,7 @@
     };
 
     introFlightRaf = requestAnimationFrame(tick);
-    scheduleIntroExit(DRAW_MS + TAKEOFF_MS + CRUISE_MS + FINALE_MS + 180);
+    scheduleIntroExit(DRAW_MS + FLIGHT_MS + HOLD_END_MS);
   }
 
   function initHeaderMoreMenuAndIosSafeTop() {
