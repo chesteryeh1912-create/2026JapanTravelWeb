@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="JP Travel" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="/manifest.json?v=20261206l" />
+  <link rel="manifest" href="/manifest.json?v=20261206m" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261206" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=20261206" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261206" />
@@ -20,13 +20,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet" />
 
   <!-- Precompiled Minified Tailwind CSS (Zero Runtime CDN Overhead) -->
-  <link rel="stylesheet" href="/tailwind.min.css?v=20261206l" />
+  <link rel="stylesheet" href="/tailwind.min.css?v=20261206m" />
 
   <!-- Leaflet Map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261206l" />
+  <link rel="stylesheet" href="/styles.css?v=20261206m" />
 </head>
 <body class="lg:min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: MONOLINE AIRPLANE TAKEOFF → 6 JAPAN LANDMARKS PANORAMA ==================== -->
@@ -53,24 +53,30 @@
       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
     </button>
 
-    <div class="intro-stage">
-      <!-- Radiant Warm Aura (Blooms softly when Tokyo Tower illuminates) -->
+    <div class="intro-stage intro-stage-wide">
+      <!-- Radiant Warm Aura (Blooms softly behind Tokyo Tower on arrival) -->
       <div id="introTokyoAura" class="intro-tokyo-aura" aria-hidden="true"></div>
 
-      <!-- Panoramic Cinematic Frame: Unified World-Space Monoline Plane + 6 Seamless Local Landmarks -->
+      <!-- Static Grand 6-City Japanese Winter Skyline: Monoline Airplane Arcs Across & Illuminates Each Landmark in Place -->
       <div class="intro-panorama-frame">
-        <svg class="intro-svg" viewBox="0 0 420 330" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <svg class="intro-svg" viewBox="0 0 600 286" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <linearGradient id="introGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stop-color="#fff7e2"/>
               <stop offset="50%" stop-color="#f2da9f"/>
               <stop offset="100%" stop-color="#dca952"/>
             </linearGradient>
-            <linearGradient id="introTrailGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#f2da9f" stop-opacity="0.28"/>
-              <stop offset="45%" stop-color="#f5dfb0" stop-opacity="0.72"/>
-              <stop offset="85%" stop-color="#ffca7a" stop-opacity="0.95"/>
+            <linearGradient id="introTrailGrad" x1="0%" y1="80%" x2="100%" y2="10%">
+              <stop offset="0%" stop-color="#f2da9f" stop-opacity="0.24"/>
+              <stop offset="45%" stop-color="#f5dfb0" stop-opacity="0.78"/>
+              <stop offset="85%" stop-color="#ffca7a" stop-opacity="0.96"/>
               <stop offset="100%" stop-color="#ff7a4d" stop-opacity="1"/>
+            </linearGradient>
+            <linearGradient id="horizonFadeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f2da9f" stop-opacity="0"/>
+              <stop offset="8%" stop-color="#f2da9f" stop-opacity="0.65"/>
+              <stop offset="92%" stop-color="#f2da9f" stop-opacity="0.65"/>
+              <stop offset="100%" stop-color="#f2da9f" stop-opacity="0"/>
             </linearGradient>
             <linearGradient id="towerRedWhite" x1="0%" y1="100%" x2="0%" y2="0%">
               <stop offset="0%" stop-color="#f05336"/>
@@ -83,19 +89,10 @@
               <stop offset="100%" stop-color="#ff6b42"/>
             </linearGradient>
             <linearGradient id="towerWarmLight" x1="0%" y1="100%" x2="0%" y2="0%">
-              <stop offset="0%" stop-color="#ff9d42" stop-opacity="0.58"/>
-              <stop offset="52%" stop-color="#ffd07b" stop-opacity="0.32"/>
+              <stop offset="0%" stop-color="#ff9d42" stop-opacity="0.56"/>
+              <stop offset="55%" stop-color="#ffd07b" stop-opacity="0.28"/>
               <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
             </linearGradient>
-            <linearGradient id="panoFadeMaskGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="white" stop-opacity="0"/>
-              <stop offset="7%" stop-color="white" stop-opacity="1"/>
-              <stop offset="93%" stop-color="white" stop-opacity="1"/>
-              <stop offset="100%" stop-color="white" stop-opacity="0"/>
-            </linearGradient>
-            <mask id="panoEdgeMask">
-              <rect x="0" y="0" width="420" height="330" fill="url(#panoFadeMaskGrad)"/>
-            </mask>
             <filter id="introGlow" x="-30%" y="-30%" width="160%" height="160%">
               <feGaussianBlur stdDeviation="2.6" result="blur"/>
               <feMerge>
@@ -112,167 +109,129 @@
             </filter>
           </defs>
 
-          <!-- Masked Single World-Space Panoramic Camera (Runway + 6 Connected Landmarks + Flight Path + Airplane!) -->
-          <g mask="url(#panoEdgeMask)">
-            <g id="introPanoramaTrack" transform="translate(0, 0)">
-              <!-- Continuous Horizon Line & Soft Distant Ridge Connecting Runway Seamlessly Through All 6 Cities -->
-              <path d="M 16 262 H 2120" stroke="rgba(242, 218, 159, 0.42)" stroke-width="1.35" stroke-linecap="round"/>
-              <path d="M 210 262 Q 268 236 318 252 Q 490 232 560 250 Q 825 224 880 254 Q 1120 238 1175 256 Q 1420 242 1470 258 Q 1720 244 1765 262" stroke="rgba(242, 218, 159, 0.16)" stroke-width="1.1" stroke-linecap="round"/>
+          <!-- Continuous Horizon & Whisper-Soft Distant Mountain Ridge -->
+          <line x1="8" y1="238" x2="592" y2="238" stroke="url(#horizonFadeGrad)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M 18 238 Q 112 218 164 232 Q 240 218 308 234 Q 396 220 452 234 Q 510 226 584 238" stroke="rgba(242,218,159,0.12)" stroke-width="1" stroke-linecap="round"/>
 
-              <!-- ===== SCENE 0: RUNWAY TAKEOFF (x: 30..250, connects directly into Karuizawa forest!) ===== -->
-              <g id="introScene-takeoff" class="intro-scene is-active">
-                <line class="scene-line" x1="36" y1="262" x2="262" y2="262" stroke="url(#introGoldGrad)" stroke-width="2" stroke-linecap="round"/>
-                <line class="scene-line" x1="56" y1="270" x2="236" y2="270" stroke="rgba(242,218,159,0.5)" stroke-width="1.2" stroke-dasharray="12 10"/>
-                <!-- Airport Control Tower Right Beside Runway -->
-                <path class="scene-line" d="M 192 262 L 197 212 L 211 212 L 216 262 M 188 212 L 185 198 L 223 198 L 220 212 M 192 198 L 204 190 L 216 198 M 204 190 L 204 178" stroke="rgba(242,218,159,0.68)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle class="scene-light" cx="204" cy="176" r="2.4" fill="#ffe49e"/>
-                <text class="scene-label-en" x="136" y="294" text-anchor="middle">DEPARTURE · 起飛跑道</text>
-              </g>
+          <!-- ===== 1. 輕井澤 KARUIZAWA — 石之教堂拱頂＋高原白樺林 (x: 34..122, center 78) ===== -->
+          <g id="introScene-karuizawa" class="intro-scene">
+            <path class="scene-line" d="M 52 238 C 56 184, 72 156, 88 156 C 104 156, 118 184, 121 238" stroke="url(#introGoldGrad)" stroke-width="2.1" stroke-linecap="round" fill="rgba(242,218,159,0.06)"/>
+            <path class="scene-line" d="M 62 238 C 66 192, 78 169, 91 169 C 104 169, 114 192, 116 238" stroke="#fff6e0" stroke-width="1.55" stroke-linecap="round"/>
+            <path class="scene-line" d="M 73 238 C 77 204, 85 186, 94 186 C 103 186, 109 204, 111 238" stroke="rgba(242,218,159,0.82)" stroke-width="1.3" stroke-linecap="round"/>
+            <!-- Birch & Larch Forest -->
+            <path class="scene-line" d="M 40 238 V 156 M 40 172 L 28 192 M 40 172 L 52 192 M 40 192 L 26 214 M 40 192 L 54 214 M 40 212 L 26 230 M 40 212 L 54 230" stroke="rgba(242,218,159,0.9)" stroke-width="1.5" stroke-linecap="round"/>
+            <circle class="scene-light" cx="90" cy="214" r="3" fill="#ffe49e" filter="url(#introGlow)"/>
+            <text class="scene-label-zh" x="78" y="266" text-anchor="middle">輕井澤</text>
+            <text class="scene-label-en" x="78" y="280" text-anchor="middle">石之教堂</text>
+          </g>
 
-              <!-- ===== SCENE 1: 輕井澤 KARUIZAWA — 石之教堂拱頂＋白樺落葉松林 (center x: 400) ===== -->
-              <g id="introScene-karuizawa" class="intro-scene">
-                <!-- Stone Church Layered Rib Arches (Crisp High-Contrast Silhouette) -->
-                <path class="scene-line" d="M 334 262 C 340 190, 374 148, 404 148 C 434 148, 466 190, 472 262" stroke="url(#introGoldGrad)" stroke-width="2.4" stroke-linecap="round" fill="rgba(242,218,159,0.055)"/>
-                <path class="scene-line" d="M 352 262 C 360 198, 386 164, 412 164 C 438 164, 460 198, 464 262" stroke="url(#introGoldGrad)" stroke-width="1.85" stroke-linecap="round"/>
-                <path class="scene-line" d="M 370 262 C 378 210, 396 182, 418 182 C 440 182, 452 210, 456 262" stroke="#fff6e0" stroke-width="1.6" stroke-linecap="round"/>
-                <path class="scene-line" d="M 390 262 C 396 226, 408 204, 422 204 C 436 204, 444 226, 448 262" stroke="rgba(242,218,159,0.85)" stroke-width="1.4" stroke-linecap="round"/>
-                <!-- Flanking Highland Birch & Larch Forest -->
-                <path class="scene-line" d="M 288 262 L 288 158 M 288 176 L 268 202 M 288 176 L 308 202 M 288 198 L 264 228 M 288 198 L 312 228 M 288 224 L 262 252 M 288 224 L 314 252" stroke="rgba(242,218,159,0.9)" stroke-width="1.65" stroke-linecap="round"/>
-                <path class="scene-line" d="M 316 262 L 316 184 M 316 200 L 300 222 M 316 200 L 332 222 M 316 222 L 298 246 M 316 222 L 334 246" stroke="rgba(242,218,159,0.75)" stroke-width="1.45" stroke-linecap="round"/>
-                <path class="scene-line" d="M 498 262 L 498 168 M 498 186 L 480 212 M 498 186 L 516 212 M 498 210 L 476 238 M 498 210 L 520 238" stroke="rgba(242,218,159,0.88)" stroke-width="1.6" stroke-linecap="round"/>
-                <path class="scene-line" d="M 358 272 Q 402 268 446 272" stroke="rgba(242,218,159,0.48)" stroke-width="1.2" stroke-linecap="round"/>
-                <circle class="scene-light" cx="412" cy="230" r="3.4" fill="#ffe49e" filter="url(#introGlow)"/>
-                <text class="scene-label-zh" x="400" y="302" text-anchor="middle">輕井澤</text>
-                <text class="scene-label-en" x="400" y="317" text-anchor="middle">KARUIZAWA · 石之教堂與白樺森</text>
-              </g>
+          <!-- ===== 2. 越後湯澤 YUZAWA — 豪雪雙峰＋雪國空中纜車 (x: 128..218, center 173) ===== -->
+          <g id="introScene-yuzawa" class="intro-scene">
+            <path class="scene-line" d="M 128 238 L 156 154 L 173 192 L 194 134 L 222 238" stroke="url(#introGoldGrad)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.055)"/>
+            <path class="scene-line" d="M 145 186 L 156 194 L 166 184 M 181 168 L 194 178 L 207 166" stroke="#fff7e2" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Gondola Cable & Suspended Cabin -->
+            <path class="scene-line" d="M 138 238 L 143 196 L 148 238 M 202 238 L 207 184 L 212 238 M 143 196 Q 175 204 207 184" stroke="rgba(242,218,159,0.78)" stroke-width="1.35" stroke-linecap="round"/>
+            <path class="scene-line" d="M 174 196 V 206 M 164 206 H 184 Q 186 206 186 209 V 220 Q 186 223 183 223 H 165 Q 162 223 162 220 V 209 Q 162 206 164 206 Z M 166 213 H 182" stroke="#fff6e0" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="rgba(11,22,42,0.82)"/>
+            <circle class="scene-light" cx="174" cy="216" r="2.6" fill="#ffe49e" filter="url(#introGlow)"/>
+            <text class="scene-label-zh" x="174" y="266" text-anchor="middle">越後湯澤</text>
+            <text class="scene-label-en" x="174" y="280" text-anchor="middle">雪峰纜車</text>
+          </g>
 
-              <!-- ===== SCENE 2: 越後湯澤 YUZAWA — 豪雪阿爾卑斯連峰＋雪國空中纜車 (center x: 700) ===== -->
-              <g id="introScene-yuzawa" class="intro-scene">
-                <!-- Grand Alpine Snow Peaks -->
-                <path class="scene-line" d="M 564 262 L 642 142 L 690 206 L 746 118 L 838 262" stroke="url(#introGoldGrad)" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.05)"/>
-                <!-- Snow Cap Ridge Lines -->
-                <path class="scene-line" d="M 616 182 L 632 192 L 642 178 L 654 192 L 666 178 M 716 162 L 734 176 L 746 160 L 760 176 L 776 162" stroke="#fff7e2" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                <!-- Gondola Ropeway Pylons & Cable -->
-                <path class="scene-line" d="M 602 262 L 610 212 L 618 262 M 784 262 L 792 194 L 800 262 M 610 212 Q 700 222 792 194" stroke="rgba(242,218,159,0.82)" stroke-width="1.5" stroke-linecap="round"/>
-                <!-- Suspended Ski Gondola Cabin -->
-                <path class="scene-line" d="M 698 211 L 698 224 M 684 224 H 712 Q 716 224 716 228 V 242 Q 716 246 711 246 H 685 Q 680 246 680 242 V 228 Q 680 224 684 224 Z M 687 234 H 709" stroke="#fff6e0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="rgba(11,22,42,0.75)"/>
-                <!-- Crisp Snow Crystals -->
-                <path class="scene-line" d="M 684 134 V 152 M 676 138 L 692 148 M 692 138 L 676 148 M 802 132 V 146 M 796 135 L 808 143 M 808 135 L 796 143" stroke="#fff5dc" stroke-width="1.3" stroke-linecap="round"/>
-                <circle class="scene-light" cx="698" cy="238" r="2.8" fill="#ffe49e" filter="url(#introGlow)"/>
-                <text class="scene-label-zh" x="700" y="302" text-anchor="middle">越後湯澤</text>
-                <text class="scene-label-en" x="700" y="317" text-anchor="middle">YUZAWA · 豪雪群峰與空中纜車</text>
-              </g>
+          <!-- ===== 3. 札幌 SAPPORO — 時計台鐘樓＋札幌電視塔 (x: 226..314, center 270) ===== -->
+          <g id="introScene-sapporo" class="intro-scene">
+            <!-- Clock Tower (Tokeidai) -->
+            <path class="scene-line" d="M 228 238 V 198 L 245 182 L 262 198 V 238 M 239 187 V 164 L 245 153 L 251 164 V 187" stroke="rgba(242,218,159,0.9)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.045)"/>
+            <circle class="scene-line" cx="245" cy="174" r="4.2" stroke="#fff6e0" stroke-width="1.3"/>
+            <!-- Sapporo TV Tower -->
+            <path class="scene-line" d="M 272 238 L 286 168 L 291 132 L 294 110 L 297 132 L 302 168 L 316 238" stroke="url(#introGoldGrad)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.05)"/>
+            <path class="scene-line" d="M 294 110 V 94 M 278 168 H 310 V 181 H 278 Z M 283 200 H 305 M 278 218 H 310 M 278 218 L 305 200 M 310 218 L 283 200" stroke="#fff6e0" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect class="scene-line" x="285" y="172" width="18" height="6" rx="1" stroke="#ff9d5c" stroke-width="1.4"/>
+            <circle class="scene-light" cx="294" cy="94" r="2.8" fill="#ffbe66" filter="url(#introGlow)"/>
+            <text class="scene-label-zh" x="272" y="266" text-anchor="middle">札幌</text>
+            <text class="scene-label-en" x="272" y="280" text-anchor="middle">電視塔・時計台</text>
+          </g>
 
-              <!-- ===== SCENE 3: 札幌 SAPPORO — 札幌電視塔＋時計台鐘樓 (center x: 1000) ===== -->
-              <g id="introScene-sapporo" class="intro-scene">
-                <!-- Sapporo TV Tower Lattice & Digital Clock Box -->
-                <path class="scene-line" d="M 974 262 L 1002 174 L 1010 130 L 1016 102 L 1022 130 L 1030 174 L 1058 262" stroke="url(#introGoldGrad)" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.05)"/>
-                <path class="scene-line" d="M 1016 102 V 82 M 990 174 H 1042 V 192 H 990 Z M 1000 212 H 1032 M 990 236 H 1042 M 990 236 L 1032 212 M 1042 236 L 1000 212" stroke="#fff6e0" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-                <rect class="scene-line" x="1003" y="179" width="26" height="8.5" rx="1.5" stroke="#ff9d5c" stroke-width="1.6"/>
-                <!-- Sapporo Clock Tower (Tokeidai) -->
-                <path class="scene-line" d="M 888 262 V 210 L 926 184 L 964 210 V 262 M 914 192 V 160 L 926 144 L 938 160 V 192 M 926 144 V 132" stroke="rgba(242,218,159,0.92)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.045)"/>
-                <circle class="scene-line" cx="926" cy="173" r="6" stroke="#fff6e0" stroke-width="1.5"/>
-                <path class="scene-line" d="M 926 170 V 173 L 929 174" stroke="#fff6e0" stroke-width="1.3" stroke-linecap="round"/>
-                <!-- Odori Illumination Pine -->
-                <path class="scene-line" d="M 1094 262 L 1094 188 M 1094 198 L 1076 222 M 1094 198 L 1112 222 M 1094 220 L 1072 248 M 1094 220 L 1116 248" stroke="rgba(242,218,159,0.8)" stroke-width="1.5" stroke-linecap="round"/>
-                <circle class="scene-light" cx="1016" cy="82" r="3" fill="#ffbe66" filter="url(#introGlow)"/>
-                <circle class="scene-light" cx="1016" cy="183" r="2.4" fill="#ffe49e" filter="url(#introGlow)"/>
-                <text class="scene-label-zh" x="1000" y="302" text-anchor="middle">札幌</text>
-                <text class="scene-label-en" x="1000" y="317" text-anchor="middle">SAPPORO · 電視塔與時計台</text>
-              </g>
+          <!-- ===== 4. 函館 HAKODATE — 函館山弧線＋金森紅磚倉庫＋五稜郭星 (x: 322..410, center 366) ===== -->
+          <g id="introScene-hakodate" class="intro-scene">
+            <path class="scene-line" d="M 322 238 C 338 206, 350 164, 368 164 C 386 164, 398 204, 412 238" stroke="url(#introGoldGrad)" stroke-width="2" stroke-linecap="round" fill="rgba(242,218,159,0.045)"/>
+            <!-- Kanemori Red Brick Warehouses (3 Gables) -->
+            <path class="scene-line" d="M 332 238 V 210 L 343 196 L 354 210 V 238 M 354 210 L 365 196 L 376 210 V 238 M 376 210 L 387 196 L 398 210 V 238" stroke="#ffba85" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,155,105,0.09)"/>
+            <!-- Goryokaku 5-Point Star Fort Crest -->
+            <path class="scene-line" d="M 392 130 L 396 140 L 407 140 L 398 147 L 401 157 L 392 151 L 383 157 L 386 147 L 377 140 L 388 140 Z" stroke="#ffe49e" stroke-width="1.45" stroke-linejoin="round" fill="rgba(255,228,158,0.08)"/>
+            <circle class="scene-light" cx="368" cy="164" r="2.8" fill="#ffe49e" filter="url(#introGlow)"/>
+            <circle class="scene-light" cx="343" cy="222" r="1.9" fill="#ffd480"/>
+            <circle class="scene-light" cx="365" cy="222" r="1.9" fill="#ffbe66"/>
+            <circle class="scene-light" cx="387" cy="222" r="1.9" fill="#ffd480"/>
+            <text class="scene-label-zh" x="366" y="266" text-anchor="middle">函館</text>
+            <text class="scene-label-en" x="366" y="280" text-anchor="middle">函館山・紅磚</text>
+          </g>
 
-              <!-- ===== SCENE 4: 函館 HAKODATE — 函館山百萬夜景＋金森紅磚倉庫＋五稜郭星芒 (center x: 1300) ===== -->
-              <g id="introScene-hakodate" class="intro-scene">
-                <!-- Mt. Hakodate Sweeping Harbor Ridge -->
-                <path class="scene-line" d="M 1164 262 C 1204 222, 1234 160, 1276 160 C 1312 160, 1340 202, 1378 224 C 1408 238, 1430 250, 1450 262" stroke="url(#introGoldGrad)" stroke-width="2.25" stroke-linecap="round" fill="rgba(242,218,159,0.045)"/>
-                <!-- Kanemori Red Brick Warehouses (3 Iconic Gable Roofs) -->
-                <path class="scene-line" d="M 1220 262 V 226 L 1242 208 L 1264 226 V 262 M 1264 226 L 1286 208 L 1308 226 V 262 M 1308 226 L 1330 208 L 1352 226 V 262" stroke="#ffba85" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,155,105,0.08)"/>
-                <path class="scene-line" d="M 1237 242 H 1247 M 1281 242 H 1291 M 1325 242 H 1335" stroke="#fff4d6" stroke-width="1.6" stroke-linecap="round"/>
-                <!-- Goryokaku 5-Point Star Fort Crest -->
-                <path class="scene-line" d="M 1392 138 L 1398 152 L 1414 152 L 1401 161 L 1406 176 L 1392 167 L 1378 176 L 1383 161 L 1370 152 L 1386 152 Z" stroke="#ffe49e" stroke-width="1.6" stroke-linejoin="round" fill="rgba(255,228,158,0.08)"/>
-                <!-- Million-Dollar Night View Harbor Jewels -->
-                <circle class="scene-light" cx="1276" cy="160" r="3" fill="#ffe49e" filter="url(#introGlow)"/>
-                <circle class="scene-light" cx="1364" cy="244" r="2.2" fill="#ffd480"/>
-                <circle class="scene-light" cx="1384" cy="248" r="2.4" fill="#ffbe66"/>
-                <circle class="scene-light" cx="1406" cy="252" r="2" fill="#ffe8ad"/>
-                <circle class="scene-light" cx="1426" cy="255" r="2.2" fill="#ffd480"/>
-                <text class="scene-label-zh" x="1300" y="302" text-anchor="middle">函館</text>
-                <text class="scene-label-en" x="1300" y="317" text-anchor="middle">HAKODATE · 函館山與金森紅磚</text>
-              </g>
+          <!-- ===== 5. 青森 AOMORI — 青森灣斜張大橋＋ASPAM三角館 (x: 416..502, center 459) ===== -->
+          <g id="introScene-aomori" class="intro-scene">
+            <path class="scene-line" d="M 414 218 H 498" stroke="url(#introGoldGrad)" stroke-width="2" stroke-linecap="round"/>
+            <path class="scene-line" d="M 429 238 L 438 150 L 447 238 M 467 238 L 476 150 L 485 238" stroke="#fff6e0" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Harp Suspension Cables -->
+            <path class="scene-line" d="M 438 160 L 418 218 M 438 176 L 426 218 M 438 160 L 457 218 M 476 160 L 457 218 M 476 160 L 494 218 M 476 176 L 488 218" stroke="rgba(242,218,159,0.78)" stroke-width="1.1" stroke-linecap="round"/>
+            <!-- ASPAM Triangular Building -->
+            <path class="scene-line" d="M 480 238 L 493 190 L 506 238 M 486 216 H 500" stroke="#f2da9f" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.06)"/>
+            <circle class="scene-light" cx="438" cy="148" r="2.4" fill="#ffe49e" filter="url(#introGlow)"/>
+            <circle class="scene-light" cx="476" cy="148" r="2.4" fill="#ffe49e" filter="url(#introGlow)"/>
+            <text class="scene-label-zh" x="459" y="266" text-anchor="middle">青森</text>
+            <text class="scene-label-en" x="459" y="280" text-anchor="middle">青森灣大橋</text>
+          </g>
 
-              <!-- ===== SCENE 5: 青森 AOMORI — 青森灣斜張跨海大橋＋ASPAM三角館 (center x: 1600) ===== -->
-              <g id="introScene-aomori" class="intro-scene">
-                <!-- Aomori Bay Cable-Stayed Bridge Deck & Twin Towers -->
-                <path class="scene-line" d="M 1466 240 H 1742" stroke="url(#introGoldGrad)" stroke-width="2.3" stroke-linecap="round"/>
-                <path class="scene-line" d="M 1536 262 L 1552 152 L 1568 262 M 1638 262 L 1654 152 L 1670 262" stroke="#fff6e0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-                <!-- Symmetrical Harp Suspension Cables -->
-                <path class="scene-line" d="M 1552 162 L 1488 240 M 1552 178 L 1510 240 M 1552 196 L 1528 240 M 1552 162 L 1603 240 M 1552 182 L 1584 240 M 1654 162 L 1603 240 M 1654 182 L 1622 240 M 1654 162 L 1718 240 M 1654 178 L 1696 240 M 1654 196 L 1678 240" stroke="rgba(242,218,159,0.78)" stroke-width="1.2" stroke-linecap="round"/>
-                <!-- ASPAM Iconic A-Frame Triangular Waterfront Landmark -->
-                <path class="scene-line" d="M 1682 262 L 1712 182 L 1742 262 M 1696 224 H 1728" stroke="#f2da9f" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="rgba(242,218,159,0.06)"/>
-                <!-- Tsugaru Strait Sea Waves -->
-                <path class="scene-line" d="M 1484 272 Q 1528 267 1572 272 T 1660 272 T 1736 272" stroke="rgba(165, 212, 255, 0.55)" stroke-width="1.35" stroke-linecap="round"/>
-                <circle class="scene-light" cx="1552" cy="150" r="2.8" fill="#ffe49e" filter="url(#introGlow)"/>
-                <circle class="scene-light" cx="1654" cy="150" r="2.8" fill="#ffe49e" filter="url(#introGlow)"/>
-                <text class="scene-label-zh" x="1600" y="302" text-anchor="middle">青森</text>
-                <text class="scene-label-en" x="1600" y="317" text-anchor="middle">AOMORI · 青森灣大橋與津輕海峽</text>
-              </g>
-
-              <!-- ===== SCENE 6: 東京 TOKYO — 東京鐵塔完整點燈歸返 (center x: 1900) ===== -->
-              <g id="introScene-tokyo" class="intro-scene intro-scene-final">
-                <!-- Warm Floodlight Illumination Cones -->
-                <g class="tokyo-flood-beams">
-                  <polygon points="1848,262 1884,162 1916,162 1952,262" fill="url(#towerWarmLight)"/>
-                  <polygon points="1886,154 1895,108 1905,108 1914,154" fill="url(#towerWarmLight)"/>
-                </g>
-                <!-- Minimal Tokyo Skyline -->
-                <path class="scene-line" d="M 1776 262 V 214 H 1808 V 262 M 1816 262 V 196 H 1844 V 262 M 1960 262 V 204 H 1990 V 262 M 1998 262 V 222 H 2026 V 262" stroke="rgba(242,218,159,0.38)" stroke-width="1.35" stroke-linecap="round"/>
-                <!-- Tokyo Tower Primary Silhouette & Spire -->
-                <path class="scene-line" d="M 1844 262 Q 1874 216 1884 162 L 1892 110 L 1897 80 L 1900 58" stroke="url(#towerRedWhite)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                <path class="scene-line" d="M 1956 262 Q 1926 216 1916 162 L 1908 110 L 1903 80 L 1900 58" stroke="url(#towerRedWhite)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                <!-- Base Arch & X-Truss Lattice -->
-                <path class="scene-line" d="M 1868 262 Q 1900 220 1932 262 M 1862 238 H 1938 M 1872 214 H 1928 M 1878 190 H 1922 M 1872 214 L 1922 190 M 1928 214 L 1878 190 M 1888 154 L 1910 128 M 1912 154 L 1890 128" stroke="url(#towerRedWhite)" stroke-width="1.5" stroke-linecap="round"/>
-                <!-- Main Deck & Top Deck -->
-                <rect class="scene-line" x="1876" y="156" width="48" height="12" rx="2" stroke="#fff4d6" stroke-width="1.85" fill="rgba(11, 22, 42, 0.88)"/>
-                <rect class="scene-line" x="1888" y="106" width="24" height="8.5" rx="1.5" stroke="#fff4d6" stroke-width="1.65" fill="rgba(11, 22, 42, 0.88)"/>
-                <!-- Tokyo Tower Glowing Windows & Spire Starlight -->
-                <rect class="scene-light" x="1880" y="160" width="40" height="4" rx="1.5" fill="#ffe49e" filter="url(#introGlow)"/>
-                <rect class="scene-light" x="1891" y="108.8" width="18" height="3" rx="1" fill="#ffe8ad" filter="url(#introGlow)"/>
-                <circle class="tokyo-spire-ring" cx="1900" cy="56" r="14" stroke="#ffe5a3" stroke-width="1.3"/>
-                <path class="tokyo-beacon-star" d="M 1900 44 L 1902.6 53.4 L 1912 56 L 1902.6 58.6 L 1900 68 L 1897.4 58.6 L 1888 56 L 1897.4 53.4 Z" fill="#fff7df" filter="url(#introBeaconGlow)"/>
-                <text class="scene-label-zh scene-label-zh-final" x="1900" y="302" text-anchor="middle">東京</text>
-                <text class="scene-label-en" x="1900" y="317" text-anchor="middle">TOKYO · 東京鐵塔點燈歸返</text>
-              </g>
-
-              <!-- ===== UNIFIED CONTINUOUS WORLD-SPACE FLIGHT PATH & AIRPLANE (Zero Seam From Runway To Tokyo!) ===== -->
-              <path
-                id="introWorldFlightPath"
-                d="M 88 248 C 156 248, 206 246, 250 212 C 296 176, 326 92, 400 76 C 495 56, 595 82, 700 62 C 800 44, 900 54, 1000 60 C 1105 66, 1200 88, 1300 76 C 1400 64, 1500 84, 1600 72 C 1705 60, 1805 68, 1900 52 C 1968 40, 2022 34, 2075 24"
-                stroke="url(#introTrailGrad)"
-                stroke-width="2.1"
-                stroke-linecap="round"
-                filter="url(#introGlow)"
-              />
-
-              <g id="introPlaneGroup" class="intro-plane-group" transform="translate(88, 248) rotate(0)" filter="url(#introGlow)">
-                <path
-                  class="plane-stroke plane-body"
-                  d="M 21 0 C 17.5 -2.6, 10 -3, 4 -2.8 L -5.5 -18 L -9.6 -18 L -3.8 -2.7 L -13.6 -2.2 L -18 -7.8 L -20.8 -7.8 L -17.6 0 L -20.8 7.8 L -18 7.8 L -13.6 2.2 L -3.8 2.7 L -9.6 18 L -5.5 18 L 4 2.8 C 10 3, 17.5 2.6, 21 0 Z"
-                  stroke="url(#introGoldGrad)"
-                  stroke-width="1.95"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="rgba(11, 22, 42, 0.82)"
-                />
-                <path
-                  class="plane-stroke plane-detail"
-                  d="M 15.8 0 L -13 0 M 11.4 -1.2 C 13.4 -0.6, 13.4 0.6, 11.4 1.2"
-                  stroke="#fff7e2"
-                  stroke-width="1.25"
-                  stroke-linecap="round"
-                />
-                <circle class="plane-tail-spark" cx="-18" cy="0" r="2.4" fill="#ffe49e"/>
-              </g>
+          <!-- ===== 6. 東京 TOKYO — 壓軸東京鐵塔完整點燈歸返 (x: 508..590, center 549) ===== -->
+          <g id="introScene-tokyo" class="intro-scene intro-scene-final">
+            <g class="tokyo-flood-beams">
+              <polygon points="518,238 539,158 559,158 580,238" fill="url(#towerWarmLight)"/>
+              <polygon points="540,150 546,112 552,112 558,150" fill="url(#towerWarmLight)"/>
             </g>
+            <!-- Tokyo Tower Silhouette & Spire -->
+            <path class="scene-line" d="M 516 238 Q 534 200 540 158 L 545 114 L 548 86 L 549 68" stroke="url(#towerRedWhite)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="scene-line" d="M 582 238 Q 564 200 558 158 L 553 114 L 550 86 L 549 68" stroke="url(#towerRedWhite)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Arch & X-Truss Lattice -->
+            <path class="scene-line" d="M 530 238 Q 549 206 568 238 M 527 218 H 571 M 533 198 H 565 M 537 178 H 561 M 533 198 L 561 178 M 565 198 L 537 178 M 542 150 L 555 128 M 556 150 L 543 128" stroke="url(#towerRedWhite)" stroke-width="1.35" stroke-linecap="round"/>
+            <!-- Main Deck & Top Deck -->
+            <rect class="scene-line" x="534" y="152" width="30" height="9" rx="1.8" stroke="#fff4d6" stroke-width="1.6" fill="rgba(11, 22, 42, 0.88)"/>
+            <rect class="scene-line" x="541" y="110" width="16" height="6.5" rx="1.2" stroke="#fff4d6" stroke-width="1.45" fill="rgba(11, 22, 42, 0.88)"/>
+            <!-- Glowing Windows & Spire Starlight -->
+            <rect class="scene-light" x="537" y="155" width="24" height="3" rx="1.2" fill="#ffe49e" filter="url(#introGlow)"/>
+            <rect class="scene-light" x="543.5" y="112" width="11" height="2.4" rx="1" fill="#ffe8ad" filter="url(#introGlow)"/>
+            <circle class="tokyo-spire-ring" cx="549" cy="66" r="13" stroke="#ffe5a3" stroke-width="1.3"/>
+            <path class="tokyo-beacon-star" d="M 549 54 L 551.4 63.6 L 561 66 L 551.4 68.4 L 549 78 L 546.6 68.4 L 537 66 L 546.6 63.6 Z" fill="#fff7df" filter="url(#introBeaconGlow)"/>
+            <text class="scene-label-zh scene-label-zh-final" x="549" y="266" text-anchor="middle">東京</text>
+            <text class="scene-label-en" x="549" y="280" text-anchor="middle">東京鐵塔</text>
+          </g>
+
+          <!-- Single Sweeping Golden Flight Arc Overhead (Runway Lift-Off → Illuminates All 6 Landmarks → Soars Over Tokyo Tower) -->
+          <path
+            id="introWorldFlightPath"
+            d="M 14 234 C 32 232, 42 152, 74 96 C 110 42, 200 38, 300 44 C 400 50, 486 40, 542 36 C 562 34, 576 28, 592 18"
+            stroke="url(#introTrailGrad)"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            filter="url(#introGlow)"
+          />
+
+          <!-- Monoline Line-Drawn Airplane -->
+          <g id="introPlaneGroup" class="intro-plane-group" transform="translate(14, 234) rotate(-8)" filter="url(#introGlow)">
+            <path
+              class="plane-stroke plane-body"
+              d="M 19 0 C 16 -2.4, 9 -2.8, 3.6 -2.6 L -5 -16.5 L -8.8 -16.5 L -3.5 -2.5 L -12.4 -2 L -16.4 -7.2 L -19 -7.2 L -16 0 L -19 7.2 L -16.4 7.2 L -12.4 2 L -3.5 2.5 L -8.8 16.5 L -5 16.5 L 3.6 2.6 C 9 2.8, 16 2.4, 19 0 Z"
+              stroke="url(#introGoldGrad)"
+              stroke-width="1.85"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="rgba(11, 22, 42, 0.85)"
+            />
+            <path
+              class="plane-stroke plane-detail"
+              d="M 14.4 0 L -11.8 0 M 10.4 -1.1 C 12.2 -0.5, 12.2 0.5, 10.4 1.1"
+              stroke="#fff7e2"
+              stroke-width="1.2"
+              stroke-linecap="round"
+            />
+            <circle class="plane-tail-spark" cx="-16.5" cy="0" r="2.2" fill="#ffe49e"/>
           </g>
         </svg>
       </div>
@@ -281,7 +240,7 @@
       <div class="intro-caption">
         <div id="introLiveLegStatus" class="intro-caption-kicker">BOARDING · 班機起飛準備</div>
         <div class="intro-caption-title font-serif-editorial">JP Travel</div>
-        <div class="intro-caption-route">輕井澤 · 越後湯澤 · 札幌 · 函館 · 青森 · 東京</div>
+        <div class="intro-caption-route">2026.12.22 – 2027.01.02 · 日本 12 日冬旅專屬行程</div>
       </div>
     </div>
   </div>
@@ -2317,10 +2276,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261206l"></script>
-  <script src="/guide-data.js?v=20261206l"></script>
-  <script src="/travel-book.js?v=20261206l"></script>
-  <script src="/copilot.js?v=20261206l"></script>
-  <script src="/app.js?v=20261206l"></script>
+  <script src="/icons.js?v=20261206m"></script>
+  <script src="/guide-data.js?v=20261206m"></script>
+  <script src="/travel-book.js?v=20261206m"></script>
+  <script src="/copilot.js?v=20261206m"></script>
+  <script src="/app.js?v=20261206m"></script>
 </body>
 </html>

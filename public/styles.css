@@ -225,11 +225,15 @@ h1, h2, h3, h4 {
   justify-content: center;
 }
 
+.intro-stage.intro-stage-wide {
+  width: min(740px, 96vw);
+}
+
 .intro-panorama-frame {
   position: relative;
   z-index: 2;
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .intro-svg {
@@ -239,27 +243,27 @@ h1, h2, h3, h4 {
   overflow: visible;
 }
 
-/* Warm Golden-Vermilion Arrival Aura Behind Tokyo Tower Finale */
+/* Warm Golden-Vermilion Arrival Aura Behind Tokyo Tower Finale (Right Anchor) */
 .intro-tokyo-aura {
   position: absolute;
-  top: 44%;
-  left: 50%;
-  width: 280px;
-  height: 260px;
-  transform: translate(-50%, -50%) scale(0.55);
+  top: 42%;
+  right: 2%;
+  width: 220px;
+  height: 220px;
+  transform: translate(12%, -50%) scale(0.55);
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 50%, rgba(255, 198, 102, 0.42) 0%, rgba(242, 92, 54, 0.22) 40%, rgba(242, 92, 54, 0.03) 68%, transparent 80%);
+    radial-gradient(circle at 50% 50%, rgba(255, 198, 102, 0.44) 0%, rgba(242, 92, 54, 0.24) 40%, rgba(242, 92, 54, 0.03) 68%, transparent 80%);
   filter: blur(20px);
   opacity: 0;
   pointer-events: none;
   z-index: 1;
-  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .intro-tokyo-aura.is-lit {
   opacity: 0.96;
-  transform: translate(-50%, -50%) scale(1.08);
+  transform: translate(12%, -50%) scale(1.08);
 }
 
 /* Phase 1: Monoline Airplane Stroke Drawing on Runway */
@@ -321,27 +325,27 @@ h1, h2, h3, h4 {
 
 .intro-scene .scene-label-zh {
   font-family: 'Noto Sans TC', -apple-system, sans-serif;
-  font-size: 14.5px;
+  font-size: 17px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   fill: #fff7e2;
   opacity: 0;
-  transition: opacity 0.32s ease 0.08s;
+  transition: opacity 0.36s ease 0.08s;
 }
 
 .intro-scene .scene-label-zh-final {
-  font-size: 16.5px;
+  font-size: 18.5px;
   fill: #ffcf87;
 }
 
 .intro-scene .scene-label-en {
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans TC', sans-serif;
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  fill: rgba(242, 218, 159, 0.85);
+  letter-spacing: 0.06em;
+  fill: rgba(242, 218, 159, 0.86);
   opacity: 0;
-  transition: opacity 0.36s ease 0.12s;
+  transition: opacity 0.4s ease 0.14s;
 }
 
 .intro-scene.is-active .scene-label-zh {

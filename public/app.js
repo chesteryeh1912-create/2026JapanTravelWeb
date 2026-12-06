@@ -7004,8 +7004,8 @@
   }
 
   // =========================================================================
-  // Cinematic Opening Splash: Seamless Single-World Monoline Airplane Takeoff → 6 Local Japanese Landmarks
-  // Uses Beat-Cadence Camera Easing: brisk between cities, gentle scenic pause over each landmark (~5.1s total)
+  // Cinematic Opening Splash: Static Grand 6-City Japanese Winter Skyline
+  // Zero camera blur — monoline plane lifts off, arcs overhead, illuminates each landmark in place (~4.1s total)
   // =========================================================================
   let introExitTimer = null;
   let introExitAt = 0;
@@ -7013,12 +7013,12 @@
   let introFlightRaf = null;
 
   const INTRO_PANORAMA_SCENES = [
-    { id: 'introScene-karuizawa', label: '01 · 輕井澤 KARUIZAWA', centerX: 400, drawAtPlaneX: 215, statusAtPlaneX: 310 },
-    { id: 'introScene-yuzawa', label: '02 · 越後湯澤 YUZAWA', centerX: 700, drawAtPlaneX: 505, statusAtPlaneX: 600 },
-    { id: 'introScene-sapporo', label: '03 · 札幌 SAPPORO', centerX: 1000, drawAtPlaneX: 805, statusAtPlaneX: 900 },
-    { id: 'introScene-hakodate', label: '04 · 函館 HAKODATE', centerX: 1300, drawAtPlaneX: 1105, statusAtPlaneX: 1200 },
-    { id: 'introScene-aomori', label: '05 · 青森 AOMORI', centerX: 1600, drawAtPlaneX: 1405, statusAtPlaneX: 1500 },
-    { id: 'introScene-tokyo', label: '06 · 東京 TOKYO · ARRIVED', centerX: 1900, drawAtPlaneX: 1690, statusAtPlaneX: 1800, isFinal: true }
+    { id: 'introScene-karuizawa', label: '01 · 輕井澤 KARUIZAWA', triggerX: 52 },
+    { id: 'introScene-yuzawa', label: '02 · 越後湯澤 YUZAWA', triggerX: 148 },
+    { id: 'introScene-sapporo', label: '03 · 札幌 SAPPORO', triggerX: 244 },
+    { id: 'introScene-hakodate', label: '04 · 函館 HAKODATE', triggerX: 340 },
+    { id: 'introScene-aomori', label: '05 · 青森 AOMORI', triggerX: 432 },
+    { id: 'introScene-tokyo', label: '06 · 東京 TOKYO · ARRIVED', triggerX: 516, isFinal: true }
   ];
 
   function scheduleIntroExit(delayMs) {
@@ -7042,7 +7042,7 @@
       if (!group) return;
       group.classList.remove('is-active');
       group.querySelectorAll('.scene-line').forEach((el) => {
-        let len = 360;
+        let len = 320;
         try {
           if (typeof el.getTotalLength === 'function') {
             len = Math.ceil(el.getTotalLength()) + 4;
@@ -7059,8 +7059,8 @@
     const group = document.getElementById(sceneId);
     if (!group || group.classList.contains('is-active')) return;
     group.querySelectorAll('.scene-line').forEach((el, idx) => {
-      const delay = Math.min(idx * 28, 120);
-      el.style.transition = `stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 0.28s ease ${delay}ms`;
+      const delay = Math.min(idx * 32, 130);
+      el.style.transition = `stroke-dashoffset 0.62s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 0.35s ease ${delay}ms`;
       el.style.strokeDashoffset = '0';
     });
     group.classList.add('is-active');
@@ -7086,7 +7086,6 @@
     clearTimeout(introExitTimer);
     clearTimeout(introHideTimer);
 
-    const panoTrack = document.getElementById('introPanoramaTrack');
     const flightPath = document.getElementById('introWorldFlightPath');
     const planeGroup = document.getElementById('introPlaneGroup');
     const statusEl = document.getElementById('introLiveLegStatus');
@@ -7105,17 +7104,14 @@
     // Proactively ring the ceremonial 3-tone airport boarding chime immediately on entry
     playAirportBoardingChime({ force: false, armUnlockIfBlocked: !isReplay });
 
-    const MAX_CAM_X = 1690; // Centers Tokyo Tower (x=1900) cleanly at viewport midpoint (x=210)
-
-    if (reducedMotion || !panoTrack || !flightPath || !planeGroup) {
-      if (panoTrack) panoTrack.setAttribute('transform', `translate(${-MAX_CAM_X}, 0)`);
+    if (reducedMotion || !flightPath || !planeGroup) {
       if (flightPath) {
         const len = flightPath.getTotalLength();
         flightPath.style.strokeDasharray = `${len}`;
         flightPath.style.strokeDashoffset = '0';
       }
       INTRO_PANORAMA_SCENES.forEach((sc) => activateIntroScene(sc.id));
-      planeGroup?.setAttribute('transform', 'translate(1980, 40) rotate(-10) scale(0.95)');
+      planeGroup?.setAttribute('transform', 'translate(586, 22) rotate(-20) scale(0.92)');
       tokyoAura?.classList.add('is-lit');
       if (statusEl) statusEl.textContent = '06 · 東京 TOKYO · ARRIVED';
       scheduleIntroExit(1450);
@@ -7125,29 +7121,22 @@
     const totalLen = flightPath.getTotalLength();
     flightPath.style.strokeDasharray = `${totalLen}`;
     flightPath.style.strokeDashoffset = `${totalLen}`;
+    planeGroup.setAttribute('transform', 'translate(14, 234) rotate(-8) scale(1)');
 
-    panoTrack.setAttribute('transform', 'translate(0, 0)');
-    planeGroup.setAttribute('transform', 'translate(88, 248) rotate(0) scale(1)');
+    const DRAW_MS = 540;     // Phase 1: Monoline airplane draws briskly on runway edge
+    const FLIGHT_MS = 2600;  // Phase 2: Smooth uninterrupted arc illuminating all 6 static landmarks left-to-right
+    const HOLD_END_MS = 960; // Phase 3: Full 6-city illuminated Japanese winter skyline holds cleanly before entry
 
-    const DRAW_MS = 600;     // Phase 1: Monoline airplane draws briskly on tarmac
-    const FLIGHT_MS = 3850;  // Phase 2: Seamless takeoff + beat-cadence flyover across all 6 local landmarks
-    const HOLD_END_MS = 780; // Phase 3: Tokyo Tower illuminated finale before smooth entry
+    const litScenes = new Set();
+    const startTime = performance.now();
 
-    // Beat-Cadence Progress Curve:
-    // Strictly monotonic (never reverses!), gently slows right over each of the 6 landmarks so every building
-    // is crystal clear to admire, while briskly gliding across the space between cities (~5.2s total!)
-    const scenicCadence = (t) => {
+    // Silky ease-in-out glide (no jarring speed jumps, every city lights up smoothly beneath the plane and STAYS lit!)
+    const easeArc = (t) => {
       if (t <= 0) return 0;
       if (t >= 1) return 1;
-      const base = 0.25 * (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2) + 0.75 * t;
-      // 6 gentle visual breathing beats synced with the 6 landmarks (derivative stays strictly > 0.35!)
-      const beatWave = Math.sin(base * Math.PI * 12) * 0.011;
-      return Math.max(0, Math.min(1, base - beatWave));
+      const sine = -(Math.cos(Math.PI * t) - 1) / 2;
+      return 0.45 * sine + 0.55 * t;
     };
-
-    const drawnScenes = new Set();
-    const announcedScenes = new Set();
-    const startTime = performance.now();
 
     const tick = (now) => {
       const elapsed = now - startTime;
@@ -7157,39 +7146,28 @@
       }
 
       const rawT = Math.min(1, (elapsed - DRAW_MS) / FLIGHT_MS);
-      const progress = scenicCadence(rawT);
-      const curLen = totalLen * progress;
+      const curLen = totalLen * easeArc(rawT);
 
-      // 1. Draw the single uninterrupted golden flight ribbon directly behind the airplane
       flightPath.style.strokeDashoffset = `${Math.max(0, totalLen - curLen).toFixed(1)}`;
 
-      // 2. Position & rotate the airplane directly on the continuous world-space flight path (ZERO seam!)
       const pt = flightPath.getPointAtLength(curLen);
       const pBack = flightPath.getPointAtLength(Math.max(0, curLen - 3));
       const pAhead = flightPath.getPointAtLength(Math.min(totalLen, curLen + 3));
       const deg = (Math.atan2(pAhead.y - pBack.y, pAhead.x - pBack.x) * 180) / Math.PI;
-      const scale = 1 + Math.sin(Math.min(1, rawT * 1.15) * Math.PI) * 0.08;
+      const scale = 0.96 + Math.sin(rawT * Math.PI) * 0.12;
       planeGroup.setAttribute(
         'transform',
         `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${scale.toFixed(3)})`
       );
 
-      // 3. Camera smoothly locks onto the airplane's world X — glides continuously from Runway to Tokyo Tower!
-      const camX = Math.max(0, Math.min(MAX_CAM_X, pt.x - 210));
-      panoTrack.setAttribute('transform', `translate(${(-camX).toFixed(1)}, 0)`);
-
-      if (rawT > 0.02 && statusEl && announcedScenes.size === 0) {
-        statusEl.textContent = 'TAKEOFF · 起飛前往輕井澤';
+      if (rawT > 0.02 && statusEl && litScenes.size === 0) {
+        statusEl.textContent = 'TAKEOFF · 飛越日本冬旅六城';
       }
 
-      // 4. Pre-draw each landmark slightly BEFORE it reaches center so its lines finish right as it frames center stage!
       for (const sc of INTRO_PANORAMA_SCENES) {
-        if (!drawnScenes.has(sc.id) && (pt.x >= sc.drawAtPlaneX || rawT >= 0.9)) {
-          drawnScenes.add(sc.id);
+        if (!litScenes.has(sc.id) && (pt.x >= sc.triggerX || rawT >= 0.94)) {
+          litScenes.add(sc.id);
           activateIntroScene(sc.id);
-        }
-        if (!announcedScenes.has(sc.id) && (pt.x >= sc.statusAtPlaneX || rawT >= 0.94)) {
-          announcedScenes.add(sc.id);
           if (statusEl) statusEl.textContent = sc.label;
           if (sc.isFinal) {
             tokyoAura?.classList.add('is-lit');
