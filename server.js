@@ -280,7 +280,7 @@ app.delete('/api/admin/announcements/:id', requireAdmin, async (req, res) => {
 app.post('/api/admin/notify-itinerary-update', requireAdmin, async (req, res) => {
   try {
     const title = String(req.body?.title || '🗓️ 行程已更新！').trim();
-    const message = String(req.body?.message || '管理者已更新最新日本行程安排，點此開啟旅拾手帖查看最新時間軸！').trim();
+    const message = String(req.body?.message || '管理者已更新最新日本行程安排，點此開啟 JP Travel 查看最新時間軸！').trim();
     const alsoPostAnnouncement = Boolean(req.body?.alsoPostAnnouncement);
 
     if (alsoPostAnnouncement) {
@@ -697,13 +697,13 @@ app.post('/api/spots/import', requireAdmin, async (req, res) => {
     }
 
     const spots = replacePendingWithSpots(pending.id, analysis.spots);
-    const pushResult = await notifySpotsAnalyzed(spots, '靈感箱 AI 拆解');
+    // 手動在 App 內匯入景點不發推播（避免干擾其他裝置）；僅 IG Webhook 背景自動收件會推播給管理者本人
     const state = loadState();
     return res.json({
       ok: true,
       spots,
       modelUsed: analysis.modelUsed,
-      pushResult,
+      pushResult: { ok: true, sent: 0, skipped: 'manual_import' },
       state: sanitizeStateForClient(state, req.user)
     });
   } catch (err) {
@@ -748,9 +748,9 @@ app.post('/api/push/unsubscribe', requireAuth, async (req, res) => {
 app.post('/api/push/test', requireAuth, async (req, res) => {
   const isAdminUser = req.user.role === 'admin';
   const result = await sendPushNotification({
-    title: '✨ 旅拾手帖推播測試成功！',
+    title: '✨ JP Travel 推播測試成功！',
     body: isAdminUser
-      ? '您已綁定管理者推播：靈感箱有新 IG Reels 解析完成會通知您。'
+      ? '您已綁定管理者推播：背景收到新 IG Reels 自動解析完成時會通知您。'
       : '您已綁定旅伴推播：管理者發布行程更新或重要公告時會第一時間通知您！',
     url: isAdminUser ? '/?tab=inbox' : '/?tab=planner',
     tag: `reelstrip-test-${Date.now()}`,

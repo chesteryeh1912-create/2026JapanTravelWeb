@@ -1613,16 +1613,26 @@
     document.getElementById('annSendPushCheck').checked = true;
     const tCount = appState.meta?.travelerSubscriberCount || 0;
     const infoEl = document.getElementById('annTravelerSubInfo');
-    if (infoEl) infoEl.textContent = `📡 目前已訂閱推播的旅伴裝置：${tCount} 台（可選全部或指定特定使用者）`;
+    if (infoEl) infoEl.textContent = `📡 目前已訂閱推播的旅伴裝置：${tCount} 台（載入最新狀態中...）`;
     renderAnnouncementsBoard();
     document.getElementById('announcementSheet')?.classList.remove('hidden');
 
-    // Load all users so Admin can pick exact recipients for targeted announcements!
+    // Load fresh push subscription status + all users so Admin sees exactly who has push enabled!
     try {
-      const res = await fetch('/api/admin/users', { cache: 'no-store' });
-      const data = await res.json();
-      if (data.ok) {
-        appState.adminUsers = data.users || [];
+      const [usersRes, pushRes] = await Promise.all([
+        fetch('/api/admin/users', { cache: 'no-store' }),
+        fetch('/api/push/public-key', { cache: 'no-store' })
+      ]);
+      const usersData = await usersRes.json();
+      const pushData = await pushRes.json().catch(() => ({}));
+      if (pushData.ok) {
+        appState.subscribedPushUserIds = Array.isArray(pushData.subscribedUserIds) ? pushData.subscribedUserIds : [];
+        if (infoEl) {
+          infoEl.textContent = `📡 已訂閱推播：旅伴 ${pushData.travelerSubscriberCount || 0} 台 · 管理者 ${pushData.adminSubscriberCount || 0} 台（可選全部或指定特定成員）`;
+        }
+      }
+      if (usersData.ok) {
+        appState.adminUsers = usersData.users || [];
         renderAnnTargetUsersList();
       }
     } catch {}
@@ -1635,16 +1645,18 @@
       listEl.innerHTML = `<span class="text-slate-400">尚無其他帳號，請先至「👥 帳號」建立成員</span>`;
       return;
     }
+    const subSet = new Set(appState.subscribedPushUserIds || []);
     listEl.innerHTML = appState.adminUsers
-      .map(
-        (u) => `
-          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer text-[11px] font-bold text-[#141c2b] hover:border-[#c59b4e]">
+      .map((u) => {
+        const hasPush = subSet.has(u.id);
+        return `
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border ${hasPush ? 'border-emerald-300' : 'border-slate-200'} cursor-pointer text-[11px] font-bold text-[#141c2b] hover:border-[#c59b4e]">
             <input type="checkbox" class="ann-user-chk accent-[#162238]" value="${escapeHtml(u.id)}" ${u.role === 'traveler' ? 'checked' : ''} />
             <span>${u.role === 'admin' ? '👑' : '🧳'} ${escapeHtml(u.displayName)}</span>
-            <span class="text-[10px] text-slate-400">(${escapeHtml(u.username)})</span>
+            <span class="text-[9.5px] px-1.5 py-0.2 rounded-full ${hasPush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'}">${hasPush ? '🔔 已開推播' : '未開推播'}</span>
           </label>
-        `
-      )
+        `;
+      })
       .join('');
   }
 
@@ -4028,23 +4040,43 @@
     return window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
   }
 
-  async function initServiceWorkerAndPush() {
+  let swMessageBound = false;
+
+  async function syncCurrentDevicePushBinding() {
     if (!('serviceWorker' in navigator)) return;
     try {
-      swRegistration = await navigator.serviceWorker.register('/sw.js');
+      if (!swRegistration) {
+        swRegistration = await navigator.serviceWorker.register('/sw.js');
+      }
+      if (!swMessageBound) {
+        swMessageBound = true;
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (event.data?.type === 'OPEN_TAB' && event.data.tab) {
+            switchTab(event.data.tab);
+            fetchState({ silent: false });
+          }
+        });
+      }
       if (swRegistration.pushManager) {
         currentPushSubscription = await swRegistration.pushManager.getSubscription();
-      }
-      navigator.serviceWorker.addEventListener('message', (event) => {
-        if (event.data?.type === 'OPEN_TAB' && event.data.tab) {
-          switchTab(event.data.tab);
-          fetchState({ silent: false });
+        // Crucial: Always re-bind this device's existing PushSubscription to the CURRENTLY logged-in user/role!
+        // Prevents stale admin role on a traveler's device (which caused travelers to miss announcements & get admin spot alerts!)
+        if (currentPushSubscription && Notification?.permission === 'granted' && appState.currentUser) {
+          await fetch('/api/push/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subscription: currentPushSubscription })
+          }).catch(() => {});
         }
-      });
+      }
       updatePushSheetUI();
     } catch (err) {
-      console.warn('[Push] SW registration failed:', err);
+      console.warn('[Push] SW sync failed:', err);
     }
+  }
+
+  async function initServiceWorkerAndPush() {
+    await syncCurrentDevicePushBinding();
   }
 
   async function updatePushSheetUI() {
@@ -4400,6 +4432,14 @@
 
     document.getElementById('btnLogout')?.addEventListener('click', async () => {
       try {
+        // Detach this device's push endpoint from the logged-out account so switching roles/accounts never leaks pushes!
+        if (currentPushSubscription?.endpoint) {
+          await fetch('/api/push/unsubscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: currentPushSubscription.endpoint })
+          }).catch(() => {});
+        }
         await fetch('/api/auth/logout', { method: 'POST' });
       } catch {}
       appState.currentUser = null;
@@ -5109,7 +5149,11 @@
         document.getElementById('announcementSheet')?.classList.add('hidden');
         document.getElementById('itineraryUpdatePromptBar')?.classList.add('hidden');
         const sent = data.pushResult?.sent || 0;
-        showToast(sendPush ? `📢 公告已發佈（對象：${data.announcement.targetLabel}），並推播給 ${sent} 台裝置！` : `📢 公告已發佈給 ${data.announcement.targetLabel}！`);
+        if (sendPush && sent === 0) {
+          showToast(`📢 公告已張貼在首頁（對象：${data.announcement.targetLabel}），但目前目標有 0 台裝置開啟推播，請提醒旅伴開啟推播！`, true);
+        } else {
+          showToast(sendPush ? `📢 公告已發佈（對象：${data.announcement.targetLabel}），並推播給 ${sent} 台裝置！` : `📢 公告已發佈給 ${data.announcement.targetLabel}！`);
+        }
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -6428,7 +6472,6 @@
     if (!appState.appBooted) {
       appState.appBooted = true;
       initMusicBox();
-      initServiceWorkerAndPush();
 
       appState.clockTimerId = setInterval(() => {
         if (!appState.currentUser) return;
@@ -6443,6 +6486,9 @@
         fetchState({ silent: true });
       }, 8000);
     }
+
+    // Always re-sync existing device PushSubscription to the currently logged-in user/role on EVERY login!
+    syncCurrentDevicePushBinding();
 
     const urlTab = new URLSearchParams(window.location.search).get('tab');
     if (urlTab && ['planner', 'inbox', 'guide', 'book', 'instagram'].includes(urlTab)) {

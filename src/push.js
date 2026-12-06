@@ -35,19 +35,48 @@ function getOrCreateVapidConfig() {
   return { publicKey: keys.publicKey, privateKey: keys.privateKey, subject, fromEnv: false };
 }
 
+function resolveSubscriptionRole(sub, state) {
+  if (!sub) return 'unknown';
+  const users = Array.isArray(state?.authConfig?.users) ? state.authConfig.users : [];
+  if (sub.userId) {
+    const matchedById = users.find((u) => u.id === sub.userId);
+    if (matchedById && (matchedById.role === 'admin' || matchedById.role === 'traveler')) {
+      return matchedById.role;
+    }
+  }
+  if (sub.username) {
+    const matchedByName = users.find((u) => u.username === sub.username);
+    if (matchedByName && (matchedByName.role === 'admin' || matchedByName.role === 'traveler')) {
+      return matchedByName.role;
+    }
+  }
+  if (sub.role === 'admin' || sub.role === 'traveler') {
+    return sub.role;
+  }
+  return 'unknown';
+}
+
 function getPushStatus() {
   const cfg = getOrCreateVapidConfig();
   const state = loadState();
   const subs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
-  const adminCount = subs.filter((s) => (s.role || 'admin') === 'admin').length;
-  const travelerCount = subs.filter((s) => s.role === 'traveler').length;
+  let adminCount = 0;
+  let travelerCount = 0;
+  const subscribedUserIds = new Set();
+  for (const s of subs) {
+    const role = resolveSubscriptionRole(s, state);
+    if (role === 'admin') adminCount += 1;
+    else if (role === 'traveler') travelerCount += 1;
+    if (s.userId) subscribedUserIds.add(s.userId);
+  }
   return {
     ok: true,
     publicKey: cfg.publicKey,
     fromEnv: cfg.fromEnv,
     subscriberCount: subs.length,
     adminSubscriberCount: adminCount,
-    travelerSubscriberCount: travelerCount
+    travelerSubscriberCount: travelerCount,
+    subscribedUserIds: Array.from(subscribedUserIds)
   };
 }
 
@@ -58,6 +87,7 @@ function savePushSubscription(subscription, userAgent = '', userMeta = null) {
   const state = loadState();
   const subs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
   const existingIdx = subs.findIndex((s) => s.endpoint === subscription.endpoint);
+  const explicitRole = userMeta?.role === 'admin' ? 'admin' : userMeta?.role === 'traveler' ? 'traveler' : 'unknown';
   const record = {
     endpoint: subscription.endpoint,
     expirationTime: subscription.expirationTime || null,
@@ -67,7 +97,7 @@ function savePushSubscription(subscription, userAgent = '', userMeta = null) {
     },
     userId: userMeta?.id || '',
     username: userMeta?.username || '',
-    role: userMeta?.role || 'admin',
+    role: explicitRole,
     userAgent: String(userAgent || '').slice(0, 160),
     updatedAt: new Date().toISOString()
   };
@@ -108,21 +138,32 @@ async function sendPushNotification({
     const state = loadState();
     const allSubs = Array.isArray(state.pushSubscriptions) ? state.pushSubscriptions : [];
 
+    const users = Array.isArray(state?.authConfig?.users) ? state.authConfig.users : [];
+    const targetUsernameSet = new Set(
+      Array.isArray(targetUserIds)
+        ? targetUserIds
+            .map((uid) => users.find((u) => u.id === uid)?.username)
+            .filter(Boolean)
+        : []
+    );
+
     const subs = allSubs.filter((s) => {
+      const liveRole = resolveSubscriptionRole(s, state);
       if (Array.isArray(targetUserIds) && targetUserIds.length > 0) {
-        return targetUserIds.includes(s.userId);
+        return (s.userId && targetUserIds.includes(s.userId)) || (s.username && targetUsernameSet.has(s.username));
       }
       if (targetUserId) {
-        return s.userId === targetUserId;
+        const targetUser = users.find((u) => u.id === targetUserId);
+        return s.userId === targetUserId || (targetUser?.username && s.username === targetUser.username);
       }
       if (targetRole === 'admin') {
-        // Legacy subscriptions without a role field belong to admin
-        return !s.role || s.role === 'admin';
+        // Strict: ONLY verified admin devices receive admin-only notifications!
+        return liveRole === 'admin';
       }
       if (targetRole === 'traveler') {
-        return s.role === 'traveler';
+        return liveRole === 'traveler';
       }
-      return true;
+      return liveRole === 'admin' || liveRole === 'traveler';
     });
 
     if (subs.length === 0) {
