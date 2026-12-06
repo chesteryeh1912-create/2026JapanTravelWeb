@@ -27,8 +27,14 @@ const {
   enrichSpotWithGemini,
   runAssistantCommandWithGemini,
   suggestTransitRouteWithGemini,
-  planDetailedTransitRouteWithGemini
+  planDetailedTransitRouteWithGemini,
+  generateProactiveOptimizationsWithGemini
 } = require('./src/gemini');
+const {
+  findDuplicateSpotGroups,
+  applyDeduplication,
+  analyzeItineraryHealth
+} = require('./src/optimizer');
 const {
   getPushStatus,
   savePushSubscription,
@@ -1503,10 +1509,31 @@ async function executeAssistantActions(state, actions = []) {
           `前往「${targetSpot.title}」交通已改為：${modeLabels[tf.mode] || tf.mode} ${tf.minutes} 分鐘${tf.route ? `（${tf.route}）` : ''}`
         );
       }
+    } else if (type === 'deduplicate_spots') {
+      const dedupRes = applyDeduplication(state, Array.isArray(act.groupIds) ? act.groupIds : null);
+      if (dedupRes.removedCount > 0) {
+        logs.push(...dedupRes.logs);
+      }
     }
   }
 
   return logs;
+}
+
+function createUndoSnapshot(state) {
+  const undoId = createUuid('undo');
+  assistantUndoStore.set(undoId, {
+    items: JSON.parse(JSON.stringify(state.items || [])),
+    days: JSON.parse(JSON.stringify(state.days || [])),
+    tripMeta: JSON.parse(JSON.stringify(state.tripMeta || {})),
+    checklist: JSON.parse(JSON.stringify(state.checklist || [])),
+    expenses: JSON.parse(JSON.stringify(state.expenses || []))
+  });
+  if (assistantUndoStore.size > 20) {
+    const oldestKey = assistantUndoStore.keys().next().value;
+    assistantUndoStore.delete(oldestKey);
+  }
+  return undoId;
 }
 
 app.post('/api/admin/assistant/command', requireAdmin, async (req, res) => {
@@ -1584,6 +1611,121 @@ app.post('/api/admin/assistant/undo', requireAdmin, async (req, res) => {
     return res.json({
       ok: true,
       state: sanitizeStateForClient(loadState(), req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Proactive Itinerary Health Scanner (Instant 0ms deterministic scan: duplicates, backtracking, sunset, wrong-city, gaps)
+app.get('/api/admin/optimize/health', requireAdmin, (req, res) => {
+  try {
+    const state = loadState();
+    const report = analyzeItineraryHealth(state);
+    return res.json({ ok: true, report });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Smart Lossless Spot Deduplication (Preview or Execute with 1-Tap Undo)
+app.post('/api/admin/deduplicate', requireAdmin, async (req, res) => {
+  try {
+    const preview = Boolean(req.body?.preview);
+    const groupIds = Array.isArray(req.body?.groupIds) ? req.body.groupIds : null;
+    const state = loadState();
+
+    if (preview) {
+      const groups = findDuplicateSpotGroups(state);
+      return res.json({
+        ok: true,
+        duplicateGroups: groups,
+        totalRemovable: groups.reduce((acc, g) => acc + g.remove.length, 0)
+      });
+    }
+
+    const undoId = createUndoSnapshot(state);
+    const result = applyDeduplication(state, groupIds);
+    if (result.removedCount === 0) {
+      assistantUndoStore.delete(undoId);
+      return res.json({
+        ok: true,
+        removedCount: 0,
+        mergedGroups: 0,
+        logs: [],
+        undoId: '',
+        report: analyzeItineraryHealth(state),
+        state: sanitizeStateForClient(state, req.user)
+      });
+    }
+
+    saveState(state);
+    await syncCloudNow();
+    const fresh = loadState();
+    return res.json({
+      ok: true,
+      removedCount: result.removedCount,
+      mergedGroups: result.mergedGroups,
+      logs: result.logs,
+      undoId,
+      report: analyzeItineraryHealth(fresh),
+      state: sanitizeStateForClient(fresh, req.user)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Deep Proactive AI + Deterministic Itinerary Optimization Recommendations
+app.post('/api/admin/optimize/recommend', requireAdmin, async (req, res) => {
+  try {
+    const state = loadState();
+    const report = analyzeItineraryHealth(state);
+    const aiRes = await generateProactiveOptimizationsWithGemini({ state, healthReport: report });
+    return res.json({
+      ok: true,
+      report,
+      aiSummary: aiRes.summary || '',
+      aiRecommendations: aiRes.aiRecommendations || [],
+      modelUsed: aiRes.modelUsed || 'rule-engine'
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// One-Tap Execute Any Optimization Recommendation Action(s) with 1-Tap Undo
+app.post('/api/admin/optimize/apply', requireAdmin, async (req, res) => {
+  try {
+    const actions = Array.isArray(req.body?.actions) ? req.body.actions : [];
+    if (actions.length === 0) {
+      return res.status(400).json({ ok: false, error: '沒有可執行的優化動作' });
+    }
+
+    const state = loadState();
+    const undoId = createUndoSnapshot(state);
+    const executedLogs = await executeAssistantActions(state, actions);
+
+    if (executedLogs.length === 0) {
+      assistantUndoStore.delete(undoId);
+      return res.json({
+        ok: true,
+        executedLogs: [],
+        undoId: '',
+        report: analyzeItineraryHealth(state),
+        state: sanitizeStateForClient(state, req.user)
+      });
+    }
+
+    saveState(state);
+    await syncCloudNow();
+    const fresh = loadState();
+    return res.json({
+      ok: true,
+      executedLogs,
+      undoId,
+      report: analyzeItineraryHealth(fresh),
+      state: sanitizeStateForClient(fresh, req.user)
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });

@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="JP Travel" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="/manifest.json?v=20261206d" />
+  <link rel="manifest" href="/manifest.json?v=20261206e" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261206" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=20261206" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=20261206" />
@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/styles.css?v=20261206d" />
+  <link rel="stylesheet" href="/styles.css?v=20261206e" />
 </head>
 <body class="lg:min-h-screen flex flex-col">
   <!-- ==================== CINEMATIC OPENING SPLASH: TRAVEL JAPAN → TOKYO TOWER ILLUMINATION ==================== -->
@@ -308,6 +308,10 @@
 
           <!-- Admin Management Group -->
           <div class="admin-only p-1.5 border-b border-white/10 space-y-0.5">
+            <button id="btnOpenTripOptimizerFromMenu" type="button" class="header-menu-item" role="menuitem">
+              <i data-icon="wand" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
+              <span>智慧去重與主動行程優化</span>
+            </button>
             <button id="btnOpenAnnouncementSheet" type="button" class="header-menu-item" role="menuitem">
               <i data-icon="megaphone" data-icon-class="w-4 h-4 text-[#f2da9f]"></i>
               <span>行程公告與旅伴推播</span>
@@ -369,6 +373,25 @@
             <i data-icon="bell" data-icon-class="w-3.5 h-3.5"></i><span>通知旅伴</span>
           </button>
           <button id="btnPromptDismissUpdate" type="button" class="btn-soft px-2.5 py-1.5 rounded-xl text-xs">先不用</button>
+        </div>
+      </div>
+
+      <!-- Proactive Smart Deduplication & Itinerary Optimizer Strip (Admin Only, Apple HIG Minimal Card) -->
+      <div id="proactiveOptimizerBar" class="admin-only washi-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <span id="proactiveScorePill" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px] tabular-nums shrink-0">100 分</span>
+          <div class="min-w-0">
+            <div id="proactiveHeadline" class="font-bold text-[#1d1d1f] truncate">正在掃描 12 天行程動線與重複景點...</div>
+            <div id="proactiveSubline" class="text-[11px] text-[#6e6e73] truncate">自動偵測重複點位、折返繞路、冬日日落時段與空檔推薦</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnQuickDedupInline" type="button" class="hidden btn-soft !bg-rose-50 !text-rose-700 !border-rose-200 hover:!bg-rose-100 px-3 py-1.5 rounded-xl text-[11.5px] font-bold">
+            <i data-icon="trash" data-icon-class="w-3.5 h-3.5"></i><span>一鍵去重</span>
+          </button>
+          <button id="btnOpenTripOptimizer" type="button" class="btn-indigo px-3 py-1.5 rounded-xl text-[11.5px]">
+            <i data-icon="wand" data-icon-class="w-3.5 h-3.5 text-[#ebd09a]"></i><span>主動優化推薦</span>
+          </button>
         </div>
       </div>
 
@@ -590,9 +613,12 @@
               <span>·</span>
               <span id="headerIgHandle">@2026_jp_</span>
             </span>
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <button id="btnOpenBookingAiFromInbox" type="button" class="btn-glass-dark px-3 py-1.5 rounded-xl text-xs text-[#edd6a3]">
                 <i data-icon="camera" data-icon-class="w-3.5 h-3.5"></i><span>截圖匯入票券／訂單</span>
+              </button>
+              <button id="btnDedupInbox" type="button" class="btn-glass-dark px-3 py-1.5 rounded-xl text-xs text-rose-200">
+                <i data-icon="trash" data-icon-class="w-3.5 h-3.5"></i><span>去除重複景點</span>
               </button>
               <button id="btnSmartAutoSchedule" type="button" class="btn-glass-gold px-3 py-1.5 rounded-xl text-xs">
                 <i data-icon="wand" data-icon-class="w-3.5 h-3.5"></i><span>一鍵智慧全排入</span>
@@ -1640,6 +1666,71 @@
     </div>
   </div>
 
+  <!-- ==================== SHEET 10B: 智慧去重與主動行程優化顧問 (Smart Trip Optimizer) ==================== -->
+  <div id="tripOptimizerSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel sm:max-w-2xl">
+      <div class="indigo-hero text-white px-5 py-4 flex items-center justify-between gap-3 border-b border-white/10">
+        <div class="min-w-0">
+          <div class="text-[10px] tracking-[0.18em] uppercase text-[#ebd09a] font-bold">PROACTIVE ITINERARY OPTIMIZER</div>
+          <h3 class="text-base sm:text-lg font-bold mt-0.5 flex items-center gap-2">
+            <span>智慧去重與主動行程優化</span>
+            <span id="optimizerScoreBadge" class="px-2.5 py-0.5 rounded-full bg-white/15 text-[#ebd09a] text-xs font-bold tabular-nums">-- 分</span>
+          </h3>
+        </div>
+        <button id="btnCloseTripOptimizer" type="button" class="btn-close-circle" aria-label="關閉"><i data-icon="x" data-icon-class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- Optimizer Action Bar -->
+      <div class="px-4 sm:px-5 py-3 bg-[#f5f5f7] border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="optimizerSummaryText" class="text-[#424245] font-medium flex-1 min-w-[200px]">
+          系統已掃描全 12 天行程與靈感箱，點右側可請 AI 進行深度主動規劃推薦。
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button id="btnRunDedupAll" type="button" class="btn-soft px-3 py-2 rounded-xl text-xs font-bold">
+            <i data-icon="trash" data-icon-class="w-3.5 h-3.5 text-rose-600"></i><span>一鍵去除重複</span>
+          </button>
+          <button id="btnApplyAllOptimizerRecs" type="button" class="hidden btn-indigo px-3 py-2 rounded-xl text-xs font-bold">
+            <i data-icon="check-circle" data-icon-class="w-3.5 h-3.5"></i><span>一鍵套用全部修正</span>
+          </button>
+          <button id="btnRunAiProactiveRecommend" type="button" class="btn-gold px-3.5 py-2 rounded-xl text-xs font-bold">
+            <i data-icon="sparkles" data-icon-class="w-3.5 h-3.5"></i><span>AI 深度主動推薦</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Undo Bar (Shown right after any dedup/optimization mutation) -->
+      <div id="optimizerUndoBar" class="hidden px-4 sm:px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-2 text-xs">
+        <span id="optimizerUndoText" class="font-bold text-emerald-900 truncate">已完成優化！</span>
+        <button id="btnOptimizerUndo" type="button" class="px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-bold hover:bg-emerald-100 shrink-0">↶ 復原變更</button>
+      </div>
+
+      <!-- Scrollable Report Body -->
+      <div class="p-4 sm:p-5 overflow-y-auto thin-scroll space-y-5 flex-1 text-xs">
+        <!-- Section 1: Duplicate Spots -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-bold text-[#1d1d1f] flex items-center gap-1.5">
+              <span>🔁 重複景點偵測（無損合併攻略）</span>
+            </h4>
+            <span id="optimizerDupCountBadge" class="text-[11px] font-bold text-[#6e6e73]">0 組</span>
+          </div>
+          <div id="optimizerDuplicatesBox" class="space-y-2"></div>
+        </div>
+
+        <!-- Section 2: Proactive Recommendations (Deterministic + AI) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-bold text-[#1d1d1f] flex items-center gap-1.5">
+              <span>✨ 主動行程優化推薦</span>
+            </h4>
+            <span id="optimizerRecCountBadge" class="text-[11px] font-bold text-[#6e6e73]">0 項建議</span>
+          </div>
+          <div id="optimizerRecsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== SHEET 11: 超級旅神快捷指令中樞（Spotlight Quick Hub） ==================== -->
   <div id="spotlightSheet" class="sheet-backdrop hidden">
     <div class="sheet-panel sm:max-w-lg">
@@ -2109,10 +2200,10 @@
   </div> <!-- /#appShell -->
 
   <!-- Modular Frontend Scripts -->
-  <script src="/icons.js?v=20261206d"></script>
-  <script src="/guide-data.js?v=20261206d"></script>
-  <script src="/travel-book.js?v=20261206d"></script>
-  <script src="/copilot.js?v=20261206d"></script>
-  <script src="/app.js?v=20261206d"></script>
+  <script src="/icons.js?v=20261206e"></script>
+  <script src="/guide-data.js?v=20261206e"></script>
+  <script src="/travel-book.js?v=20261206e"></script>
+  <script src="/copilot.js?v=20261206e"></script>
+  <script src="/app.js?v=20261206e"></script>
 </body>
 </html>

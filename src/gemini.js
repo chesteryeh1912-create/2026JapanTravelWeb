@@ -1430,6 +1430,8 @@ async function runAssistantCommandWithGemini({ message = '', history = [], state
 15. 調整兩站之間的通勤時間、交通方式或路線備註（spotId 為「目的地站點」的真實 id；若要一次改多段可輸出多個 set_transit 物件！）：
     { "type": "set_transit", "dayId": "day-1", "spotId": "目的地站點真實 id", "spotTitle": "備援站點關鍵字", "mode": "same_venue | walk | subway | shinkansen | taxi | bus | flight | none", "minutes": 5, "route": "交通路線／班次／航廈移動說明（例：成田第1航廈步行、成田特快 N'EX 往大宮、上越新幹線 Toki）", "resetAuto": false }
     （特別提示：如果使用者說「前三個點都在機場內通勤不該 50 分鐘」，第 1 站沒有前段通勤，請針對第 2 站與第 3 站各自輸出 set_transit，設 mode: "same_venue", minutes: 5, route: "同機場／航廈內步行移動"！）
+16. 自動偵測並無損合併去除行程與靈感箱內的重複景點：
+    { "type": "deduplicate_spots" }
 
 【目前完整行程資料 JSON】
 ${stateJson}
@@ -1822,6 +1824,145 @@ async function planDetailedTransitRouteWithGemini({
   };
 }
 
+async function generateProactiveOptimizationsWithGemini({ state, healthReport }) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const models = getModelChain();
+
+  const compactDays = (state.days || []).map((d) => ({
+    id: d.id,
+    dayNum: d.dayNum,
+    date: d.date,
+    city: d.city,
+    subLabel: d.subLabel,
+    startTime: d.startTime,
+    endTime: d.endTime,
+    spots: (d.spots || []).map((s) => ({
+      id: s.id,
+      title: s.title,
+      city: s.city,
+      area: s.area,
+      category: s.category,
+      duration: s.duration,
+      bestTime: s.bestTime,
+      customStartTime: s.customStartTime || ''
+    }))
+  }));
+
+  const inboxWant = (state.items || [])
+    .filter((i) => i.status === 'want')
+    .slice(0, 35)
+    .map((i) => ({
+      id: i.id,
+      title: i.title,
+      city: i.city,
+      area: i.area,
+      category: i.category,
+      duration: i.duration,
+      bestTime: i.bestTime,
+      note: (i.note || '').slice(0, 60)
+    }));
+
+  const existingTitles = (healthReport?.recommendations || []).map((r) => r.title);
+
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return {
+      ok: true,
+      summary: '已完成全 12 天行程健檢（離線規則引擎模式），請檢視下方可一鍵套用的優化建議！',
+      aiRecommendations: [],
+      modelUsed: 'rule-engine'
+    };
+  }
+
+  const trimmedKey = apiKey.trim();
+  const useVertexAi = String(process.env.GOOGLE_GENAI_USE_VERTEXAI || '').toLowerCase() === 'true';
+  const ai = new GoogleGenAI(
+    useVertexAi ? { apiKey: trimmedKey, vertexai: true } : { apiKey: trimmedKey }
+  );
+
+  const prompt = `你是「JP Travel」的頂級日本冬季行程總監（精通東京／大宮／越後湯澤／札幌／函館／青森 12 月底至元旦實戰動線、日落時間、跨年公休、雪地步行與美食銜接）。
+
+請主動審查這份 12 天行程（2026-12-22 至 2027-01-02）與待排靈感箱，給出 **3 到 5 條高價值、具體、可直接一鍵執行的主動優化推薦**！
+注意：
+1. 不要重複下面「系統已偵測到的項目」，請從更深層的旅遊體驗切入：例如「某兩天對調或移點讓動線更順」、「某天空檔可加入靈感箱的哪個景點或當地必吃美食」、「12/25 聖誕市集／12/31 除夕／01/01 元旦營業避雷」、「大雪室內備案穿插」、「從機場／新幹線到景點的順路餐飲銜接」。
+2. 每條建議若可直接在行程表自動執行，請附上精準的 actions 陣列（使用真實的 dayId / spotId！支援：move_spot, add_spot, update_spot, optimize_day_route, set_day_settings, deduplicate_spots, set_transit）。若為純建議提醒則 actions 給空陣列 []。
+3. 語氣簡潔專業、像 Apple 私人旅遊禮賓師，請用繁體中文回覆純 JSON：
+{
+  "summary": "一句話總評這趟 12 天冬旅的整體節奏與最值得優先調整的亮點（45字內）",
+  "recommendations": [
+    {
+      "badge": "動線升級 | 美食銜接 | 跨年避雷 | 冬日體驗 | 補排推薦 | 節奏平衡",
+      "priority": "high | medium | low",
+      "dayId": "day-4（可選）",
+      "title": "精準標題（28字內）",
+      "reason": "具體原因與當地冬季實戰考量（70字內）",
+      "impact": "執行後帶來的具體好處（25字內）",
+      "actionLabel": "按鈕文字（例：一鍵加入 D5 札幌、一鍵順路重排、鎖定 16:00 前往）",
+      "actions": []
+    }
+  ]
+}
+
+【系統已偵測到的基礎項目（請避免重複）】
+${JSON.stringify(existingTitles)}
+
+【目前 12 天行程】
+${JSON.stringify(compactDays)}
+
+【待排靈感箱（want）】
+${JSON.stringify(inboxWant)}`;
+
+  for (const model of models) {
+    let attempt = 0;
+    while (attempt <= 1) {
+      attempt += 1;
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json', temperature: 0.35 }
+        });
+        const parsed = JSON.parse(String(response?.text || '{}'));
+        const summary = String(parsed?.summary || '').trim();
+        const rawList = Array.isArray(parsed?.recommendations) ? parsed.recommendations : [];
+        const aiRecommendations = rawList.slice(0, 5).map((r, idx) => ({
+          id: `ai_rec_${idx + 1}`,
+          type: 'ai_proactive',
+          source: 'ai',
+          priority: ['high', 'medium', 'low'].includes(r.priority) ? r.priority : 'medium',
+          badge: String(r.badge || 'AI 主動推薦').trim(),
+          dayId: r.dayId ? String(r.dayId).trim() : '',
+          title: String(r.title || '行程優化建議').trim(),
+          reason: String(r.reason || '').trim(),
+          impact: String(r.impact || '提升整體旅程順暢度').trim(),
+          actionLabel: String(r.actionLabel || '一鍵套用優化').trim(),
+          actions: Array.isArray(r.actions) ? r.actions : []
+        }));
+        return {
+          ok: true,
+          summary: summary || 'AI 行程總監已完成全趟檢視，以下為精選優化建議：',
+          aiRecommendations,
+          modelUsed: model
+        };
+      } catch (err) {
+        const errType = classifyGeminiError(err);
+        if (errType === 'RATE_LIMIT_429' || errType === 'MODEL_NOT_FOUND_404') break;
+        if (errType === 'UNAVAILABLE_503' && attempt <= 1) {
+          await sleep(600);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    summary: '已完成全 12 天系統智慧健檢（AI 深度模型暫時繁忙，以下為即時規則引擎精選建議）。',
+    aiRecommendations: [],
+    modelUsed: 'rule-engine-fallback'
+  };
+}
+
 module.exports = {
   getModelChain,
   classifyGeminiError,
@@ -1834,5 +1975,6 @@ module.exports = {
   enrichSpotWithGemini,
   runAssistantCommandWithGemini,
   suggestTransitRouteWithGemini,
-  planDetailedTransitRouteWithGemini
+  planDetailedTransitRouteWithGemini,
+  generateProactiveOptimizationsWithGemini
 };

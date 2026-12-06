@@ -3712,6 +3712,7 @@
       ensureMapInitialized();
       renderDayMap();
     }
+    scheduleProactiveHealthScan();
   }
 
   // =========================================================================
@@ -6545,8 +6546,437 @@
     }
   }
 
+  // =========================================================================
+  // Proactive Itinerary Optimizer & Smart Lossless Deduplication
+  // =========================================================================
+  const optimizerState = {
+    lastSignature: '',
+    scanTimer: null,
+    report: null,
+    aiSummary: '',
+    aiRecommendations: [],
+    lastUndoId: '',
+    isLoadingAi: false
+  };
+
+  function computeItinerarySignature() {
+    const daySig = (appState.days || [])
+      .map((d) => `${d.id}:${d.startTime}:${d.endTime}:${(d.spots || []).map((s) => `${s.id}@${s.customStartTime || ''}`).join(',')}`)
+      .join('|');
+    const itemSig = (appState.items || []).map((i) => `${i.id}:${i.status}:${i.title}`).join(',');
+    return `${daySig}#${itemSig}`;
+  }
+
+  function scheduleProactiveHealthScan(force = false) {
+    if (!isAdmin() || !appState.currentUser) return;
+    const sig = computeItinerarySignature();
+    if (!force && sig === optimizerState.lastSignature && optimizerState.report) {
+      renderProactiveOptimizerBar();
+      return;
+    }
+    clearTimeout(optimizerState.scanTimer);
+    optimizerState.scanTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/admin/optimize/health', { cache: 'no-store' });
+        const data = await res.json();
+        if (data.ok && data.report) {
+          optimizerState.lastSignature = sig;
+          optimizerState.report = data.report;
+          renderProactiveOptimizerBar();
+          if (!document.getElementById('tripOptimizerSheet')?.classList.contains('hidden')) {
+            renderTripOptimizerSheet();
+          }
+        }
+      } catch {}
+    }, force ? 0 : 280);
+  }
+
+  function renderProactiveOptimizerBar() {
+    const bar = document.getElementById('proactiveOptimizerBar');
+    if (!bar || !isAdmin()) return;
+    const r = optimizerState.report;
+    if (!r) return;
+
+    const pill = document.getElementById('proactiveScorePill');
+    const head = document.getElementById('proactiveHeadline');
+    const sub = document.getElementById('proactiveSubline');
+    const dedupBtn = document.getElementById('btnQuickDedupInline');
+
+    const score = Number(r.healthScore ?? 100);
+    if (pill) {
+      pill.textContent = `${score} 分`;
+      pill.className = `px-2.5 py-1 rounded-full border font-bold text-[11px] tabular-nums shrink-0 ${
+        score >= 90
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : score >= 75
+            ? 'bg-amber-50 text-amber-800 border-amber-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200'
+      }`;
+    }
+
+    const dupGroups = r.duplicateGroups || [];
+    const recs = r.recommendations || [];
+    if (dedupBtn) {
+      dedupBtn.classList.toggle('hidden', dupGroups.length === 0);
+      if (dupGroups.length > 0) {
+        dedupBtn.innerHTML = `${ico('trash', 'w-3.5 h-3.5')}<span>一鍵去重 (${r.duplicateCount || dupGroups.length})</span>`;
+      }
+    }
+
+    if (head && sub) {
+      if (dupGroups.length > 0) {
+        head.textContent = `偵測到 ${dupGroups.length} 組重複景點${recs.length > 1 ? `，另有 ${recs.length - 1} 項主動優化推薦` : ''}`;
+        sub.textContent = `點擊「一鍵去重」無損合併重複卡片，或點「主動優化推薦」看完整路線建議`;
+      } else if (recs.length > 0) {
+        head.textContent = recs[0].title;
+        sub.textContent = recs.length > 1 ? `共有 ${recs.length} 項主動行程優化建議可一鍵套用，支援即時復原` : recs[0].impact || '點擊右側一鍵套用優化';
+      } else {
+        head.textContent = `12 天行程動線健康（無重複景點 · 共 ${r.totalScheduled} 站已排）`;
+        sub.textContent = r.unscheduledCount > 0 ? `靈感箱還有 ${r.unscheduledCount} 筆收藏 · 可點右側請 AI 深度主動推薦排法` : '點右側可隨時請 AI 行程總監主動推薦更順路玩法與冬日避雷';
+      }
+    }
+  }
+
+  function renderTripOptimizerSheet() {
+    const r = optimizerState.report;
+    const scoreEl = document.getElementById('optimizerScoreBadge');
+    const summaryEl = document.getElementById('optimizerSummaryText');
+    const dupBadge = document.getElementById('optimizerDupCountBadge');
+    const dupBox = document.getElementById('optimizerDuplicatesBox');
+    const recBadge = document.getElementById('optimizerRecCountBadge');
+    const recList = document.getElementById('optimizerRecsList');
+    const applyAllBtn = document.getElementById('btnApplyAllOptimizerRecs');
+    const dedupAllBtn = document.getElementById('btnRunDedupAll');
+
+    if (!r) return;
+
+    if (scoreEl) scoreEl.textContent = `健康度 ${r.healthScore} 分`;
+    if (summaryEl) {
+      summaryEl.textContent =
+        optimizerState.aiSummary ||
+        (r.recommendations.length > 0
+          ? `掃描完成：發現 ${r.duplicateGroups.length} 組重複景點、${r.recommendations.length} 項可優化動線／時段建議，皆支援一鍵套用與復原。`
+          : '目前 12 天行程無重複景點且動線良好！點右側「AI 深度主動推薦」取得進階冬日玩法與美食銜接建議。');
+    }
+
+    // Section 1: Duplicates
+    const groups = r.duplicateGroups || [];
+    if (dupBadge) dupBadge.textContent = groups.length > 0 ? `${groups.length} 組（可清 ${r.duplicateCount} 筆）` : '0 組';
+    if (dedupAllBtn) {
+      dedupAllBtn.disabled = groups.length === 0;
+      dedupAllBtn.classList.toggle('opacity-50', groups.length === 0);
+    }
+
+    if (dupBox) {
+      if (groups.length === 0) {
+        dupBox.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-800 font-semibold flex items-center gap-2">
+            <span>✅</span>
+            <span>目前行程時間軸與待排靈感箱皆無重複景點，非常乾淨！</span>
+          </div>
+        `;
+      } else {
+        dupBox.innerHTML = groups
+          .map(
+            (g) => `
+            <div class="p-3.5 rounded-2xl bg-white border border-rose-200/80 space-y-2 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10.5px] font-bold">${escapeHtml(g.reason)}</span>
+                <button type="button" data-dedup-group="${escapeHtml(g.groupId)}" class="btn-indigo px-3 py-1 rounded-xl text-[11px]">合併去重此組</button>
+              </div>
+              <div class="space-y-1 text-[11.5px]">
+                <div class="flex items-center gap-1.5 text-emerald-800 font-bold">
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-[10px] shrink-0">保留</span>
+                  <span class="truncate">${escapeHtml(g.keep.title)}</span>
+                  <span class="text-[10.5px] text-slate-500 shrink-0">（${escapeHtml(g.keep.where)}）</span>
+                </div>
+                ${g.remove
+                  .map(
+                    (rem) => `
+                  <div class="flex items-center gap-1.5 text-rose-700">
+                    <span class="px-1.5 py-0.5 rounded bg-rose-100 text-[10px] font-bold shrink-0">合併移除</span>
+                    <span class="line-through truncate">${escapeHtml(rem.title)}</span>
+                    <span class="text-[10.5px] text-slate-500 shrink-0">（${escapeHtml(rem.where)}）</span>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+          )
+          .join('');
+      }
+    }
+
+    // Section 2: Combined Recommendations (Deterministic + AI Proactive)
+    const combined = [...(r.recommendations || []), ...(optimizerState.aiRecommendations || [])];
+    const actionableDeterministic = (r.recommendations || []).filter((x) => Array.isArray(x.actions) && x.actions.length > 0);
+    if (applyAllBtn) {
+      applyAllBtn.classList.toggle('hidden', actionableDeterministic.length < 2);
+    }
+    if (recBadge) recBadge.textContent = `${combined.length} 項建議`;
+
+    if (recList) {
+      if (combined.length === 0) {
+        recList.innerHTML = `
+          <div class="p-6 rounded-2xl bg-[#f5f5f7] border border-slate-200/80 text-center space-y-2">
+            <div class="text-2xl">✨</div>
+            <div class="font-bold text-[#1d1d1f]">基礎動線與時段檢核全數過關！</div>
+            <p class="text-[11.5px] text-[#6e6e73]">點上方「✨ AI 深度主動推薦」，讓 AI 行程總監依 12 月冬季日落、跨年營業與順路美食主動為您提出升級建議。</p>
+          </div>
+        `;
+      } else {
+        const badgeStyle = (rec) => {
+          if (rec.source === 'ai') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+          if (rec.priority === 'high') return 'bg-rose-50 text-rose-700 border-rose-200';
+          if (rec.priority === 'medium') return 'bg-amber-50 text-amber-800 border-amber-200';
+          return 'bg-sky-50 text-sky-700 border-sky-200';
+        };
+
+        recList.innerHTML = combined
+          .map(
+            (rec, idx) => `
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/85 space-y-2 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold ${badgeStyle(rec)}">${rec.source === 'ai' ? '🤖 ' : ''}${escapeHtml(rec.badge)}</span>
+                  ${rec.dayId ? `<span class="px-2 py-0.5 rounded-full bg-[#f5f5f7] text-[#424245] text-[10.5px] font-bold uppercase">${escapeHtml(rec.dayId.replace('day-', 'Day '))}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${rec.dayId ? `<button type="button" data-opt-jump-day="${escapeHtml(rec.dayId)}" class="btn-soft px-2.5 py-1 rounded-xl text-[11px]">查看該日</button>` : ''}
+                  ${
+                    Array.isArray(rec.actions) && rec.actions.length > 0
+                      ? `<button type="button" data-opt-apply-idx="${idx}" class="btn-indigo px-3 py-1.5 rounded-xl text-[11px]">${escapeHtml(rec.actionLabel || '一鍵套用')}</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+              <div class="text-[13px] font-bold text-[#1d1d1f] leading-snug">${escapeHtml(rec.title)}</div>
+              <p class="text-[11.5px] text-[#424245] leading-relaxed">${escapeHtml(rec.reason)}</p>
+              ${rec.impact ? `<div class="text-[11px] font-semibold text-emerald-700">✓ ${escapeHtml(rec.impact)}</div>` : ''}
+            </div>
+          `
+          )
+          .join('');
+      }
+    }
+  }
+
+  function showOptimizerUndoBar(text, undoId) {
+    const bar = document.getElementById('optimizerUndoBar');
+    const txt = document.getElementById('optimizerUndoText');
+    optimizerState.lastUndoId = undoId || '';
+    if (bar && txt && undoId) {
+      txt.textContent = text;
+      bar.classList.remove('hidden');
+    }
+  }
+
+  async function runDeduplicationAction(groupIds = null) {
+    try {
+      const res = await fetch('/api/admin/deduplicate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groupIds })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || '去重執行失敗', true);
+        return;
+      }
+      if (data.state) {
+        applyServerState(data.state, { silent: true });
+      }
+      if (data.report) {
+        optimizerState.report = data.report;
+        optimizerState.lastSignature = computeItinerarySignature();
+        renderProactiveOptimizerBar();
+        renderTripOptimizerSheet();
+      }
+      if (data.removedCount === 0) {
+        showToast('✅ 檢查完成，目前沒有發現重複景點！');
+        return;
+      }
+      const msg = `🧹 已無損合併並移除 ${data.removedCount} 筆重複景點（共 ${data.mergedGroups} 組）`;
+      showOptimizerUndoBar(msg, data.undoId);
+      showToast(msg, false, data.undoId ? { label: '↶ 復原', onClick: () => undoOptimizerMutation(data.undoId) } : null);
+    } catch (err) {
+      showToast(`去重連線失敗：${err.message}`, true);
+    }
+  }
+
+  async function applyOptimizerActions(actions, label = '優化建議') {
+    if (!Array.isArray(actions) || actions.length === 0) return;
+    try {
+      const res = await fetch('/api/admin/optimize/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actions })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || '套用優化失敗', true);
+        return;
+      }
+      if (data.state) {
+        applyServerState(data.state, { silent: true });
+      }
+      if (data.report) {
+        optimizerState.report = data.report;
+        optimizerState.lastSignature = computeItinerarySignature();
+        // Drop applied AI recs if all matched
+        renderProactiveOptimizerBar();
+        renderTripOptimizerSheet();
+      }
+      const summary = data.executedLogs?.length ? data.executedLogs[0] : `已套用：${label}`;
+      showOptimizerUndoBar(`✓ ${summary}`, data.undoId);
+      showToast(`✨ ${summary}`, false, data.undoId ? { label: '↶ 復原', onClick: () => undoOptimizerMutation(data.undoId) } : null);
+    } catch (err) {
+      showToast(`套用優化失敗：${err.message}`, true);
+    }
+  }
+
+  async function undoOptimizerMutation(undoId) {
+    const id = undoId || optimizerState.lastUndoId;
+    if (!id) return;
+    try {
+      const res = await fetch('/api/admin/assistant/undo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ undoId: id })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || '無法復原', true);
+        return;
+      }
+      optimizerState.lastUndoId = '';
+      document.getElementById('optimizerUndoBar')?.classList.add('hidden');
+      if (data.state) applyServerState(data.state, { silent: true });
+      scheduleProactiveHealthScan(true);
+      showToast('↶ 已復原剛剛的行程優化變更');
+    } catch (err) {
+      showToast(`復原失敗：${err.message}`, true);
+    }
+  }
+
+  async function runAiProactiveRecommend() {
+    if (optimizerState.isLoadingAi) return;
+    const btn = document.getElementById('btnRunAiProactiveRecommend');
+    optimizerState.isLoadingAi = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `${ico('sparkles', 'w-3.5 h-3.5')}<span>AI 深度分析中...</span>`;
+    }
+    try {
+      const res = await fetch('/api/admin/optimize/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (data.report) optimizerState.report = data.report;
+        optimizerState.aiSummary = data.aiSummary || '';
+        optimizerState.aiRecommendations = Array.isArray(data.aiRecommendations) ? data.aiRecommendations : [];
+        optimizerState.lastSignature = computeItinerarySignature();
+        renderProactiveOptimizerBar();
+        renderTripOptimizerSheet();
+        showToast(`✨ AI 已產出 ${optimizerState.aiRecommendations.length} 項進階主動優化建議`);
+      } else {
+        showToast(data.error || 'AI 優化推薦失敗', true);
+      }
+    } catch (err) {
+      showToast(`連線失敗：${err.message}`, true);
+    } finally {
+      optimizerState.isLoadingAi = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `${ico('sparkles', 'w-3.5 h-3.5')}<span>AI 深度主動推薦</span>`;
+      }
+    }
+  }
+
+  async function openTripOptimizerSheet({ autoRunAi = false } = {}) {
+    if (!isAdmin()) return;
+    document.getElementById('tripOptimizerSheet')?.classList.remove('hidden');
+    document.getElementById('optimizerUndoBar')?.classList.add('hidden');
+    try {
+      const res = await fetch('/api/admin/optimize/health', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok && data.report) {
+        optimizerState.report = data.report;
+        optimizerState.lastSignature = computeItinerarySignature();
+        renderProactiveOptimizerBar();
+        renderTripOptimizerSheet();
+      }
+    } catch {}
+    if (autoRunAi && optimizerState.aiRecommendations.length === 0) {
+      runAiProactiveRecommend();
+    }
+  }
+
+  function initTripOptimizerEvents() {
+    document.getElementById('btnOpenTripOptimizer')?.addEventListener('click', () => openTripOptimizerSheet({ autoRunAi: false }));
+    document.getElementById('btnOpenTripOptimizerFromMenu')?.addEventListener('click', () => openTripOptimizerSheet({ autoRunAi: false }));
+    document.getElementById('btnDedupInbox')?.addEventListener('click', () => openTripOptimizerSheet({ autoRunAi: false }));
+    document.getElementById('btnQuickDedupInline')?.addEventListener('click', () => runDeduplicationAction(null));
+    document.getElementById('btnCloseTripOptimizer')?.addEventListener('click', () => {
+      document.getElementById('tripOptimizerSheet')?.classList.add('hidden');
+    });
+    document.getElementById('tripOptimizerSheet')?.addEventListener('click', (e) => {
+      if (e.target.id === 'tripOptimizerSheet') {
+        e.currentTarget.classList.add('hidden');
+      }
+    });
+    document.getElementById('btnRunDedupAll')?.addEventListener('click', () => runDeduplicationAction(null));
+    document.getElementById('btnRunAiProactiveRecommend')?.addEventListener('click', () => runAiProactiveRecommend());
+    document.getElementById('btnOptimizerUndo')?.addEventListener('click', () => undoOptimizerMutation());
+    document.getElementById('btnApplyAllOptimizerRecs')?.addEventListener('click', () => {
+      const actions = (optimizerState.report?.recommendations || [])
+        .flatMap((r) => (Array.isArray(r.actions) ? r.actions : []));
+      if (actions.length > 0) applyOptimizerActions(actions, '全部基礎優化修正');
+    });
+
+    document.getElementById('optimizerDuplicatesBox')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-dedup-group]');
+      if (!btn) return;
+      runDeduplicationAction([btn.dataset.dedupGroup]);
+    });
+
+    document.getElementById('optimizerRecsList')?.addEventListener('click', (e) => {
+      const jumpBtn = e.target.closest('[data-opt-jump-day]');
+      if (jumpBtn) {
+        const dayId = jumpBtn.dataset.optJumpDay;
+        document.getElementById('tripOptimizerSheet')?.classList.add('hidden');
+        appState.ui.activeDayId = dayId;
+        switchTab('planner');
+        renderAll();
+        return;
+      }
+      const applyBtn = e.target.closest('[data-opt-apply-idx]');
+      if (applyBtn) {
+        const idx = Number(applyBtn.dataset.optApplyIdx);
+        const combined = [...(optimizerState.report?.recommendations || []), ...(optimizerState.aiRecommendations || [])];
+        const rec = combined[idx];
+        if (rec && Array.isArray(rec.actions) && rec.actions.length > 0) {
+          applyBtn.disabled = true;
+          applyBtn.textContent = '套用中...';
+          applyOptimizerActions(rec.actions, rec.title).then(() => {
+            if (rec.source === 'ai') {
+              optimizerState.aiRecommendations = optimizerState.aiRecommendations.filter((x) => x.id !== rec.id);
+              renderTripOptimizerSheet();
+            }
+          });
+        }
+      }
+    });
+  }
+
   async function init() {
     initHeaderMoreMenuAndIosSafeTop();
+    initTripOptimizerEvents();
     playJapanIntroSplash();
     document.getElementById('btnSkipIntro')?.addEventListener('click', dismissJapanIntroSplash);
     document.getElementById('btnReplayIntro')?.addEventListener('click', playJapanIntroSplash);
